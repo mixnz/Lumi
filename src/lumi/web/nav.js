@@ -3,7 +3,7 @@
 // three sub-sections; the dock at the bottom always shows the current subtitle.
 // Uses `$` from app.js, `api` from capture.js and the profile helpers from profiles.js.
 
-const SUBS = ["regions", "glossary", "advanced"];
+const SUBS = ["regions", "glossary", "advanced"];  // "glossary" and "advanced" are drawn by the React part
 
 function settingsOpen() {
   return !$("view-settings").hidden;
@@ -11,7 +11,8 @@ function settingsOpen() {
 
 function showSub(name) {
   if (!SUBS.includes(name)) name = "regions";
-  for (const sub of SUBS) $("sub-" + sub).hidden = sub !== name;
+  $("sub-regions").hidden = name !== "regions";
+  window.dispatchEvent(new CustomEvent("lumi:sub-changed", { detail: name }));
   for (const button of document.querySelectorAll("#subnav button")) {
     button.setAttribute("aria-selected", String(button.dataset.sub === name));
   }

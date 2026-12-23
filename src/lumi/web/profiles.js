@@ -4,42 +4,18 @@
 
 let engineInfo = { translators: [], entries: [], ocr: {} };
 
-function parseGlossary(text) {
-  const glossary = {};
-  for (const [index, line] of text.split("\n").entries()) {
-    if (!line.trim()) continue;
-    const at = line.indexOf("=");
-    if (at < 1 || !line.slice(at + 1).trim()) throw new Error("Dòng " + (index + 1) + " cần dạng: English = Tiếng Việt");
-    glossary[line.slice(0, at).trim()] = line.slice(at + 1).trim();
-  }
-  return glossary;
-}
-
-function glossaryText(glossary) {
-  return Object.entries(glossary).map(([term, target]) => term + " = " + target).join("\n");
-}
-
-function fillProviderSelect(current) {
-  const select = $("p-provider");
-  select.replaceChildren(new Option("(mặc định của app)", ""));
-  for (const t of engineInfo.translators) {
-    if (t.configured || t.name === current) select.add(new Option(t.name + (t.configured ? "" : " (chưa cấu hình)"), t.name));
-  }
-  if (current && ![...select.options].some((o) => o.value === current)) select.add(new Option(current, current));
-  select.value = current;
-}
-
-// The translators list is edited by the React part; this page only needs it for the provider select
-// and the top-bar count, and reloads it when that part says it changed.
+// The translators list is edited by the React part; this page only needs it for the top-bar count, and reloads it when that part says it changed.
 async function loadEngines() {
   const response = await api("/api/engines");
   if (!response.ok) return;
   engineInfo = await response.json();
-  if (activeProfile) fillProviderSelect(activeProfile.translator_provider);
 }
 
 window.addEventListener("lumi:engines-changed", loadEngines);
 window.addEventListener("lumi:components-changed", () => loadSources()); // the OCR engine list may have changed
+window.addEventListener("lumi:profile-saved", loadProfiles);
+window.addEventListener("lumi:profile-copy", () => createProfile(true));
+window.addEventListener("lumi:profile-delete", deleteProfile);
 
 function profileMessage(text, kind) {
   showMessage($("p-message"), text, kind);
@@ -67,16 +43,6 @@ function renderProfileList() {
 
 function showProfile(profile) {
   activeProfile = profile;
-  $("p-name").value = profile.name;
-  $("p-never").value = profile.never_translate.join("\n");
-  $("p-glossary").value = glossaryText(profile.glossary);
-  fillProviderSelect(profile.translator_provider);
-  $("p-model").value = profile.translator_model;
-  $("p-context").value = profile.context_lines;
-  $("p-poll").value = profile.poll_ms;
-  $("p-stable").value = profile.stable_ms;
-  $("p-fast-poll").value = profile.fast_poll_ms;
-  $("p-language").value = profile.source_language;
   $("profile-title").textContent = profile.name;
   profileMessage("");
 }
@@ -84,13 +50,11 @@ function showProfile(profile) {
 async function loadProfiles() {
   const data = await (await api("/api/profiles")).json();
   profileList = data.profiles;
-  const chosen = $("p-language").value;
-  $("p-language").replaceChildren(...data.languages.map((l) => new Option(l.title, l.code)));
-  if (data.languages.some((l) => l.code === chosen)) $("p-language").value = chosen;
   activeProfileId = data.active;
   renderProfileList();
   const profile = await (await api("/api/profile")).json();
   showProfile(profile);
+  window.dispatchEvent(new CustomEvent("lumi:profile-changed"));  // the React forms read the profile again
   await loadRegions();
   await loadSources();
   if (!capturing) selectSavedSource(profile.source);
@@ -140,56 +104,6 @@ async function deleteProfile() {
   const response = await api("/api/profiles/" + activeProfile.id, { method: "DELETE" });
   if (!response.ok) profileMessage(await errorText(response, "Không xóa được profile."));
   await loadProfiles();
-}
-
-function wholeNumber(id, label) {
-  const field = $(id);
-  const value = Number(field.value.trim());
-  if (field.value.trim() === "" || !Number.isInteger(value) || value < Number(field.min) || value > Number(field.max)) {
-    throw new Error(label + " phải là số nguyên từ " + field.min + " đến " + field.max + ".");
-  }
-  return value;
-}
-
-async function saveProfile() {
-  let glossary, context, poll, stable, fastPoll;
-  try {
-    if (!$("p-name").value.trim()) throw new Error("Tên profile phải có từ 1 đến 40 ký tự.");
-    glossary = parseGlossary($("p-glossary").value);
-    context = wholeNumber("p-context", "Ngữ cảnh");
-    poll = wholeNumber("p-poll", "Thời gian quét");
-    stable = wholeNumber("p-stable", "Thời gian chờ ổn định");
-    fastPoll = wholeNumber("p-fast-poll", "Thời gian quét nhanh");
-  } catch (error) {
-    return profileMessage(error.message);
-  }
-  // The regions are saved by their own route while they are drawn, so start from the saved profile:
-  // the copy in `activeProfile` would put the regions back to what they were when the page was loaded.
-  const body = {
-    ...(await freshProfile()),
-    name: $("p-name").value,
-    never_translate: $("p-never").value.split("\n").map((t) => t.trim()).filter(Boolean),
-    glossary,
-    translator_provider: $("p-provider").value.trim(),
-    translator_model: $("p-model").value.trim(),
-    source_language: $("p-language").value,
-    context_lines: context,
-    poll_ms: poll,
-    stable_ms: stable,
-    fast_poll_ms: fastPoll,
-  };
-  delete body.id;
-  const response = await api("/api/profiles/" + activeProfile.id, { method: "PUT", body });
-  if (!response.ok) return profileMessage(await errorText(response, "Không lưu được profile."));
-  await loadProfiles();
-  // A word in both lists stays as written: "Không dịch" wins over the glossary.
-  const never = new Set(body.never_translate.map((w) => w.toLowerCase()));
-  const clash = Object.keys(glossary).filter((term) => never.has(term.toLowerCase()));
-  if (clash.length) {
-    profileMessage("Đã lưu. Lưu ý: “" + clash.join("”, “") + "” cũng nằm trong danh sách không dịch (không phân biệt hoa thường), nên được giữ nguyên và từ điển không áp dụng. Xóa từ đó khỏi danh sách không dịch nếu muốn dịch theo từ điển.");
-    return;
-  }
-  profileMessage("Đã lưu.", "ok");
 }
 
 async function showWatch() {
@@ -242,10 +156,6 @@ async function runToggle() {
 
 async function initProfiles() {
   $("profile-add").addEventListener("click", () => createProfile(false));
-  $("profile-copy").addEventListener("click", () => createProfile(true));
-  $("profile-delete").addEventListener("click", deleteProfile);
-  $("p-save").addEventListener("click", saveProfile);
-  $("p-save-advanced").addEventListener("click", saveProfile);
   $("run-toggle").addEventListener("click", runToggle);
   await loadEngines();
   await loadProfiles();

@@ -14,3 +14,5 @@ export { TextInput } from "./TextInput";
 export { HotkeyInput } from "./HotkeyInput";
 export { NumberField } from "./NumberField";
 export { Table } from "./Table";
+export { Field } from "./Field";
+export { TextArea } from "./TextArea";

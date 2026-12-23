@@ -76,3 +76,23 @@ export interface EnginesView {
   translators: TranslatorInfo[];
   entries: EngineEntry[];
 }
+
+export interface Profile {
+  id: string;
+  name: string;
+  never_translate: string[];
+  glossary: Record<string, string>;
+  translator_provider: string;
+  translator_model: string;
+  source_language: string;
+  context_lines: number;
+  poll_ms: number;
+  stable_ms: number;
+  fast_poll_ms: number;
+  [other: string]: unknown; // source, regions: owned by other parts of the page
+}
+
+export interface Language {
+  code: string;
+  title: string;
+}

@@ -17,8 +17,13 @@ components, translators).
 - A React part tells the plain-JS page that something changed with `lib/appEvents.ts`
   (`lumi:engines-changed`, `lumi:components-changed`); `profiles.js` listens (provider select, top-bar count,
   OCR engine list). `/static` is served with `Cache-Control: no-cache` so a new page never meets old scripts.
-- Still plain JS: top bar, profiles (list, advanced, glossary), regions editor and capture. Migrate them part by
-  part (profile views next, the region canvas last).
+- The profile view's "Từ điển" and "Nâng cao" tabs are a React part (`features/profile/`): a draft of the form,
+  saved on top of a freshly read profile (regions and source are saved elsewhere). The page tells it which tab is
+  open (`lumi:sub-changed`) and when the active profile changed (`lumi:profile-changed`); it asks the page to
+  reload after a save (`lumi:profile-saved`) and to copy or delete the profile (`lumi:profile-copy`,
+  `lumi:profile-delete`; the page asks for the name or confirms).
+- Still plain JS: top bar, the profile list, regions editor and capture. Migrate next: the profile list and top
+  bar, the region canvas last.
 
 ## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that

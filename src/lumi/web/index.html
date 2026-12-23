@@ -64,37 +64,7 @@
             </aside>
           </section>
 
-          <section id="sub-glossary" hidden>
-            <label class="field">Từ không bao giờ dịch (mỗi dòng một từ hoặc cụm từ)
-              <textarea id="p-never" rows="6" placeholder="Tên riêng, tên chiêu thức…"></textarea>
-            </label>
-            <label class="field">Từ luôn dịch thành một từ cố định (mỗi dòng: <code>English = Tiếng Việt</code>)
-              <textarea id="p-glossary" rows="6" placeholder="English term = Từ tiếng Việt"></textarea>
-            </label>
-            <button id="p-save" class="primary">Lưu</button>
-          </section>
-
-          <section id="sub-advanced" hidden>
-            <label class="field">Tên profile <input type="text" id="p-name" maxlength="40"></label>
-            <div class="row">
-              <label class="field">Nhà cung cấp dịch
-                <select id="p-provider"></select>
-              </label>
-              <label class="field">Model <input type="text" id="p-model" placeholder="trống = mặc định"></label>
-            </div>
-            <div class="row">
-              <label class="field">Ngôn ngữ trên màn hình <select id="p-language"></select></label>
-              <label class="field">Ngữ cảnh (số câu trước) <input type="number" id="p-context" min="0" max="10"></label>
-              <label class="field">Quét mỗi (ms) <input type="number" id="p-poll" min="100" max="2000" step="25"></label>
-              <label class="field">Chờ ổn định (ms) <input type="number" id="p-stable" min="100" max="3000" step="25"></label>
-              <label class="field">Quét nhanh khi có chữ (ms) <input type="number" id="p-fast-poll" min="50" max="1000" step="25"></label>
-            </div>
-            <div class="row">
-              <button id="p-save-advanced" class="primary">Lưu</button>
-              <button id="profile-copy" title="Nhân bản profile đang chọn">Nhân bản</button>
-              <button id="profile-delete" title="Xóa profile đang chọn">Xóa profile</button>
-            </div>
-          </section>
+          <div data-island="profile-settings"></div>
         </div>
 
         <div id="view-settings" hidden>
