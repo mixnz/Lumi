@@ -66,13 +66,13 @@ async function refreshStatus() {
   } catch (error) {
     return;
   }
-  const translators = (engineInfo && engineInfo.translators) || [];
-  const hasTranslator = translators.some((t) => t.configured && t.name !== "local") || (engineInfo.default_provider || "").length > 0;
+  const active = ((engineInfo && engineInfo.entries) || []).filter((e) => e.enabled).length;
+  const hasTranslator = active > 0;
   const speechInstalled = !components.some((c) => c.id === "speech-cpu" && c.state !== "ready");
-  setBadge($("translator-state"), hasTranslator ? "Dịch: " + (engineInfo.default_provider || "đã cấu hình") : "Chưa có engine dịch", hasTranslator ? "ok" : "bad");
+  setBadge($("translator-state"), hasTranslator ? "Dịch: " + (active > 1 ? active + " mô hình luân phiên" : "1 mô hình") : "Chưa có engine dịch", hasTranslator ? "ok" : "bad");
   const steps = [
     stepItem(status.engine.state === "ready", speechInstalled ? "Nạp giọng đọc." : "Tải thành phần giọng đọc, rồi nạp giọng.", showSettingsView, "Mở Thiết lập"),
-    stepItem(hasTranslator, "Chọn engine dịch (khóa API hoặc dịch trên máy này).", showSettingsView, "Mở Thiết lập"),
+    stepItem(hasTranslator, "Tick “Dịch” cho ít nhất một mô hình (khóa API hoặc mô hình trên máy này).", showSettingsView, "Mở Thiết lập"),
     stepItem(regions.length > 0, "Chọn nguồn, bấm “Xem trước” và kéo chuột để vẽ vùng chứa chữ.", settingsOpen() ? () => { showProfileView(); showSub("regions"); } : null, "Mở profile"),
   ];
   $("start-steps").replaceChildren(...steps);

@@ -11,9 +11,13 @@ def _normalize(text: str) -> str:
     return _NON_WORD.sub(" ", text.lower()).strip()
 
 
+def _compact(text: str) -> str:
+    return _normalize(text).replace(" ", "")
+
+
 def similarity(a: str, b: str) -> float:
-    """0..1 likeness of two texts, ignoring case, spacing and punctuation."""
-    na, nb = _normalize(a), _normalize(b)
+    """0..1 likeness of two texts, ignoring case, spaces and punctuation."""
+    na, nb = _compact(a), _compact(b)  # the engine often misreads only the spaces
     if not na and not nb:
         return 1.0
     if not na or not nb:

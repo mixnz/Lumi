@@ -1,6 +1,7 @@
 """HTTP and WebSocket API plus the wiring of all stages."""
 
 import asyncio
+import json
 import logging
 import os
 import threading
@@ -21,6 +22,7 @@ from lumi.capture.grabber import CaptureError, WindowsGrabber
 from lumi.capture.sources import WindowsSourceLister
 from lumi.capture_service import CaptureService, NoFrameError
 from lumi.audio_config import AudioConfigError, DuckConfig
+from lumi.translation_cache import CacheConfig, CacheConfigError, TranslationCache
 from lumi.components import ComponentError, ComponentManager
 from lumi.config import ENGINE_CHOICES, ConfigError, Settings
 from lumi.ducking import Ducker
@@ -35,6 +37,7 @@ from lumi.pipeline import Pipeline
 from lumi.providers import UnconfiguredTranslator, build_translator, provider_status
 from lumi.profiles import Profile, ProfileError, ProfileManager, ProfileStore
 from lumi.regions import RegionError, regions_from_data
+from lumi.voice_choice import VoiceChoice
 from lumi.speech_queue import AudioPlayer, SpeechQueue
 from lumi.translator import TranslationError, Translator
 
@@ -57,14 +60,21 @@ class SourceIn(BaseModel):
     source_id: str
 
 
-class EngineIn(BaseModel):
-    api_key: str | None = None
+class EntryIn(BaseModel):
+    provider: str
+    label: str = ""
+    api_key: str = ""
     model: str = ""
     base_url: str = ""
 
 
-class DefaultProviderIn(BaseModel):
-    default_provider: str
+class EntryPatch(BaseModel):
+    label: str | None = None
+    api_key: str | None = None
+    model: str | None = None
+    base_url: str | None = None
+    enabled: bool | None = None
+    cache: bool | None = None
 
 
 class DuckingIn(BaseModel):
@@ -72,8 +82,8 @@ class DuckingIn(BaseModel):
     level: int
 
 
-class LocalLlmIn(BaseModel):
-    model: str
+class CacheIn(BaseModel):
+    enabled: bool
 
 
 class ProfileCreate(BaseModel):
@@ -133,8 +143,28 @@ def create_app(
     with the saved engine settings."""
     base_env = os.environ if base_env is None else base_env
 
+    def local_entries() -> list[dict]:
+        """The models run on this PC as translator entries (their servers may or may not be running)."""
+        found = []
+        for model in local_llm.models() if local_llm is not None else []:
+            flags = engine_config.local_flags(model["id"]) if engine_config is not None else {"enabled": False, "cache": True}
+            found.append(
+                {
+                    "id": "local:" + model["id"], "label": model["title"], "provider": "local", "api_key": "",
+                    "model": model["id"], "base_url": f"http://127.0.0.1:{model['port']}/v1", **flags,
+                }
+            )
+        return found
+
     def effective_env() -> dict:
-        return {**base_env, **(engine_config.as_env() if engine_config is not None else {})}
+        env = {**base_env, **(engine_config.as_env() if engine_config is not None else {})}
+        extra = local_entries()
+        if extra:
+            env["LUMI_TRANSLATOR_ENTRIES"] = json.dumps(json.loads(env.get("LUMI_TRANSLATOR_ENTRIES", "[]")) + extra)
+        return env
+
+    cache_config = CacheConfig(settings.data_dir / "translation_cache.json")
+    translation_cache = TranslationCache(settings.data_dir / "translations.db")
 
     def build(provider: str, model: str) -> Translator:
         env = effective_env()
@@ -142,7 +172,7 @@ def create_app(
             env["LUMI_TRANSLATOR_PROVIDER"] = provider
         if model:
             env["LUMI_TRANSLATOR_MODEL"] = model
-        return build_translator(Settings.from_env(env), env)
+        return build_translator(Settings.from_env(env), env, translation_cache, cache_config.enabled)
 
     if translator_factory is None and engine_config is not None:
         translator_factory = build
@@ -194,13 +224,33 @@ def create_app(
             profiles.reapply()
         except ProfileError as exc:
             return str(exc)
+        if translator is None and translator_factory is not None:
+            try:
+                translator_factory("", "")
+            except ConfigError as exc:
+                return str(exc)  # an entry that is switched on cannot be used yet
         return None
 
+    def entry_items() -> list[dict]:
+        """Saved keys and the models of this PC as one list: what is switched on, what is cached."""
+        saved = [{**e, "kind": "cloud"} for e in (engine_config.public_entries() if engine_config is not None else [])]
+        mine = []
+        by_id = {m["id"]: m for m in (local_llm.models() if local_llm is not None else [])}
+        for entry in local_entries():
+            model = by_id[entry["model"]]
+            mine.append(
+                {
+                    "id": entry["id"], "kind": "local", "label": entry["label"], "provider": "local", "model": entry["model"],
+                    "base_url": "", "has_key": False, "key_hint": "", "enabled": entry["enabled"], "cache": entry["cache"],
+                    "state": model["state"], "error": model["error"],
+                }
+            )
+        return saved + mine
+
     def engines_view() -> dict:
-        env = effective_env()
         return {
-            "translators": provider_status(env),
-            "default_provider": env.get("LUMI_TRANSLATOR_PROVIDER", ""),
+            "translators": [t for t in provider_status(effective_env()) if t["name"] != "local"],
+            "entries": entry_items(),
             "ocr": capture.engine_availability(),
         }
 
@@ -228,7 +278,10 @@ def create_app(
         except ProfileError as exc:
             raise HTTPException(404 if str(exc) == "Unknown profile." else 400, str(exc)) from exc
 
+    voice_choice = VoiceChoice(settings.data_dir / "voice.json", tuple(ENGINE_CHOICES))
+
     def on_ready(synthesizer, profile: str) -> None:
+        voice_choice.set(profile)  # loaded again at the next start
         voice = settings.voice or synthesizer.list_preset_voices()[0][1]
         queue = SpeechQueue(
             synthesizer,
@@ -264,12 +317,14 @@ def create_app(
     async def lifespan(app: FastAPI):
         hub.bind_loop(asyncio.get_running_loop())
         pipeline.start()
-        if settings.engine:
-            host.load(settings.engine)
+        engine = settings.engine or voice_choice.get()
+        if engine:
+            host.load(engine)
         yield
         ocr_source.stop()
         pipeline.stop()
         router.detach()
+        translation_cache.close()
 
     app = FastAPI(title="Lumi", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -367,31 +422,44 @@ def create_app(
     def get_engines() -> dict:
         return engines_view()
 
-    @app.put("/api/engines", dependencies=local_only)
-    def put_default_provider(body: DefaultProviderIn) -> dict:
-        engine_call(lambda: engine_config.set_default(body.default_provider))
-        warning = refresh_translators()
-        return {**engines_view(), "warning": warning}
-
-    @app.put("/api/engines/{name}", dependencies=local_only)
-    def put_engine(name: str, body: EngineIn) -> dict:
-        engine_call(lambda: engine_config.set_provider(name, body.api_key, body.model, body.base_url))
-        warning = refresh_translators()
-        item = next(t for t in provider_status(effective_env()) if t["name"] == name.strip().lower())
-        return {**item, "warning": warning}
-
-    @app.delete("/api/engines/{name}", dependencies=local_only)
-    def delete_engine(name: str) -> dict:
-        engine_call(lambda: engine_config.remove_provider(name))
+    @app.post("/api/engines/entries", dependencies=local_only)
+    def add_entry(body: EntryIn) -> dict:
+        engine_call(lambda: engine_config.add_entry(body.provider, body.label, body.api_key, body.model, body.base_url))
         return {**engines_view(), "warning": refresh_translators()}
 
-    @app.post("/api/engines/{name}/test", dependencies=local_only)
-    def test_engine(name: str) -> dict:
+    @app.put("/api/engines/entries/{entry_id}", dependencies=local_only)
+    def patch_entry(entry_id: str, body: EntryPatch) -> dict:
+        if entry_id.startswith("local:"):
+            if local_llm is None or entry_id[6:] not in {m["id"] for m in local_llm.models()}:
+                raise HTTPException(404, "There is no such model.")
+            engine_call(lambda: engine_config.set_local_flags(entry_id[6:], body.enabled, body.cache))
+        else:
+            engine_call(
+                lambda: engine_config.update_entry(
+                    entry_id, body.label, body.api_key, body.model, body.base_url, body.enabled, body.cache
+                )
+            )
+        return {**engines_view(), "warning": refresh_translators()}
+
+    @app.delete("/api/engines/entries/{entry_id}", dependencies=local_only)
+    def delete_entry(entry_id: str) -> dict:
+        if entry_id.startswith("local:"):
+            raise HTTPException(400, "A model of this PC is removed in the list of components.")
+        engine_call(lambda: engine_config.remove_entry(entry_id))
+        return {**engines_view(), "warning": refresh_translators()}
+
+    @app.post("/api/engines/entries/{entry_id}/test", dependencies=local_only)
+    def test_entry(entry_id: str) -> dict:
         started = time.perf_counter()
         try:
-            if translator_factory is None:
-                raise TranslationError("Saving engine settings is not enabled.")
-            text = translator_factory(name, "").translate("Hello.", {}, [])
+            env = effective_env()
+            chosen = [e for e in json.loads(env.get("LUMI_TRANSLATOR_ENTRIES", "[]")) if e.get("id") == entry_id]
+            if not chosen:
+                raise TranslationError("There is no such entry.")
+            env["LUMI_TRANSLATOR_ENTRIES"] = json.dumps([{**chosen[0], "enabled": True}])
+            env.pop("LUMI_TRANSLATOR_PROVIDER", None)
+            env.pop("LUMI_TRANSLATOR_MODEL", None)
+            text = build_translator(Settings.from_env(env), env).translate("Hello.", {}, [])  # no cache: it must really ask
         except (ConfigError, TranslationError) as exc:
             return {"ok": False, "error": str(exc)}
         return {"ok": True, "text": text, "ms": round((time.perf_counter() - started) * 1000)}
@@ -428,26 +496,45 @@ def create_app(
             raise HTTPException(400, str(exc)) from exc
         return get_ducking()
 
+    def cache_view() -> dict:
+        return {"enabled": cache_config.enabled(), "entries": translation_cache.count()}
+
+    @app.get("/api/cache", dependencies=local_only)
+    def get_cache() -> dict:
+        return cache_view()
+
+    @app.put("/api/cache", dependencies=local_only)
+    def put_cache(body: CacheIn) -> dict:
+        try:
+            cache_config.save(body.enabled)
+        except CacheConfigError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return cache_view()
+
+    @app.delete("/api/cache", dependencies=local_only)
+    def clear_cache() -> dict:
+        translation_cache.clear()
+        return cache_view()
+
     @app.get("/api/local-llm", dependencies=local_only)
     def get_local_llm() -> dict:
         return local_llm_call(lambda llm: llm.status())
 
-    @app.post("/api/local-llm", dependencies=local_only)
-    def start_local_llm(body: LocalLlmIn) -> dict:
+    @app.post("/api/local-llm/{model_id}", dependencies=local_only)
+    def start_local_llm(model_id: str) -> dict:
         def start(llm: LocalLlm) -> dict:
-            llm.start(body.model)
-            if engine_config is not None and not engine_config.default_provider():
-                engine_config.set_default("local")  # the user asked for local translation and has no other default
+            llm.start(model_id)
+            if engine_config is not None and not engine_config.any_enabled([m["id"] for m in llm.models()]):
+                engine_config.set_local_flags(model_id, enabled=True)  # the first thing the user turns on is meant to translate
                 refresh_translators()
             return llm.status()
 
         return local_llm_call(start)
 
-    @app.delete("/api/local-llm", dependencies=local_only)
-    def stop_local_llm() -> dict:
+    @app.delete("/api/local-llm/{model_id}", dependencies=local_only)
+    def stop_local_llm(model_id: str) -> dict:
         def stop(llm: LocalLlm) -> dict:
-            llm.stop()
-            llm.forget()
+            llm.stop(model_id)
             return llm.status()
 
         return local_llm_call(stop)

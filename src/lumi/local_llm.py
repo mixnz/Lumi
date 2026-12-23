@@ -2,8 +2,9 @@
 
 The ``llama-server`` component holds the program; a ``translate-*`` component holds one model
 (``model.gguf``). Lumi starts the server on a fixed local port, waits until it answers, and the
-``local`` translation provider (``providers.py``) talks to it like to any OpenAI-compatible server.
-The model chosen last is remembered and started again when Lumi starts.
+translator entry of that model (``providers.py``) talks to it like to any OpenAI-compatible server.
+Every model has its own server and port, so several can run together. The models that were
+running are remembered and started again when Lumi starts.
 """
 
 import json
@@ -31,9 +32,9 @@ class LocalLlmError(RuntimeError):
     pass
 
 
-def _check_health() -> bool:
+def _check_health(port: int) -> bool:
     try:
-        return httpx.get(f"http://127.0.0.1:{PORT}/health", timeout=2).status_code == 200
+        return httpx.get(f"http://127.0.0.1:{port}/health", timeout=2).status_code == 200
     except httpx.HTTPError:
         return False
 
@@ -78,12 +79,14 @@ def _launch(command: list[str], log_path: Path):
 
 
 class LocalLlm:
+    """Runs one ``llama-server`` per translation model, each on its own port, so several can work at once."""
+
     def __init__(
         self,
         manager: ComponentManager,
         data_dir: Path,
         launcher: Callable = _launch,
-        health: Callable[[], bool] = _check_health,
+        health: Callable[[int], bool] = _check_health,
         timeout: float = START_TIMEOUT,
     ) -> None:
         self._manager = manager
@@ -92,26 +95,35 @@ class LocalLlm:
         self._health = health
         self._timeout = timeout
         self._lock = threading.Lock()
-        self._process = None
-        self._state = {"state": "stopped", "model": "", "error": ""}
+        self._processes: dict[str, object] = {}
+        self._states: dict[str, dict] = {}
 
     # ------------------------------------------------------------------ queries
+    def _known_ids(self) -> list[str]:
+        return sorted(item["id"] for item in self._manager.list() if item["id"].startswith(MODEL_PREFIX))
+
+    def port_for(self, model_id: str) -> int:
+        """A fixed port per model, so a translator can be set up before its server runs."""
+        ids = self._known_ids()
+        return PORT + (ids.index(model_id) if model_id in ids else len(ids))
+
     def models(self) -> list[dict]:
-        """The translation models that are installed."""
+        """The translation models that are installed, with what their servers are doing."""
         found = []
         for item in self._manager.list():
             if item["id"].startswith(MODEL_PREFIX) and item["state"] == "ready":
-                found.append({"id": item["id"], "title": item["title"]})
+                with self._lock:
+                    state = dict(self._states.get(item["id"], {"state": "stopped", "error": ""}))
+                found.append({"id": item["id"], "title": item["title"], "port": self.port_for(item["id"]), **state})
         return found
 
     def status(self) -> dict:
-        with self._lock:
-            return {**self._state, "models": self.models(), "port": PORT}
+        return {"models": self.models()}
 
     # ------------------------------------------------------------------ control
-    def _set(self, **values) -> None:
+    def _set(self, model_id: str, **values) -> None:
         with self._lock:
-            self._state.update(values)
+            self._states.setdefault(model_id, {"state": "stopped", "error": ""}).update(values)
 
     def _paths(self, model_id: str) -> tuple[Path, Path]:
         server_dir = self._manager.files_dir(SERVER_COMPONENT)
@@ -124,39 +136,43 @@ class LocalLlm:
         return server, model
 
     def start(self, model_id: str) -> None:
-        """Start (or restart) the server with ``model_id``; returns at once, ``status`` tells when it is ready."""
+        """Start (or restart) the server of ``model_id``; returns at once, ``models`` tells when it is ready."""
         server, model = self._paths(model_id)
-        self.stop()
-        command = [str(server), "-m", str(model), "-ngl", "99", "-c", "4096", "--host", "127.0.0.1", "--port", str(PORT), "--no-webui", "--alias", "local"]
+        self._end(model_id)
+        port = self.port_for(model_id)
+        command = [
+            str(server), "-m", str(model), "-ngl", "99", "-c", "4096", "--host", "127.0.0.1",
+            "--port", str(port), "--no-webui", "--alias", model_id,
+        ]
         try:
-            process = self._launcher(command, self._data_dir / "local_llm.log")
+            process = self._launcher(command, self._data_dir / f"{model_id}.log")
         except OSError as exc:
             raise LocalLlmError(f"Cannot start the translation server: {exc}") from exc
         with self._lock:
-            self._process = process
-            self._state = {"state": "starting", "model": model_id, "error": ""}
-        (self._data_dir / "local_llm.json").write_text(json.dumps({"model": model_id}), encoding="utf-8")
-        threading.Thread(target=self._wait_ready, args=(process, model_id), name="local-llm-start", daemon=True).start()
+            self._processes[model_id] = process
+            self._states[model_id] = {"state": "starting", "error": ""}
+        self._remember()
+        threading.Thread(target=self._wait_ready, args=(process, model_id, port), name="local-llm-start", daemon=True).start()
 
-    def _wait_ready(self, process, model_id: str) -> None:
+    def _wait_ready(self, process, model_id: str, port: int) -> None:
         deadline = time.monotonic() + self._timeout
         while time.monotonic() < deadline:
-            if self._process is not process:
+            if self._processes.get(model_id) is not process:
                 return  # stopped or replaced meanwhile
             if process.poll() is not None:
-                self._set(state="failed", error="The server stopped while loading the model (see data/local_llm.log).")
+                self._set(model_id, state="failed", error=f"The server stopped while loading the model (see data/{model_id}.log).")
                 return
-            if self._health():
-                self._set(state="running")
+            if self._health(port):
+                self._set(model_id, state="running")
                 logger.info("Local translation server ready with %s", model_id)
                 return
             time.sleep(0.5)
-        self._set(state="failed", error="The server did not become ready in time.")
+        self._set(model_id, state="failed", error="The server did not become ready in time.")
 
-    def stop(self) -> None:
+    def _end(self, model_id: str) -> None:
         with self._lock:
-            process, self._process = self._process, None
-            self._state = {"state": "stopped", "model": "", "error": ""}
+            process = self._processes.pop(model_id, None)
+            self._states[model_id] = {"state": "stopped", "error": ""}
         if process is not None and process.poll() is None:
             process.terminate()
             try:
@@ -164,16 +180,33 @@ class LocalLlm:
             except subprocess.TimeoutExpired:
                 process.kill()
 
-    def forget(self) -> None:
-        """Do not start a model automatically next time."""
-        (self._data_dir / "local_llm.json").unlink(missing_ok=True)
+    def stop(self, model_id: str) -> None:
+        self._end(model_id)
+        self._remember()
+
+    def stop_all(self) -> None:
+        """Stop every server at exit; the models that were running are kept for the next start."""
+        with self._lock:
+            ids = list(self._processes)
+        for model_id in ids:
+            self._end(model_id)
+
+    # ------------------------------------------------------------------ remembering
+    def _remember(self) -> None:
+        with self._lock:
+            running = sorted(self._processes)
+        self._data_dir.mkdir(parents=True, exist_ok=True)
+        (self._data_dir / "local_llm.json").write_text(json.dumps({"models": running}), encoding="utf-8")
 
     def start_remembered(self) -> None:
-        """Start the model that was running when Lumi last closed, if it is still installed."""
-        path = self._data_dir / "local_llm.json"
+        """Start the models that were running when Lumi last closed, those still installed."""
         try:
-            model_id = json.loads(path.read_text(encoding="utf-8")).get("model", "")
-            if model_id:
+            data = json.loads((self._data_dir / "local_llm.json").read_text(encoding="utf-8"))
+            wanted = [m for m in data.get("models", []) if isinstance(m, str)]
+        except (OSError, ValueError):
+            return
+        for model_id in wanted:
+            try:
                 self.start(model_id)
-        except (OSError, ValueError, LocalLlmError) as exc:
-            logger.info("Local translation not restarted: %s", exc)
+            except LocalLlmError as exc:
+                logger.info("Local translation %s not restarted: %s", model_id, exc)

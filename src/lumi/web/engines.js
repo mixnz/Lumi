@@ -1,6 +1,9 @@
 "use strict";
-// Translation engines: API keys, models and addresses saved in the app folder.
-// Uses `$` from app.js, `api` and `errorText` from capture.js, `engineInfo`/`fillProviderSelect` from profiles.js.
+// Translators: every saved API key or server address, and every model of this PC, is one row with its
+// own "translate" and "cache" ticks. Uses `$` from app.js, `api` and `errorText` from capture.js,
+// `engineInfo`/`fillProviderSelect` from profiles.js.
+
+const LOCAL_STATE_TEXT = { stopped: "Đang tắt", starting: "Đang nạp…", running: "Đang chạy", failed: "Lỗi" };
 
 function engineMessage(text, kind) {
   const el = $("engine-message");
@@ -8,114 +11,178 @@ function engineMessage(text, kind) {
   el.className = "message" + (kind ? " " + kind : "");
 }
 
-function input(type, value, placeholder) {
+function input(type, value, placeholder, label) {
   const el = document.createElement("input");
   el.type = type;
   el.value = value || "";
   el.placeholder = placeholder || "";
   el.autocomplete = "off";
+  if (label) el.setAttribute("aria-label", label);
   return el;
 }
 
-function engineRow(t) {
-  const row = document.createElement("tr");
-  const name = document.createElement("td");
-  name.textContent = t.name + (t.local ? " (máy chủ cục bộ)" : "");
-  const badge = document.createElement("td");
-  const b = document.createElement("span");
-  b.className = "badge" + (t.configured ? " ok" : "");
-  b.textContent = t.configured ? "Đã cấu hình" : "Chưa cấu hình";
-  badge.append(b);
+function cell(...items) {
+  const td = document.createElement("td");
+  td.append(...items);
+  return td;
+}
 
-  const key = input("password", "", t.local ? "không cần" : t.has_key ? "đã lưu (để trống = giữ)" : "dán khóa API");
-  const model = input("text", t.model, t.default_model || "tên model");
-  const url = input("text", t.base_url === t.default_base_url ? "" : t.base_url, t.default_base_url || "http://…/v1");
+function button(text, onclick, title) {
+  const el = document.createElement("button");
+  el.textContent = text;
+  if (title) el.title = title;
+  el.addEventListener("click", onclick);
+  return el;
+}
 
-  const save = document.createElement("button");
-  save.textContent = "Lưu";
-  save.addEventListener("click", async () => {
-    const body = { model: model.value.trim() === t.default_model ? "" : model.value.trim(), base_url: url.value.trim() };
-    if (key.value) body.api_key = key.value.trim();
-    const response = await api("/api/engines/" + t.name, { method: "PUT", body });
-    if (!response.ok) return engineMessage(await errorText(response, "Không lưu được."));
-    const data = await response.json();
-    await loadEngines();
-    engineMessage(data.warning ? "Đã lưu, nhưng: " + data.warning : "Đã lưu " + t.name + ".", data.warning ? "" : "ok");
+async function afterChange(response, done, failed) {
+  if (!response.ok) return engineMessage(await errorText(response, failed));
+  const data = await response.json();
+  await loadEngines();
+  engineMessage(data.warning ? done + ", nhưng: " + data.warning : done + ".", data.warning ? "" : "ok");
+}
+
+function patchEntry(entry, body, done) {
+  return api("/api/engines/entries/" + encodeURIComponent(entry.id), { method: "PUT", body }).then((r) => afterChange(r, done, "Không lưu được."));
+}
+
+function tickCell(entry, field, title) {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = entry[field];
+  box.title = title;
+  box.setAttribute("aria-label", title + ": " + entry.label);
+  box.addEventListener("change", () => patchEntry(entry, { [field]: box.checked }, "Đã lưu"));
+  return cell(box);
+}
+
+async function testEntry(entry, trigger) {
+  trigger.disabled = true;
+  engineMessage("Đang thử " + entry.label + "…");
+  const result = await (await api("/api/engines/entries/" + encodeURIComponent(entry.id) + "/test", { method: "POST", body: {} })).json();
+  trigger.disabled = false;
+  engineMessage(result.ok ? entry.label + ": “" + result.text + "” (" + result.ms + " ms)" : entry.label + ": " + result.error, result.ok ? "ok" : "");
+}
+
+function providerInfo(name) {
+  return engineInfo.translators.find((t) => t.name === name) || {};
+}
+
+function cloudRow(entry) {
+  const info = providerInfo(entry.provider);
+  const label = input("text", entry.label, "tên gọi", "Tên");
+  const model = input("text", entry.model, info.default_model || "tên model", "Model");
+  const key = input("password", "", entry.has_key ? "đã lưu " + entry.key_hint : info.local ? "không cần" : "dán khóa API", "Khóa API");
+  key.disabled = !!info.local;
+  const url = input("text", entry.base_url, info.default_base_url || "http://…/v1", "Địa chỉ");
+  const test = button("Thử", () => testEntry(entry, test), "Dịch thử một câu ngắn bằng dòng này (tốn một lượt gọi)");
+  const save = button("Lưu", () => {
+    const body = { label: label.value, model: model.value, base_url: url.value };
+    if (key.value.trim()) body.api_key = key.value.trim();
+    patchEntry(entry, body, "Đã lưu " + entry.label);
   });
-
-  const test = document.createElement("button");
-  test.textContent = "Thử";
-  test.title = "Dịch thử một câu ngắn (tốn một lượt gọi)";
-  test.addEventListener("click", async () => {
-    test.disabled = true;
-    engineMessage("Đang thử " + t.name + "…");
-    const result = await (await api("/api/engines/" + t.name + "/test", { method: "POST", body: {} })).json();
-    test.disabled = false;
-    engineMessage(result.ok ? t.name + ": “" + result.text + "” (" + result.ms + " ms)" : t.name + ": " + result.error, result.ok ? "ok" : "");
+  const remove = button("Xóa", async () => {
+    if (!confirm("Xóa “" + entry.label + "” (kể cả khóa API đã lưu)?")) return;
+    afterChange(await api("/api/engines/entries/" + encodeURIComponent(entry.id), { method: "DELETE" }), "Đã xóa", "Không xóa được.");
   });
-
-  const remove = document.createElement("button");
-  remove.textContent = "Xóa";
-  remove.addEventListener("click", async () => {
-    if (!confirm("Xóa cấu hình " + t.name + " (kể cả khóa API đã lưu)?")) return;
-    const response = await api("/api/engines/" + t.name, { method: "DELETE" });
-    if (!response.ok) return engineMessage(await errorText(response, "Không xóa được."));
-    const data = await response.json();
-    await loadEngines();
-    engineMessage(data.warning ? "Đã xóa, nhưng: " + data.warning : "Đã xóa.", data.warning ? "" : "ok");
-  });
-
-  const actions = document.createElement("td");
+  const actions = cell(save, test, remove);
   actions.className = "engine-actions";
-  actions.append(save, test, remove);
-  const wrap = (el) => { const td = document.createElement("td"); td.append(el); return td; };
-  row.append(name, badge, wrap(key), wrap(model), wrap(url), actions);
+  const row = document.createElement("tr");
+  row.append(tickCell(entry, "enabled", "Dùng để dịch"), tickCell(entry, "cache", "Nhớ bản dịch"), cell(label), cell(entry.provider), cell(model), cell(key), cell(url), actions);
   return row;
 }
 
-function fillDefaultSelects() {
-  const chain = (engineInfo.default_provider || "").split(",").filter(Boolean);
-  for (const [id, current] of [["default-primary", chain[0] || ""], ["default-fallback", chain[1] || ""]]) {
-    const select = $(id);
-    select.replaceChildren(new Option("(không)", ""));
-    for (const t of engineInfo.translators) if (t.configured) select.add(new Option(t.name, t.name));
-    select.value = current;
+function localRow(entry) {
+  const state = document.createElement("span");
+  state.dataset.localState = entry.model;
+  const toggle = button("", () => toggleLocal(entry.model), "Bật hoặc tắt máy chủ của mô hình này");
+  toggle.dataset.localToggle = entry.model;
+  showLocalState(state, toggle, entry);
+  const test = button("Thử", () => testEntry(entry, test), "Dịch thử một câu ngắn (mô hình phải đang chạy)");
+  const actions = cell(test);
+  actions.className = "engine-actions";
+  const row = document.createElement("tr");
+  row.append(
+    tickCell(entry, "enabled", "Dùng để dịch"), tickCell(entry, "cache", "Nhớ bản dịch"), cell(entry.label),
+    cell("trên máy này"), cell(entry.model), cell(state, " ", toggle), cell("—"), actions,
+  );
+  return row;
+}
+
+function showLocalState(badge, toggle, model) {
+  badge.textContent = LOCAL_STATE_TEXT[model.state] || model.state;
+  badge.className = "badge" + (model.state === "running" ? " ok" : model.state === "failed" ? " bad" : "");
+  badge.title = model.error || "";
+  toggle.textContent = model.state === "running" || model.state === "starting" ? "Tắt" : "Bật";
+}
+
+function localEntry(modelId) {
+  return (engineInfo.entries || []).find((e) => e.kind === "local" && e.model === modelId);
+}
+
+async function toggleLocal(modelId) {
+  const entry = localEntry(modelId);
+  const running = entry && ["running", "starting"].includes(entry.state);
+  const url = "/api/local-llm/" + encodeURIComponent(modelId);
+  const response = await (running ? fetch(url, { method: "DELETE" }) : api(url, { body: {} }));
+  if (!response.ok) return engineMessage(await errorText(response, "Không bật được."));
+  await loadEngines();
+}
+
+async function refreshLocalStates() {
+  const response = await api("/api/local-llm");
+  if (!response.ok) return;
+  const { models } = await response.json();
+  for (const model of models) {
+    const entry = localEntry(model.id);
+    if (entry) Object.assign(entry, { state: model.state, error: model.error });
+    const badge = document.querySelector('[data-local-state="' + model.id + '"]');
+    const toggle = document.querySelector('[data-local-toggle="' + model.id + '"]');
+    if (badge && toggle) showLocalState(badge, toggle, model);
   }
 }
 
-async function saveDefaults() {
-  const chain = [$("default-primary").value, $("default-fallback").value].filter(Boolean);
-  if (chain.length === 2 && chain[0] === chain[1]) return engineMessage("Chính và dự phòng phải khác nhau.");
-  const response = await api("/api/engines", { method: "PUT", body: { default_provider: chain.join(",") } });
-  if (!response.ok) return engineMessage(await errorText(response, "Không lưu được."));
-  await loadEngines();
-  engineMessage("Đã lưu mặc định.", "ok");
+function renderAdd() {
+  const select = $("entry-provider");
+  const chosen = select.value;
+  select.replaceChildren(...engineInfo.translators.map((t) => new Option(t.name + (t.local ? " (máy chủ)" : ""), t.name)));
+  if (engineInfo.translators.some((t) => t.name === chosen)) select.value = chosen;
+  const info = providerInfo(select.value);
+  $("entry-model").placeholder = info.default_model ? "mặc định: " + info.default_model : "tên model";
+  $("entry-url").placeholder = info.default_base_url || "http://…/v1";
+  $("entry-key").placeholder = info.local ? "không cần khóa" : "dán khóa API";
+  $("entry-key").disabled = !!info.local;
 }
 
-function renderUnusedEngine(unused) {
-  const select = $("engine-add");
-  const chosen = select.value;
-  select.replaceChildren(...unused.map((t) => new Option(t.name + (t.local ? " (máy chủ trên máy này)" : ""), t.name)));
-  if (unused.some((t) => t.name === chosen)) select.value = chosen;
-  const show = () => $("engine-table-more").tBodies[0].replaceChildren(...unused.filter((t) => t.name === select.value).map(engineRow));
-  select.onchange = show;
-  show();
+async function addEntry() {
+  const body = {
+    provider: $("entry-provider").value, label: $("entry-label").value, api_key: $("entry-key").value.trim(),
+    model: $("entry-model").value, base_url: $("entry-url").value,
+  };
+  const response = await api("/api/engines/entries", { body });
+  if (response.ok) for (const id of ["entry-label", "entry-key", "entry-model", "entry-url"]) $(id).value = "";
+  afterChange(response, "Đã thêm. Tick “Dịch” ở dòng đó để dùng", "Không thêm được.");
+}
+
+function renderSummary() {
+  const on = (engineInfo.entries || []).filter((e) => e.enabled).length;
+  $("entry-hint").textContent = on > 1
+    ? on + " dòng đang dịch: các câu lần lượt dùng từng dòng, hết vòng thì quay lại từ đầu."
+    : on === 1 ? "1 dòng đang dịch." : "Chưa tick dòng nào để dịch: các câu sẽ báo thiếu engine dịch.";
 }
 
 async function loadEngines() {
   const response = await api("/api/engines");
   if (!response.ok) return engineMessage(await errorText(response, "Không đọc được danh sách engine."));
   engineInfo = await response.json();
-  const shown = engineInfo.translators.filter((t) => t.name !== "local");  // "local" has its own card
-  const used = shown.filter((t) => t.configured);
-  const unused = shown.filter((t) => !t.configured);
-  $("engine-table").hidden = used.length === 0;
-  $("engine-table").tBodies[0].replaceChildren(...used.map(engineRow));
-  renderUnusedEngine(unused);
-  $("engine-more-title").textContent = used.length ? "Thêm engine khác (" + unused.length + ")" : "Chọn engine dịch (" + unused.length + ")";
-  $("engine-more").open = used.length === 0;
-  fillDefaultSelects();
+  const entries = engineInfo.entries;
+  $("entry-table").hidden = entries.length === 0;
+  $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => (e.kind === "local" ? localRow(e) : cloudRow(e))));
+  renderAdd();
+  renderSummary();
   if (activeProfile) fillProviderSelect(activeProfile.translator_provider);
 }
 
-$("default-save").addEventListener("click", saveDefaults);
+$("entry-provider").addEventListener("change", renderAdd);
+$("entry-add").addEventListener("click", addEntry);
+setInterval(refreshLocalStates, 2000);

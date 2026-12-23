@@ -2,7 +2,7 @@
 // Profiles (separate settings per setup) and the screen-reading switch.
 // Uses `$` from app.js and `api`, `errorText`, `loadRegions` from capture.js.
 
-let engineInfo = { translators: [], default_provider: "", ocr: {} };
+let engineInfo = { translators: [], entries: [], ocr: {} };
 
 function parseGlossary(text) {
   const glossary = {};

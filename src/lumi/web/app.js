@@ -45,6 +45,8 @@ function showEngine(status) {
   setBadge($("engine-state"), text, kind);
   setBadge($("voice-state"), text, kind);
   $("engine-load").disabled = status.state === "loading";
+  const select = $("engine-select");
+  if (status.profile && [...select.options].some((o) => o.value === status.profile)) select.value = status.profile;
   $("voice-message").textContent = status.error ? "Lỗi giọng đọc: " + status.error : "";
 }
 

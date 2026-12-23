@@ -121,6 +121,17 @@
             </div>
           </section>
 
+          <section id="cache">
+            <h3>Bộ nhớ đệm bản dịch</h3>
+            <p class="hint-line">Câu đã dịch được nhớ lại, câu lặp lại dùng ngay bản dịch cũ, nhanh và đỡ tốn API. Dòng nào được nhớ do ô “Cache” của dòng đó trong bảng mô hình dịch; công tắc này tắt hoặc bật tất cả. Bản dịch nhớ không phụ thuộc các câu đứng trước nó.</p>
+            <div class="row">
+              <label><input type="checkbox" id="cache-enabled"> Bật bộ nhớ đệm</label>
+              <span id="cache-count" class="hint-line"></span>
+              <button id="cache-clear">Xóa bộ nhớ đệm</button>
+              <span id="cache-message" class="message" role="status"></span>
+            </div>
+          </section>
+
           <section id="components" hidden>
             <h3>Thành phần tải thêm</h3>
             <p class="hint-line">Các phần nặng không đi kèm bản cài; bấm tải khi cần. Chúng được lưu trong thư mục <code>components</code> của app và được kiểm tra mã băm trước khi dùng.</p>
@@ -131,40 +142,24 @@
             <p id="component-message" class="message" role="status"></p>
           </section>
 
-          <section id="local-llm" class="card">
-            <h3>Dịch trên máy này (offline)</h3>
-            <p class="hint-line">Không cần khóa API, văn bản không rời khỏi máy. Chạy trên GPU nên dùng thêm VRAM của game. Tải mô hình ở mục “Thành phần tải thêm” phía trên.</p>
-            <div class="row">
-              <select id="local-model" aria-label="Mô hình dịch"></select>
-              <button id="local-toggle" class="primary">Bật</button>
-              <span id="local-state" class="badge">…</span>
-            </div>
-            <p id="local-message" class="message" role="status"></p>
-          </section>
-
           <section id="engines">
-            <h3>Dịch bằng API hoặc máy chủ khác</h3>
-            <p class="hint-line">Khóa API được lưu trong thư mục <code>data</code> của app, không gửi đi đâu khác. Chỉ engine đã cấu hình mới chọn được trong profile.</p>
-            <table id="engine-table" class="regions">
-              <thead><tr><th>Engine</th><th>Trạng thái</th><th>Khóa API</th><th>Model</th><th>Địa chỉ</th><th></th></tr></thead>
+            <h3>Mô hình dịch</h3>
+            <p class="hint-line">Mỗi dòng là một khóa API (hoặc máy chủ) hay một mô hình chạy trên máy này. <b>Dịch</b>: dòng đó tham gia dịch. Tick nhiều dòng thì các câu lần lượt dùng từng dòng, hết vòng thì quay lại từ đầu; dòng bị lỗi tạm bị bỏ qua 30 giây. <b>Cache</b>: nhớ bản dịch của dòng đó. Lưu khóa không tự bật dịch. Khóa được lưu trong thư mục <code>data</code> của app, không gửi đi đâu khác. Mô hình chạy trên máy này cần tải ở mục “Thành phần tải thêm”, dùng GPU nên tốn thêm VRAM của game; có thể bật song song nhiều mô hình.</p>
+            <table id="entry-table" class="regions" hidden>
+              <thead><tr><th>Dịch</th><th>Cache</th><th>Tên</th><th>Nhà cung cấp</th><th>Model</th><th>Khóa API</th><th>Địa chỉ</th><th></th></tr></thead>
               <tbody></tbody>
             </table>
-            <details id="engine-more">
-              <summary id="engine-more-title">Thêm engine</summary>
-              <label class="field">Engine <select id="engine-add"></select></label>
-              <table id="engine-table-more" class="regions">
-                <thead><tr><th>Engine</th><th>Trạng thái</th><th>Khóa API</th><th>Model</th><th>Địa chỉ</th><th></th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </details>
+            <p id="entry-hint" class="hint-line"></p>
+            <h3>Thêm khóa API hoặc máy chủ</h3>
             <div class="row">
-              <label class="field">Mặc định của app (chính)
-                <select id="default-primary"></select>
-              </label>
-              <label class="field">Dự phòng
-                <select id="default-fallback"></select>
-              </label>
-              <button id="default-save">Lưu mặc định</button>
+              <label class="inline-field">Nhà cung cấp <select id="entry-provider"></select></label>
+              <label class="inline-field">Tên <input id="entry-label" type="text" placeholder="ví dụ Gemini 1" autocomplete="off"></label>
+              <label class="inline-field">Khóa <input id="entry-key" type="password" autocomplete="off"></label>
+            </div>
+            <div class="row">
+              <label class="inline-field">Model <input id="entry-model" type="text" autocomplete="off"></label>
+              <label class="inline-field">Địa chỉ <input id="entry-url" type="text" autocomplete="off"></label>
+              <button id="entry-add" class="primary">Thêm</button>
             </div>
             <p id="engine-message" class="message" role="status"></p>
           </section>
@@ -194,7 +189,7 @@
   <script src="/static/components.js"></script>
   <script src="/static/engines.js"></script>
   <script src="/static/profiles.js"></script>
-  <script src="/static/local.js"></script>
+  <script src="/static/settings.js"></script>
   <script src="/static/nav.js"></script>
 </body>
 </html>

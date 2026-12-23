@@ -16,8 +16,9 @@ Status: sidebar layout built (profiles, general settings, always-visible start b
 - **Profile view** (main area), three sub-sections: *Vùng đọc* (source picker, "Xem trước" to preview without
   reading, the preview with the regions, one row per region), *Từ điển* (never-translate words, fixed
   glossary), *Nâng cao* (name, provider and model, context, scan and settle times, Copy, Delete).
-- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation on this PC, translation by API (configured
-  engines as rows, the others behind one select with one editor row) and the application default.
+- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation cache (master switch), and the translators table: one row per saved API key and per installed
+  model of this PC, each with its own "Dịch" and "Cache" ticks (models of this PC also have On/Off for their
+  server); below it the form that adds a key or server address.
 
 ## Regions on the preview
 Drag on empty space to draw a region. Click a region to select it; drag its body to move it, an edge or a
@@ -30,10 +31,11 @@ button (download and install, retry, or remove). It polls once a second while so
 and reloads the OCR engine list when done. A component that needs another one (a translation model
 needs the llama.cpp server) installs it first and shows the total size.
 
-## Translation on this PC
-Select an installed model and press On: Lumi starts the model server (`modules/translation.md`),
-the badge goes from "loading" to "running", and `local` becomes the application default when none was
-set. Off stops the server and forgets the choice. The generic engine list hides `local`.
+## Translators table
+One row per saved key (label, provider, model, key, address; Save, Test, Delete) and one per installed model
+of this PC (state badge and On/Off for its server; Test). The "Dịch" tick puts a row in the rotation, the
+"Cache" tick makes it remember its answers. Several models of this PC can run together. The banner and the
+top-bar badge count the rows ticked "Dịch".
 
 ## Region editor behaviour (M2)
 Dragging on the preview adds a region (named `Vùng N`, action speak, engine RapidOCR when its component is

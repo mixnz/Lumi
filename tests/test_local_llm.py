@@ -1,9 +1,10 @@
 import json
+import time
 
 import pytest
 
 from lumi.components import ComponentManager, ComponentSpec, Part
-from lumi.local_llm import LocalLlm, LocalLlmError
+from lumi.local_llm import PORT, LocalLlm, LocalLlmError
 
 
 class FakeProcess:
@@ -24,55 +25,81 @@ class FakeProcess:
         self.terminate()
 
 
+MODELS = ("translate-demo", "translate-other")
+
+
 def install(tmp_path):
-    """A manager whose server and model components look installed."""
+    """A manager whose server and two model components look installed."""
     root = tmp_path / "components"
-    for component_id, relative in (("llama-server", "server/llama-server.exe"), ("translate-demo", "model.gguf")):
+    wanted = [("llama-server", "server/llama-server.exe")] + [(m, "model.gguf") for m in MODELS]
+    for component_id, relative in wanted:
         target = root / component_id / "files" / relative
-        target.parent.mkdir(parents=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"x")
         (root / component_id / ".complete").write_text("{}")
     part = Part("p", "u", "0" * 64, 1, "file", "t")
-    specs = [ComponentSpec("llama-server", "Server", "d", (part,)), ComponentSpec("translate-demo", "Demo model", "d", (part,))]
+    specs = [ComponentSpec("llama-server", "Server", "d", (part,))]
+    specs += [ComponentSpec(m, m.replace("translate-", "Model "), "d", (part,)) for m in MODELS]
     return ComponentManager(root, specs)
 
 
 def make(tmp_path, healthy=True):
-    launched = []
-    process = FakeProcess()
+    launched, processes = [], []
 
     def launcher(command, log_path):
         launched.append(command)
-        return process
+        processes.append(FakeProcess())
+        return processes[-1]
 
-    llm = LocalLlm(install(tmp_path), tmp_path / "data", launcher=launcher, health=lambda: healthy, timeout=2)
-    (tmp_path / "data").mkdir()
-    return llm, launched, process
+    llm = LocalLlm(install(tmp_path), tmp_path / "data", launcher=launcher, health=lambda port: healthy, timeout=2)
+    (tmp_path / "data").mkdir(exist_ok=True)
+    return llm, launched, processes
 
 
-def wait_for(llm, state):
-    import time
+def state_of(llm, model_id):
+    return next(m for m in llm.models() if m["id"] == model_id)["state"]
 
+
+def wait_for(llm, model_id, state):
     for _ in range(100):
-        if llm.status()["state"] == state:
+        if state_of(llm, model_id) == state:
             return
         time.sleep(0.02)
-    raise AssertionError(llm.status())
+    raise AssertionError(llm.models())
 
 
-def test_lists_only_installed_models(tmp_path):
+def test_lists_every_installed_model_with_its_own_port(tmp_path):
     llm, _, _ = make(tmp_path)
-    assert llm.status()["models"] == [{"id": "translate-demo", "title": "Demo model"}]
+    found = llm.models()
+    assert [(m["id"], m["title"], m["state"]) for m in found] == [
+        ("translate-demo", "Model demo", "stopped"),
+        ("translate-other", "Model other", "stopped"),
+    ]
+    assert found[0]["port"] == PORT and found[1]["port"] == PORT + 1
 
 
-def test_start_runs_the_server_on_the_local_port_and_becomes_running(tmp_path):
+def test_start_runs_a_server_for_that_model_on_its_port(tmp_path):
     llm, launched, _ = make(tmp_path)
-    llm.start("translate-demo")
-    wait_for(llm, "running")
+    llm.start("translate-other")
+    wait_for(llm, "translate-other", "running")
     command = launched[0]
     assert command[0].endswith("llama-server.exe") and "--no-webui" in command
     assert command[command.index("--host") + 1] == "127.0.0.1"
-    assert json.loads((tmp_path / "data" / "local_llm.json").read_text())["model"] == "translate-demo"
+    assert command[command.index("--port") + 1] == str(PORT + 1)
+    assert command[command.index("--alias") + 1] == "translate-other"
+    assert state_of(llm, "translate-demo") == "stopped"
+
+
+def test_several_models_run_at_the_same_time_and_stop_one_by_one(tmp_path):
+    llm, launched, processes = make(tmp_path)
+    llm.start("translate-demo")
+    llm.start("translate-other")
+    wait_for(llm, "translate-demo", "running")
+    wait_for(llm, "translate-other", "running")
+    assert len(launched) == 2 and not any(p.stopped for p in processes)
+    llm.stop("translate-demo")
+    assert processes[0].stopped and not processes[1].stopped
+    assert state_of(llm, "translate-demo") == "stopped" and state_of(llm, "translate-other") == "running"
 
 
 def test_start_without_installed_files_is_refused(tmp_path):
@@ -81,33 +108,30 @@ def test_start_without_installed_files_is_refused(tmp_path):
         llm.start("translate-missing")
 
 
-def test_server_that_exits_while_loading_is_reported_failed(tmp_path):
-    llm, _, process = make(tmp_path, healthy=False)
-    process.exit_code = 1
+def test_a_server_that_exits_while_loading_is_reported_failed_for_that_model_only(tmp_path):
+    llm, _, processes = make(tmp_path, healthy=False)
     llm.start("translate-demo")
-    wait_for(llm, "failed")
-    assert "local_llm.log" in llm.status()["error"]
+    processes[0].exit_code = 1
+    wait_for(llm, "translate-demo", "failed")
+    assert "translate-demo.log" in next(m for m in llm.models() if m["id"] == "translate-demo")["error"]
+    assert state_of(llm, "translate-other") == "stopped"
 
 
-def test_stop_ends_the_process_and_forget_clears_the_choice(tmp_path):
-    llm, _, process = make(tmp_path)
+def test_the_running_models_are_remembered_and_started_again(tmp_path):
+    llm, _, _ = make(tmp_path)
     llm.start("translate-demo")
-    wait_for(llm, "running")
-    llm.stop()
-    llm.forget()
-    assert process.stopped and llm.status()["state"] == "stopped"
-    assert not (tmp_path / "data" / "local_llm.json").exists()
+    llm.start("translate-other")
+    llm.stop("translate-other")
+    assert json.loads((tmp_path / "data" / "local_llm.json").read_text())["models"] == ["translate-demo"]
+    llm.stop_all()
+    assert json.loads((tmp_path / "data" / "local_llm.json").read_text())["models"] == ["translate-demo"]  # exit keeps them
+    again, launched, _ = make(tmp_path)
+    again.start_remembered()
+    assert len(launched) == 1 and launched[0][launched[0].index("--alias") + 1] == "translate-demo"
 
 
-def test_remembered_model_is_started_again(tmp_path):
+def test_a_remembered_model_that_is_gone_is_ignored(tmp_path):
     llm, launched, _ = make(tmp_path)
-    (tmp_path / "data" / "local_llm.json").write_text(json.dumps({"model": "translate-demo"}))
-    llm.start_remembered()
-    assert len(launched) == 1
-
-
-def test_remembered_model_that_is_gone_is_ignored(tmp_path):
-    llm, launched, _ = make(tmp_path)
-    (tmp_path / "data" / "local_llm.json").write_text(json.dumps({"model": "translate-gone"}))
+    (tmp_path / "data" / "local_llm.json").write_text(json.dumps({"models": ["translate-gone"]}))
     llm.start_remembered()
     assert launched == []

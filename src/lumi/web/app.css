@@ -103,3 +103,8 @@ summary { cursor: pointer; color: var(--accent); padding: .3rem 0; }
   #app { height: 100vh; }
   #content { height: 100%; }
 }
+#entry-table input[type="checkbox"] { width: auto; min-width: 0; }
+#entry-table input[type="text"], #entry-table input[type="password"] { width: 100%; min-width: 7rem; font: inherit; color: inherit; background: #2a2e36; border: 1px solid #3a3f49; border-radius: 6px; padding: .3rem .5rem; }
+#entry-table td { vertical-align: middle; }
+.inline-field { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--muted); font-size: .9rem; }
+.inline-field input[type="text"], .inline-field input[type="password"] { width: 14rem; font: inherit; color: var(--text); background: #2a2e36; border: 1px solid #3a3f49; border-radius: 6px; padding: .3rem .5rem; }

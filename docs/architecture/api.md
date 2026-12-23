@@ -14,7 +14,7 @@ to the trusted network, so another device can show the subtitles.
 | `GET /` | the web page |
 | `POST /api/text` `{text}` | queue an English line (1-2000 chars); 202, 400 if empty/too long |
 | `GET /api/status` | engine state, engine profiles, translator settings, speech queue length |
-| `POST /api/engine` `{profile}` | load a speech engine in the background; 400 unknown, 409 busy |
+| `POST /api/engine` `{profile}` | load a speech engine in the background; 400 unknown, 409 busy; once it is ready it is remembered in `data/voice.json` and loaded at the next start (`LUMI_ENGINE` wins when set) |
 | `GET/PUT /api/glossary` | the active profile's glossary (`{term: wording}`, always applied); 400 if invalid |
 | `GET/PUT /api/never-translate` | the active profile's never-translate words (list of text); 400 if invalid |
 | `GET /api/profiles` | `{active, profiles: [{id, name}]}` |
@@ -23,18 +23,15 @@ to the trusted network, so another device can show the subtitles.
 | `PUT /api/profiles/{id}` | replace a profile; applied at once if active; 400 invalid (nothing saved) |
 | `POST /api/profiles/{id}/activate` | switch the active profile; 400 if it cannot be applied |
 | `DELETE /api/profiles/{id}` | delete; 400 for the last profile |
-| `GET /api/engines` | `{translators: [{name, local, configured, has_key, model, base_url, default_model, default_base_url}], default_provider, ocr: {windows, rapidocr}}`; never the keys |
-| `PUT /api/engines/{name}` `{api_key?, model, base_url}` | save a provider (`api_key` omitted keeps the saved key, `""` removes it); 400 invalid; the answer may carry a `warning` if the active profile can no longer be applied |
-| `DELETE /api/engines/{name}` | remove a provider's saved settings |
-| `PUT /api/engines` `{default_provider}` | the application default chain, `"a,b"` = a then b as failover |
-| `POST /api/engines/{name}/test` | translate one short test line with that provider: `{ok, text, ms}` or `{ok: false, error}` |
-| `GET /api/components` | `{components: [{id, title, description, size_mb, requires, state: missing\|installing\|ready\|failed, progress, error}]}`; empty list when components are not enabled |
-| `POST /api/components/{id}/install` | start downloading and installing (202; repeated calls while installing are ignored); 404 unknown |
-| `DELETE /api/components/{id}` | remove the component's files; 404 unknown, 409 while installing |
-| `GET/PUT /api/ducking` | `{enabled, level}`: lower the other programs while Lumi speaks; `level` 0-100 = percent of their volume they keep (default on, 25); 400 outside 0-100 |
-| `GET /api/local-llm` | `{state: stopped\|starting\|running\|failed, model, error, models: [{id, title}], port}` |
-| `POST /api/local-llm` | `{model}`: start the translation server (409 when the files are missing); sets `local` as the default provider when none is set |
-| `DELETE /api/local-llm` | stop the server and forget the model |
+| `GET /api/engines` | `{translators: [{name, local, configured, has_key, key_count, model, base_url, default_model, default_base_url}] (the providers, for the add form), entries: [{id, kind: cloud\|local, label, provider, model, base_url, has_key, key_hint, enabled, cache, state?, error?}], ocr: {windows, rapidocr}}`; `key_hint` is `…` plus the last 4 characters, never a key |
+| `POST /api/engines/entries` `{provider, label?, api_key?, model?, base_url?}` | save one key or server address as a new entry (switched off, cached); 400 invalid |
+| `PUT /api/engines/entries/{id}` `{label?, api_key?, model?, base_url?, enabled?, cache?}` | change an entry (`api_key` omitted keeps the key); for a model of this PC (`id` = `local:<component>`) only `enabled` and `cache`; the answer may carry a `warning` (an entry that is on cannot be used, or the active profile cannot be applied) |
+| `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
+| `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
+| `GET/PUT/DELETE /api/cache` | `{enabled, entries}`: the master switch of the translation cache (`PUT {enabled}`; each entry also has its own `cache` tick) and `DELETE` empties it |
+| `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |
+| `POST /api/local-llm/{id}` | start that model's own server (409 when the files are missing); when nothing is switched on to translate yet it is switched on |
+| `DELETE /api/local-llm/{id}` | stop that model's server
 | `GET/POST/DELETE /api/watch` | status / start / stop reading the regions of the captured source: `{watching, error}` |
 | `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr}}` (engine value = usable: packages installed; RapidOCR needs its component) |
 | `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null}` |

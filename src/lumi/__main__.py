@@ -101,7 +101,7 @@ def main() -> None:
     try:
         uvicorn.run(app, host=settings.host, port=port, log_level="info")
     finally:
-        local_llm.stop()
+        local_llm.stop_all()
         if isinstance(ducker, VolumeDucker):
             ducker.stop()  # gives the other programs their volume back
 

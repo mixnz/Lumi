@@ -57,3 +57,10 @@ def test_deduper_rejects_empty_text():
 def test_deduper_threshold_must_be_a_fraction():
     with pytest.raises(ValueError):
         Deduper(threshold=1.5)
+
+
+def test_a_misread_with_lost_spaces_still_counts_as_the_same_line():
+    assert similarity("Thewarriorwalkstotnegate", "The warrior walks to the gate") >= 0.9
+    d = Deduper()
+    assert d.accept("The warrior walks to the gate")
+    assert not d.accept("Thewarriorwalkstotnegate")

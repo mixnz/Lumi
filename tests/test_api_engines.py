@@ -48,76 +48,89 @@ def env(tmp_path):
         yield client, store, tmp_path
 
 
-def test_lists_every_provider_and_the_ocr_engines_without_secrets(env):
+def test_lists_the_providers_the_entries_and_the_ocr_engines_without_secrets(env):
     client, *_ = env
     data = client.get("/api/engines").json()
     names = {t["name"]: t for t in data["translators"]}
-    assert {"deepseek", "gemini", "ollama", "custom"} <= set(names)
+    assert {"deepseek", "gemini", "ollama", "custom"} <= set(names) and "local" not in names
     assert all(not t["configured"] for t in data["translators"] if not t["local"])
-    assert data["ocr"] == {"windows": True, "rapidocr": False}
-    assert data["default_provider"] == ""
+    assert data["ocr"] == {"windows": True, "rapidocr": False} and data["entries"] == []
 
 
-def test_saving_a_key_configures_the_provider_and_never_returns_the_key(env):
-    client, store, tmp_path = env
-    response = client.put("/api/engines/deepseek", json={"api_key": "sk-top-secret", "model": ""})
+def add(client, provider, label, key, **extra):
+    response = client.post("/api/engines/entries", json={"provider": provider, "label": label, "api_key": key, **extra})
     assert response.status_code == 200
-    body = response.json()
-    assert body["configured"] is True and body["has_key"] is True
-    assert "sk-top-secret" not in json.dumps(client.get("/api/engines").json())
-    assert "sk-top-secret" in (tmp_path / "engines.json").read_text(encoding="utf-8")  # saved in the app folder
-    assert store.providers()["deepseek"]["api_key"] == "sk-top-secret"
+    return response.json()
 
 
-def test_leaving_the_key_out_keeps_the_saved_one_and_empty_clears_it(env):
+def test_each_key_is_its_own_entry_and_the_key_is_never_returned(env):
+    client, store, tmp_path = env
+    add(client, "gemini", "Gemini 1", "sk-secret-aaaaaaaa1111")
+    body = add(client, "gemini", "Gemini 2", "sk-secret-bbbbbbbb2222")
+    assert [(e["label"], e["key_hint"], e["enabled"], e["cache"]) for e in body["entries"]] == [
+        ("Gemini 1", "…1111", False, True),
+        ("Gemini 2", "…2222", False, True),
+    ]
+    assert "sk-secret" not in json.dumps(client.get("/api/engines").json())
+    assert "sk-secret-aaaaaaaa1111" in (tmp_path / "engines.json").read_text(encoding="utf-8")  # saved in the app folder
+
+
+def test_the_ticks_and_the_details_are_changed_per_entry(env):
     client, store, _ = env
-    client.put("/api/engines/deepseek", json={"api_key": "k1"})
-    client.put("/api/engines/deepseek", json={"model": "other"})
-    assert store.providers()["deepseek"]["api_key"] == "k1"
-    client.put("/api/engines/deepseek", json={"api_key": ""})
-    deepseek = next(t for t in client.get("/api/engines").json()["translators"] if t["name"] == "deepseek")
-    assert deepseek["has_key"] is False
-    assert store.providers()["deepseek"]["api_key"] == ""
+    first = add(client, "gemini", "G1", "aaaaaaaaaaaa1111")["entries"][0]["id"]
+    second = add(client, "deepseek", "D1", "bbbbbbbbbbbb2222")["entries"][1]["id"]
+    client.put(f"/api/engines/entries/{first}", json={"enabled": True, "cache": False})
+    client.put(f"/api/engines/entries/{second}", json={"label": "Spare", "model": "m2"})
+    entries = {e["id"]: e for e in client.get("/api/engines").json()["entries"]}
+    assert (entries[first]["enabled"], entries[first]["cache"]) == (True, False)
+    assert (entries[second]["enabled"], entries[second]["label"], entries[second]["model"]) == (False, "Spare", "m2")
+    assert store.entries()[0]["api_key"] == "aaaaaaaaaaaa1111"  # leaving the key out keeps it
 
 
-def test_invalid_settings_are_a_400(env):
+def test_invalid_entries_are_a_400_and_an_unknown_one_a_404_or_400(env):
     client, *_ = env
-    assert client.put("/api/engines/nope", json={"api_key": "k"}).status_code == 400
-    assert client.put("/api/engines/deepseek", json={"api_key": "has space"}).status_code == 400
-    assert client.put("/api/engines/deepseek", json={"base_url": "ftp://x"}).status_code == 400
+    assert client.post("/api/engines/entries", json={"provider": "nope"}).status_code == 400
+    assert client.post("/api/engines/entries", json={"provider": "gemini", "api_key": "has space"}).status_code == 400
+    assert client.put("/api/engines/entries/zzzz", json={"enabled": True}).status_code == 400
+    assert client.delete("/api/engines/entries/zzzz").status_code == 400
+    assert client.delete("/api/engines/entries/local:translate-x").status_code == 400
 
 
-def test_a_saved_provider_can_be_used_by_a_profile_and_removing_it_is_reported(env):
+def test_an_entry_that_is_switched_on_without_what_it_needs_is_reported(env):
+    client, *_ = env
+    entry = add(client, "gemini", "G1", "")["entries"][0]["id"]
+    body = client.put(f"/api/engines/entries/{entry}", json={"enabled": True}).json()
+    assert "needs an API key" in body["warning"]
+    assert client.put(f"/api/engines/entries/{entry}", json={"api_key": "kkkkkkkkkkkk"}).json()["warning"] is None
+
+
+def test_a_saved_key_can_be_used_by_a_profile_and_removing_it_is_reported(env):
     client, *_ = env
     active = client.get("/api/profile").json()
     body = {**active, "translator_provider": "deepseek"}
-    assert client.put(f"/api/profiles/{active['id']}", json=body).status_code == 400  # not configured yet
-    client.put("/api/engines/deepseek", json={"api_key": "k"})
-    assert client.put(f"/api/profiles/{active['id']}", json=body).status_code == 200
-    removed = client.delete("/api/engines/deepseek")
+    assert client.put(f"/api/profiles/{active['id']}", json=body).status_code == 400  # no key yet
+    entry = add(client, "deepseek", "D1", "k")["entries"][0]["id"]
+    assert client.put(f"/api/profiles/{active['id']}", json=body).status_code == 200  # not switched on, still chosen by name
+    removed = client.delete(f"/api/engines/entries/{entry}")
     assert removed.status_code == 200 and "deepseek" in removed.json()["warning"]
 
 
-def test_default_providers_are_saved_and_must_exist(env):
-    client, store, _ = env
-    client.put("/api/engines/deepseek", json={"api_key": "k"})
-    assert client.put("/api/engines", json={"default_provider": "deepseek"}).json()["default_provider"] == "deepseek"
-    assert client.put("/api/engines", json={"default_provider": "nope"}).status_code == 400
-    assert store.default_provider() == "deepseek"
-
-
-def test_lines_report_a_missing_translator_until_one_is_configured(env):
+def test_lines_report_a_missing_translator_until_one_is_switched_on(env):
     client, *_ = env
+    entry = add(client, "deepseek", "D1", "k")["entries"][0]["id"]  # saved but not on
     with client.websocket_connect("/ws") as ws:
         client.post("/api/text", json={"text": "Hello there."})
         event = next(e for e in iter(ws.receive_json, None) if e["type"] == "subtitle")
     assert "Engines" in event["error"]
+    assert entry
 
 
-def test_test_button_reports_a_failure_for_an_unconfigured_provider(env):
+def test_test_button_asks_that_entry_only(env):
     client, *_ = env
-    result = client.post("/api/engines/deepseek/test").json()
-    assert result["ok"] is False and "LUMI_DEEPSEEK_API_KEY" in result["error"]
+    entry = add(client, "gemini", "G1", "")["entries"][0]["id"]
+    result = client.post(f"/api/engines/entries/{entry}/test").json()
+    assert result["ok"] is False and "needs an API key" in result["error"]
+    assert client.post("/api/engines/entries/zzzz/test").json()["ok"] is False
 
 
 def test_engine_routes_are_local_only(tmp_path):
@@ -128,7 +141,7 @@ def test_engine_routes_are_local_only(tmp_path):
     )
     remote = TestClient(app, client=("192.168.1.9", 50000))
     for method, path in (
-        ("get", "/api/engines"), ("put", "/api/engines"), ("put", "/api/engines/deepseek"),
-        ("delete", "/api/engines/deepseek"), ("post", "/api/engines/deepseek/test"),
+        ("get", "/api/engines"), ("post", "/api/engines/entries"), ("put", "/api/engines/entries/x"),
+        ("delete", "/api/engines/entries/x"), ("post", "/api/engines/entries/x/test"),
     ):
         assert getattr(remote, method)(path).status_code == 403, path

@@ -96,5 +96,7 @@ decided by (owner / author).
   Lumi starts and stops itself, not a server the user must run. Reason: the user must be able to
   translate offline without setting up another program. Owner asked.
 - Other programs are lowered while Lumi speaks by changing each program's own session volume (not the master volume, not the Windows communications ducking). Reason: Lumi stays at full volume and the level and fade are Lumi's to control. Default on, 25%, built into the app. Owner decided.
+- Translations are cached per provider and model, ignoring the earlier lines, with one global switch and a per-provider override (default on). Reason: repeated lines are free and instant; the owner can turn it off for a model whose answers depend on context. Owner asked for the switches.
+- Translators are one flat list of entries: each saved API key (with its own label, provider and model) and each installed model of this PC is a row with its own "translate" and "cache" ticks; the ticked rows take turns and wrap around, several local models can run at once, saving a key never turns it on. Reason: spread rate limits across keys and models, choose per row what translates and what is cached. Owner decided; no migration of older settings files.
 - A profile is one game or app: it holds the capture source and the regions, so each has its own subtitle area. Owner decided.
 - UI is a sidebar of profiles (one per game or app) with one Start button and an always-visible subtitle dock; general settings are one page; regions are edited in place (move, resize). Owner decided.
