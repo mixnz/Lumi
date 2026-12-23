@@ -87,6 +87,8 @@ def main() -> None:
     if sys.argv[1:] == ["speech"]:
         build_speech()
         return
+    if not (ROOT / "src" / "lumi" / "web" / "react" / "islands.js").is_file():
+        sys.exit("The web parts are not built. Run: uv run scripts/dev.py build-web")
     dist, work = ROOT / "dist", ROOT / "build"
     keep = ROOT / "dist-keep"  # outside build/ and dist/, which PyInstaller cleans
     shutil.rmtree(keep, ignore_errors=True)

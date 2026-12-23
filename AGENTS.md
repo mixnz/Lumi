@@ -16,6 +16,7 @@ Vietnamese, shows the subtitle and speaks it. Later: audio input (STT), browser 
 - Throwaway experiments go in `spikes/` (git-ignored, never committed).
 - Bring in code from the earlier TTS prototype only file by file, only what is needed
   (see `docs/modules/speech.md`); never copy the whole prototype.
+- Developer commands: `uv run scripts/dev.py <setup|dev|run|test|build>`. Web page sources: `frontend/` (React).
 - Run: see `docs/ops/setup.md` (`python -X utf8 -m lumi`). Tests: `python -X utf8 -m pytest`
   (`-m slow` loads the real TTS model).
 - Docs hold only current decisions and facts, always: delete anything superseded or no

@@ -4,6 +4,11 @@ Status: portable Windows package and optional components implemented (`packaging
 `src/lumi/components.py`). The speech server package (`python packaging/build.py speech`, see `modules/speech-server.md`) is built;
 the updater is noted below, not built.
 
+## Commands
+`uv run scripts/dev.py build` builds the web parts (`frontend/`, Vite) and then `dist/Lumi`;
+`build-speech` builds `dist/LumiSpeech` (no web parts needed). `packaging/build.py` refuses to run for Lumi
+when `src/lumi/web/react/islands.js` is missing.
+
 ## What the user gets
 One small zip with one folder. No installer: unzip anywhere and run `Lumi.exe`.
 - It opens a terminal window that runs the web app and opens the page in the browser. Closing

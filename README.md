@@ -5,34 +5,17 @@ speaks it. Every stage (capture, OCR, translate, speak) sits behind an interface
 another machine (see the speech server) or in the cloud. Design and decisions: start at `docs/README.md`.
 
 ## Develop (Windows)
+Needs `uv` and, for the web page, Node 20+. Every command is one line: `uv run scripts/dev.py <command>`.
 ```
-uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -e ".[dev,speed,capture,ocr-windows,ocr-rapidocr,build]"
-uv pip install --python .venv\Scripts\python.exe vieneu
+uv run scripts/dev.py setup     # .venv, Python and web dependencies (once)
+uv run scripts/dev.py dev       # live: backend restarts on Python changes, the page reloads on web changes
+uv run scripts/dev.py run       # run from source, no watching
+uv run scripts/dev.py test      # Python tests + web typecheck + web tests (--slow: real models and OCR)
+uv run scripts/dev.py build     # web parts, then dist\Lumi and its zip (stops a running Lumi.exe first)
+uv run scripts/dev.py build-speech   # dist\LumiSpeech and its zip
 ```
-Details, the GPU engine and the OCR model: `docs/ops/setup.md`.
-
-## Run
-```
-.venv\Scripts\python.exe -X utf8 -m lumi
-```
-The terminal prints the address (port 18765, or the next free one) and opens the page.
+Also: `build-web`, `stop`, `components`. Details: `docs/ops/setup.md`, `docs/ops/build.md`, `docs/architecture/ui.md`.
 Useful variables: `LUMI_PORT`, `LUMI_NO_BROWSER=1`, `LUMI_DATA_DIR`, `LUMI_ENGINE`.
-
-## Test
-```
-.venv\Scripts\python.exe -X utf8 -m pytest -q          # fast, no model
-.venv\Scripts\python.exe -X utf8 -m pytest -m slow     # loads the real speech model, runs real OCR and capture
-```
-
-## Build the Windows packages
-```
-taskkill /F /IM Lumi.exe                                # a running Lumi.exe blocks the build
-.venv\Scripts\python.exe -X utf8 packaging/build.py     # dist\Lumi\ and dist\Lumi-<version>-win64.zip
-.venv\Scripts\python.exe -X utf8 packaging/build.py speech   # dist\LumiSpeech\ and its zip
-```
-The optional downloads are pinned in `src/lumi/components.json`; `packaging/components.py` regenerates it only when you
-upgrade a dependency on purpose (see `docs/ops/build.md`). More: `docs/ops/build.md`.
 
 ## Speech server (speech engine on another PC)
 The game PC pairs once with a 6-digit code shown in the server's terminal; the page has a "Máy chủ giọng nói"

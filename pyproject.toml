@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "opencv-python-headless"]
+dev = ["pytest", "opencv-python-headless", "watchfiles"]
 build = ["pyinstaller"]
 speed = ["pedalboard"]
 capture = ["windows-capture; sys_platform == 'win32'"]

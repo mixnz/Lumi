@@ -2,6 +2,8 @@
 
 Status: verified 2026-12-23 (Windows, NVIDIA GPU with CUDA 12.8-compatible driver).
 
+Short way: `uv run scripts/dev.py setup` (Node 20+ needed for the web page), then `dev`, `run`, `test`.
+The long form:
 ```
 uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe -e ".[dev,speed,capture,ocr-windows,ocr-rapidocr]"  # ocr-rapidocr = onnxruntime; the model: see below
@@ -23,6 +25,8 @@ uv pip install --python .venv\Scripts\python.exe "transformers==4.57.6"
 - Run Python with `-X utf8` on Windows (voice names contain non-ASCII characters).
 
 ## Run
+`uv run scripts/dev.py dev` runs with live reload (backend restart on Python changes, page hot reload through Vite;
+needs `npm ci --ignore-scripts` in `frontend/`, done by `setup`). Or without watching:
 ```
 .venv\Scripts\python.exe -X utf8 -m lumi
 ```
