@@ -27,6 +27,7 @@ class _Watched:
         self.tracker = RegionTracker(stable_s=stable_s)
         self.deduper = Deduper(threshold=0.9, memory=5)
         self.blank_since: float | None = None
+        self.manual = region.mode == "manual"
         self.last_noise = ""
         self.has_text = False  # the last read found real text: look at the screen faster
 
@@ -45,6 +46,7 @@ class OcrSource:
         self._language = get_language(DEFAULT_LANGUAGE)
         self._keep: list[str] = []
         self._error: str | None = None
+        self._scan: tuple[str, float] | None = None  # (region name, until) of a hotkey scan
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -64,6 +66,40 @@ class OcrSource:
             self._fast_poll_s = min(fast_poll_ms, poll_ms) / 1000
             self._watched = [_Watched(r, stable_ms / 1000) for r in regions]
             self._error = None
+            self._scan = None
+
+    def scan(self, region_name: str, seconds: float, now: float | None = None) -> bool:
+        """Read the manual region ``region_name`` for ``seconds`` (the other regions rest meanwhile).
+
+        What is on screen is read even if it has not changed, and a line read before may be read again.
+        Returns False when no such manual region is watched.
+        """
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            item = next((w for w in self._watched if w.manual and w.region.name == region_name), None)
+            if item is None:
+                return False
+            item.tracker.reset()
+            item.deduper.clear()
+            item.blank_since, item.has_text = None, False
+            self._scan = (region_name, now + seconds)
+            return True
+
+    def scanning(self, now: float | None = None) -> tuple[str, float] | None:
+        """``(region name, seconds left)`` while a hotkey scan runs."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            if self._scan is not None and now < self._scan[1]:
+                return self._scan[0], self._scan[1] - now
+            return None
+
+    def _due(self, now: float) -> list[_Watched]:
+        """The regions to look at now: only the scanned one during a scan, else the automatic ones."""
+        if self._scan is not None and now >= self._scan[1]:
+            self._scan = None
+        if self._scan is not None:
+            return [w for w in self._watched if w.manual and w.region.name == self._scan[0]]
+        return [w for w in self._watched if not w.manual]
 
     def tick(self, now: float | None = None) -> int:
         """Look at the latest frame once; returns how many lines were submitted."""
@@ -74,7 +110,7 @@ class OcrSource:
                 return 0
             height, width = frame.rgb.shape[:2]
             found = 0
-            for item in self._watched:
+            for item in self._due(now):
                 left, top, right, bottom = crop_box(item.region, width, height)
                 if not item.tracker.update(frame.rgb[top:bottom, left:right], now):
                     continue
@@ -142,7 +178,9 @@ class OcrSource:
 
     def _interval(self) -> float:
         with self._lock:
-            return self._fast_poll_s if any(w.has_text for w in self._watched) else self._poll_s
+            if self._scan is not None and time.monotonic() < self._scan[1]:
+                return self._fast_poll_s
+            return self._fast_poll_s if any(w.has_text for w in self._watched if not w.manual) else self._poll_s
 
     def _run(self) -> None:
         while not self._stop.is_set():

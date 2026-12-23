@@ -7,6 +7,7 @@ MIN_SIZE = 0.005
 MAX_NAME_CHARS = 40
 ACTIONS = ("speak", "subtitle")  # subtitle + speech, or subtitle only
 ENGINES = ("rapidocr", "windows")
+MODES = ("auto", "manual")
 
 
 class RegionError(ValueError):
@@ -22,6 +23,7 @@ class Region:
     h: float
     action: str = "speak"
     engine: str = "rapidocr"
+    mode: str = "auto"  # "auto": read all the time; "manual": read only after a hotkey (see modules/manual-regions.md)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -45,7 +47,9 @@ def _validate_one(r: Region) -> Region:
         raise RegionError(f"Region {name!r}: action must be one of {', '.join(ACTIONS)}.")
     if r.engine not in ENGINES:
         raise RegionError(f"Region {name!r}: engine must be one of {', '.join(ENGINES)}.")
-    return Region(name, float(r.x), float(r.y), float(r.w), float(r.h), r.action, r.engine)
+    if r.mode not in MODES:
+        raise RegionError(f"Region {name!r}: mode must be one of {', '.join(MODES)}.")
+    return Region(name, float(r.x), float(r.y), float(r.w), float(r.h), r.action, r.engine, r.mode)
 
 
 def validate_regions(regions: list[Region]) -> list[Region]:
@@ -76,6 +80,7 @@ def regions_from_data(data: object) -> list[Region]:
                     h=item["h"],
                     action=item.get("action", "speak"),
                     engine=item.get("engine", "rapidocr"),
+                    mode=item.get("mode", "auto"),
                 )
             )
         except KeyError as exc:

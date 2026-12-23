@@ -33,7 +33,10 @@ from lumi.events import SkippedEvent, SubtitleEvent
 from lumi.hub import EventHub
 from lumi.local_llm import LocalLlm, LocalLlmError
 from lumi.languages import LANGUAGES, get_language
+from lumi.hotkeys import HotkeyConfig, HotkeyError, HotkeySettings
+from lumi.manual_scan import ManualScan
 from lumi.overlay import SubtitleOverlay
+from lumi.overlay_marker import RegionMarker
 from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
 from lumi.ocr_source import OcrSource
@@ -81,12 +84,24 @@ class EntryPatch(BaseModel):
     cache: bool | None = None
 
 
+def _real_hotkeys(on_hotkey):
+    from lumi.hotkeys import WindowsHotkeys
+
+    return WindowsHotkeys(on_hotkey)
+
+
 def _real_overlay_window():
     from lumi.capture.win32 import ensure_dpi_aware
     from lumi.overlay_window import LayeredWindow
 
     ensure_dpi_aware()
     return LayeredWindow()
+
+
+class HotkeysIn(BaseModel):
+    cycle: str
+    scan: str
+    seconds: int
 
 
 class DuckingIn(BaseModel):
@@ -153,6 +168,7 @@ def create_app(
     ducker: Ducker | None = None,
     duck_config: DuckConfig | None = None,
     overlay_window_factory: Callable[[], Any] | None = None,
+    hotkeys_factory: Callable[[Callable[[str], None]], Any] | None = None,
 ) -> FastAPI:
     """``translator`` is the default translator; None builds it from the engine settings.
     ``translator_factory(provider, model)`` builds the translator a profile asks for; without
@@ -209,6 +225,9 @@ def create_app(
     overlay_config = OverlayConfig(settings.data_dir / "overlay.json")
     overlay = SubtitleOverlay(overlay_config, capture.screen_boxes, overlay_window_factory or _real_overlay_window)
 
+    marker = RegionMarker(capture.screen_boxes, overlay_window_factory or _real_overlay_window)
+    hotkey_config = HotkeyConfig(settings.data_dir / "hotkeys.json")
+
     def publish(event: object) -> None:
         hub.publish(event)
         if isinstance(event, SubtitleEvent) and not event.error and event.source:
@@ -242,10 +261,18 @@ def create_app(
         pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines, language.translate)
         capture.set_regions(profile.regions)
         capture.set_language(language.code)
+        manual_scan.set_regions(profile.regions)
         keep = [*profile.never_translate, *profile.glossary]
         ocr_source.configure(
             profile.regions, profile.poll_ms, profile.stable_ms, profile.fast_poll_ms, language.code, keep
         )
+
+    manual_scan = ManualScan(hotkey_config, ocr_source.scan, lambda: ocr_source.status()["watching"], marker)
+    hotkeys = (hotkeys_factory or _real_hotkeys)(manual_scan.on_hotkey)
+
+    def apply_hotkeys() -> dict[str, str | None]:
+        current = hotkey_config.get()
+        return hotkeys.apply({"cycle": current.cycle, "scan": current.scan})
 
     profiles = ProfileManager(ProfileStore(settings.data_dir), apply_profile)
 
@@ -352,11 +379,18 @@ def create_app(
         hub.bind_loop(asyncio.get_running_loop())
         pipeline.start()
         overlay.start()
+        marker.start()
+        hotkeys.start()
+        for hotkey, problem in apply_hotkeys().items():
+            if problem:
+                logging.getLogger(__name__).warning("Hotkey %s: %s", hotkey, problem)
         engine = settings.engine or voice_choice.get()
         if engine:
             host.load(engine)
         yield
         ocr_source.stop()
+        hotkeys.stop()
+        marker.stop()
         overlay.stop()
         pipeline.stop()
         router.detach()
@@ -523,6 +557,23 @@ def create_app(
             raise HTTPException(409, str(exc)) from None
 
     duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
+
+    def hotkeys_view(problems: dict[str, str | None] | None = None) -> dict:
+        found = asdict(hotkey_config.get())
+        found["errors"] = problems if problems is not None else {"cycle": None, "scan": None}
+        return found
+
+    @app.get("/api/hotkeys", dependencies=local_only)
+    def get_hotkeys() -> dict:
+        return hotkeys_view()
+
+    @app.put("/api/hotkeys", dependencies=local_only)
+    def put_hotkeys(body: HotkeysIn) -> dict:
+        try:
+            hotkey_config.save(HotkeySettings(body.cycle, body.scan, body.seconds))
+        except HotkeyError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return hotkeys_view(apply_hotkeys())
 
     @app.get("/api/overlay", dependencies=local_only)
     def get_overlay() -> dict:

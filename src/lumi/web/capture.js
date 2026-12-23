@@ -248,9 +248,13 @@ function renderRegions() {
       selectedIndex = -1;
       saveRegions();
     });
+    const mode = selectOf(region, "mode", [["auto", "Tự động"], ["manual", "Bấm phím"]]);
+    mode.setAttribute("aria-label", "Chế độ");
+    mode.classList.add("mode");
+    mode.title = "Tự động: quét liên tục. Bấm phím: chỉ đọc khi bấm phím tắt (xem trang Thiết lập).";
     const top = document.createElement("div");
     top.className = "region-line";
-    top.append(name, remove);
+    top.append(name, mode, remove);
 
     const action = selectOf(region, "action", [["speak", "Phụ đề + đọc"], ["subtitle", "Chỉ phụ đề"]]);
     const engine = selectOf(region, "engine", [["rapidocr", "RapidOCR"], ["windows", "Windows OCR"]], true);

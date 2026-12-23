@@ -15,6 +15,7 @@ Read this file first. Open only what the task needs.
   - `modules/ocr.md` — OCR engines, line locator, recognizer, text cleanup and dedupe
   - `modules/translation.md` — translator backends, providers, fixed words
   - `modules/profiles.md` — saved setups (several, one active)
+  - `modules/manual-regions.md` — regions read only on a hotkey, global hotkeys
   - `modules/overlay.md` — subtitle drawn over the game, near the scanned region
   - `modules/speech.md` — TTS code to bring in, speech queue, speed-up rule
 - `ops/setup.md` — environment setup, run, tests

@@ -38,7 +38,7 @@ top-bar badge count the rows ticked "Dịch".
 
 ## Region editor behaviour (M2)
 Dragging on the preview adds a region (named `Vùng N`, action speak, engine RapidOCR when its component is
-installed, else Windows OCR). Names, action and engine are edited in the region cards (line 1: name and Xóa; line 2: action, OCR engine and Thử OCR, with the result below); position and size are changed on the preview
+installed, else Windows OCR). Names, action and engine are edited in the region cards (line 1: name, mode select "Tự động"/"Bấm phím" and Xóa; line 2: action, OCR engine and Thử OCR, with the result below); position and size are changed on the preview
 (see above). Every change saves the whole list at once; a rejected save reloads
 the saved list and shows the reason. The picture is a still: nothing is streamed to the page.
 
@@ -57,4 +57,5 @@ Pick the profile -> pick source (a picture is taken) -> drag one or more regions
   provider and model, context lines, scan interval, settle time (`web/profiles.js`).
 - "Start reading the screen" turns on the OCR source for the captured source; a badge shows
   whether it runs and any OCR error.
+- Settings also has a card for the two hotkeys of the manual regions: focus a box and press the combination (Backspace clears, Escape cancels), plus the scan seconds.
 - The in-game subtitle is a separate transparent window (`modules/overlay.md`), switched on in Settings ("Phụ đề đè lên màn hình").

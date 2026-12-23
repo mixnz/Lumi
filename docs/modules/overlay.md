@@ -45,6 +45,8 @@ exclusive fullscreen hides it. Off by default.
 `offset` -50..50 percent of the captured height to raise the subtitle (negative lowers it; 0); changes
 apply to the next line. Per machine, not per profile.
 
+The overlay window is excluded from screen capture, so a captured monitor never feeds it back to the OCR.
+
 ## Tests
 `tests/test_overlay_model.py` (timing, push-up, eviction, independent hiding, slide down);
 `tests/test_overlay.py` (settings, service with a fake window, wrapping, placement, API, screen

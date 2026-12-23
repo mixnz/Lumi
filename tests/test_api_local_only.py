@@ -56,6 +56,8 @@ GUARDED = [
     ("delete", "/api/cache"),
     ("get", "/api/ducking"),
     ("put", "/api/ducking"),
+    ("get", "/api/hotkeys"),
+    ("put", "/api/hotkeys"),
     ("get", "/api/overlay"),
     ("put", "/api/overlay"),
     ("get", "/api/local-llm"),

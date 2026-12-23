@@ -201,3 +201,36 @@ def test_a_sentence_read_twice_in_a_row_is_one_line_and_does_not_come_back():
     engine.text = "Arise now, ye Tarnished."
     _settle(source, grabber, 200, t)
     assert [l[0] for l in lines] == ["Arise now, ye Tarnished."]
+
+
+MANUAL = Region("Hints", 0.1, 0.1, 0.3, 0.2, action="subtitle", mode="manual")
+
+
+def test_a_manual_region_is_not_read_until_it_is_scanned():
+    source, grabber, engine, lines = make(regions=(SUB, MANUAL), text="Hello there.")
+    _settle(source, grabber, 120, 0.0)
+    assert [l[2] for l in lines] == ["Subtitle"]  # the manual region stayed quiet
+
+
+def test_scanning_reads_what_is_already_on_screen_and_only_that_region_for_the_given_time():
+    source, grabber, engine, lines = make(regions=(SUB, MANUAL), text="Hello there.")
+    grabber.frame = _frame(120)
+    assert source.scan("Hints", 3.0, now=0.0) is True
+    for i in range(8):  # the picture never changes: it is read once it has settled
+        source.tick(i * 0.1)
+    assert [l[2] for l in lines] == ["Hints"]  # the automatic region rests during the scan
+    assert source.scanning(1.0)[0] == "Hints" and source.scanning(4.0) is None
+    source.tick(3.5)
+    source.tick(3.7)
+    assert [l[2] for l in lines] == ["Hints", "Subtitle"]  # afterwards the automatic region wakes up, the manual one rests
+
+
+def test_scanning_again_reads_the_same_line_again_and_an_unknown_region_is_refused():
+    source, grabber, engine, lines = make(regions=(MANUAL,), text="Press X to jump.")
+    grabber.frame = _frame(120)
+    for start in (0.0, 10.0):
+        assert source.scan("Hints", 2.0, now=start)
+        for i in range(8):
+            source.tick(start + i * 0.1)
+    assert len(lines) == 2
+    assert source.scan("Subtitle", 2.0) is False and source.scan("Nope", 2.0) is False

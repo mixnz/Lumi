@@ -44,13 +44,13 @@ promise exclusive fullscreen (use windowed/borderless). The Python binding is
   priority).
 
 ## Change detection and stabilization (`ocr/tracker.py`, `ocr_source.py`)
-`OcrSource` is a thread that, every `poll_ms` (default 250; `fast_poll_ms`, default 100, while a region holds real text, back to
+`OcrSource` is a thread that, every `poll_ms` (default 200; `fast_poll_ms`, default 75, while a region holds real text, back to
 `poll_ms` after a blank read), crops each region from the latest
 frame and feeds a per-region `RegionTracker`:
 1. Fingerprint of the crop: the minimum of R, G, B per pixel (light text stays, coloured scenery
    drops), averaged into 128x32 cells; the region changed when at least 4 cells moved by more
    than 24 levels.
-2. After a change it waits until the crop stays unchanged for `stable_ms` (default 500), so
+2. After a change it waits until the crop stays unchanged for `stable_ms` (default 350), so
    typed-out or fading text is not read half way, then reads it once.
 3. Scenery that never settles is read every 1.5 s anyway; the dedupe step drops repeats.
 4. The read goes through consensus and dedupe (`modules/ocr.md`); a new line is submitted to the

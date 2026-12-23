@@ -78,3 +78,84 @@ $("overlay-save").addEventListener("click", saveOverlay);
 $("overlay-enabled").addEventListener("change", saveOverlay);
 $("nav-settings").addEventListener("click", loadOverlay);
 loadOverlay();
+
+/* ---------- hotkeys of the manual regions ---------- */
+
+const KEY_NAMES = {
+  BracketLeft: "[", BracketRight: "]", Semicolon: ";", Equal: "=", Comma: ",", Minus: "-", Period: ".",
+  Slash: "/", Backquote: "`", Backslash: "\\", Quote: "'", Space: "Space", Tab: "Tab", Enter: "Enter",
+  Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+  ArrowLeft: "Left", ArrowUp: "Up", ArrowRight: "Right", ArrowDown: "Down",
+};
+
+// "Ctrl+Alt+[" from a key press, or "" when only a modifier is held.
+function comboFromEvent(event) {
+  const code = event.code;
+  let key = KEY_NAMES[code];
+  if (!key && /^Key[A-Z]$/.test(code)) key = code.slice(3);
+  if (!key && /^Digit[0-9]$/.test(code)) key = code.slice(5);
+  if (!key && /^F([1-9]|1[0-9]|2[0-4])$/.test(code)) key = code;
+  if (!key) return "";
+  const parts = [];
+  if (event.ctrlKey) parts.push("Ctrl");
+  if (event.altKey) parts.push("Alt");
+  if (event.shiftKey) parts.push("Shift");
+  if (event.metaKey) parts.push("Win");
+  return [...parts, key].join("+");
+}
+
+async function loadHotkeys() {
+  const response = await api("/api/hotkeys");
+  if (!response.ok) return;
+  showHotkeys(await response.json());
+}
+
+function showHotkeys(data) {
+  $("hotkey-cycle").value = data.cycle || "(tắt)";
+  $("hotkey-scan").value = data.scan || "(tắt)";
+  $("hotkey-seconds").value = data.seconds;
+  const problems = Object.entries(data.errors || {}).filter(([, text]) => text);
+  if (problems.length) {
+    const names = { cycle: "Phím chuyển vùng", scan: "Phím đọc vùng" };
+    showMessage($("hotkey-message"), problems.map(([key, text]) => names[key] + ": " + text).join(" "), "");
+  }
+}
+
+async function saveHotkeys(changes) {
+  const message = $("hotkey-message");
+  const current = await (await api("/api/hotkeys")).json();
+  let seconds;
+  try {
+    seconds = wholeNumber("hotkey-seconds", "Thời gian đọc");
+  } catch (error) {
+    return showMessage(message, error.message, "");
+  }
+  const body = { cycle: current.cycle, scan: current.scan, seconds, ...changes };
+  const response = await api("/api/hotkeys", { method: "PUT", body });
+  if (!response.ok) return showMessage(message, await errorText(response, "Không lưu được."), "");
+  const data = await response.json();
+  showHotkeys(data);
+  if (!Object.values(data.errors).some(Boolean)) showMessage(message, "Đã lưu.", "ok");
+}
+
+for (const [id, field] of [["hotkey-cycle", "cycle"], ["hotkey-scan", "scan"]]) {
+  const input = $(id);
+  input.addEventListener("focus", () => { input.classList.add("recording"); input.dataset.before = input.value; input.value = "Bấm tổ hợp phím…"; });
+  input.addEventListener("blur", () => { input.classList.remove("recording"); if (input.value === "Bấm tổ hợp phím…") input.value = input.dataset.before; });
+  input.addEventListener("keydown", (event) => {
+    event.preventDefault();
+    if (event.key === "Escape") return input.blur();
+    if (event.key === "Backspace" && !event.ctrlKey && !event.altKey) {
+      input.blur();
+      return saveHotkeys({ [field]: "" });
+    }
+    const combo = comboFromEvent(event);
+    if (!combo) return;  // only a modifier so far
+    input.blur();
+    saveHotkeys({ [field]: combo });
+  });
+}
+$("hotkey-seconds").addEventListener("change", () => saveHotkeys({}));
+$("nav-settings").addEventListener("click", loadHotkeys);
+loadHotkeys();
+

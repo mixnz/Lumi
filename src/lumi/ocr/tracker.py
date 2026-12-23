@@ -58,6 +58,10 @@ class RegionTracker:
             return False
         return self._mark_read(sig)
 
+    def reset(self) -> None:
+        """Forget what was seen and read: the next settled picture is read even if it never changes."""
+        self._last = self._read = self._busy_since = None
+
     def _is_new(self, sig: np.ndarray) -> bool:
         return self._read is None or _differs(sig, self._read)
 

@@ -18,6 +18,7 @@ WS_EX_LAYERED, WS_EX_NOACTIVATE = 0x80000, 0x08000000
 SW_HIDE, SW_SHOWNOACTIVATE = 0, 4
 ULW_ALPHA, AC_SRC_OVER, AC_SRC_ALPHA = 2, 0, 1
 PM_REMOVE = 1
+WDA_EXCLUDEFROMCAPTURE = 0x11
 CLASS_NAME = "LumiSubtitleOverlay"
 _WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
@@ -55,6 +56,7 @@ user32.GetDC.restype = wt.HDC
 user32.ReleaseDC.argtypes = [wt.HWND, wt.HDC]
 user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
 user32.DestroyWindow.argtypes = [wt.HWND]
+user32.SetWindowDisplayAffinity.argtypes = [wt.HWND, wt.DWORD]
 user32.PeekMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT, wt.UINT]
 user32.TranslateMessage.argtypes = [ctypes.POINTER(wt.MSG)]
 user32.DispatchMessageW.argtypes = [ctypes.POINTER(wt.MSG)]
@@ -90,6 +92,11 @@ class LayeredWindow:
         if not self._hwnd:
             raise OSError(ctypes.get_last_error(), "Cannot create the subtitle window.")
         self._visible = False
+        # Keep this window out of screen captures, so a captured monitor never shows Lumi's own overlay to the OCR.
+        try:
+            user32.SetWindowDisplayAffinity(self._hwnd, WDA_EXCLUDEFROMCAPTURE)
+        except (OSError, AttributeError):
+            pass
 
     def show(self, image: Image.Image, x: int, y: int) -> None:
         """Show ``image`` (RGBA) with its top-left corner at screen pixel ``(x, y)``."""

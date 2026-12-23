@@ -116,3 +116,7 @@ summary { cursor: pointer; color: var(--accent); padding: .3rem 0; }
 #entry-table td { vertical-align: middle; }
 .inline-field { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--muted); font-size: .9rem; }
 .inline-field input[type="text"], .inline-field input[type="password"] { width: 14rem; font: inherit; color: var(--text); background: #2a2e36; border: 1px solid #3a3f49; border-radius: 6px; padding: .3rem .5rem; }
+.hotkey-input { width: 11rem; text-align: center; cursor: pointer; }
+.hotkey-input.recording { outline: 2px solid var(--ok); }
+.region-line select.mode { flex: 0 0 7.5rem; }
+

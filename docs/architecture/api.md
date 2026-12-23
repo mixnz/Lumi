@@ -28,6 +28,7 @@ to the trusted network, so another device can show the subtitles.
 | `PUT /api/engines/entries/{id}` `{label?, api_key?, model?, base_url?, enabled?, cache?}` | change an entry (`api_key` omitted keeps the key); for a model of this PC (`id` = `local:<component>`) only `enabled` and `cache`; the answer may carry a `warning` (an entry that is on cannot be used, or the active profile cannot be applied) |
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
+| `GET/PUT /api/hotkeys` | `{cycle, scan, seconds, errors}` of the manual-region hotkeys; 400 if invalid (`modules/manual-regions.md`) |
 | `GET/PUT /api/overlay` | `{enabled, lines, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |
 | `GET/DELETE /api/cache` | `{entries}`: how many lines the translation cache holds; `DELETE` empties it (each translator entry has its own `cache` tick) |
 | `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |
@@ -40,7 +41,7 @@ to the trusted network, so another device can show the subtitles.
 | `POST /api/capture` `{source_id}` | start capturing (replaces the current source); 400 unknown or gone |
 | `DELETE /api/capture` | stop capturing |
 | `GET /api/capture/preview` | the live frame, else the kept picture, as JPEG (max 1280 px wide, `no-store`); 404 before the first one |
-| `GET/PUT /api/regions` | the active profile's regions (replace the whole list); 400 if invalid |
+| `GET/PUT /api/regions` | the active profile's regions, each with `mode` `auto`\|`manual` (replace the whole list); 400 if invalid |
 | `POST /api/ocr-test` `{region}` | read one region (saved or not) from the latest frame: `{text, ms, box}`; 400 bad region, 409 no frame yet, 503 engine unavailable |
 
 ## WebSocket `/ws`

@@ -115,12 +115,17 @@ def test_preview_is_a_downscaled_jpeg_only_while_capturing(env):
 def test_regions_round_trip_and_validation(env):
     client, _ = env
     assert client.get("/api/regions").json() == []
-    assert client.put("/api/regions", json=[REGION]).json() == [REGION]
-    assert client.get("/api/regions").json() == [REGION]
+    full = dict(REGION, mode="auto")  # the mode defaults to automatic
+    assert client.put("/api/regions", json=[REGION]).json() == [full]
+    assert client.get("/api/regions").json() == [full]
+    manual = dict(REGION, mode="manual")
+    assert client.put("/api/regions", json=[manual]).json() == [manual]
+    assert client.put("/api/regions", json=[dict(REGION, mode="sometimes")]).status_code == 400
+    client.put("/api/regions", json=[REGION])
     bad = dict(REGION, w=0.0)
     response = client.put("/api/regions", json=[bad])
     assert response.status_code == 400
-    assert client.get("/api/regions").json() == [REGION]  # unchanged
+    assert client.get("/api/regions").json() == [full]  # unchanged
     assert client.put("/api/regions", json={"not": "a list"}).status_code == 400
 
 

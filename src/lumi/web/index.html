@@ -85,9 +85,9 @@
             <div class="row">
               <label class="field">Ngôn ngữ trên màn hình <select id="p-language"></select></label>
               <label class="field">Ngữ cảnh (số câu trước) <input type="number" id="p-context" min="0" max="10"></label>
-              <label class="field">Quét mỗi (ms) <input type="number" id="p-poll" min="100" max="2000" step="50"></label>
-              <label class="field">Chờ ổn định (ms) <input type="number" id="p-stable" min="100" max="3000" step="50"></label>
-              <label class="field">Quét nhanh khi có chữ (ms) <input type="number" id="p-fast-poll" min="50" max="1000" step="50"></label>
+              <label class="field">Quét mỗi (ms) <input type="number" id="p-poll" min="100" max="2000" step="25"></label>
+              <label class="field">Chờ ổn định (ms) <input type="number" id="p-stable" min="100" max="3000" step="25"></label>
+              <label class="field">Quét nhanh khi có chữ (ms) <input type="number" id="p-fast-poll" min="50" max="1000" step="25"></label>
             </div>
             <div class="row">
               <button id="p-save-advanced" class="primary">Lưu</button>
@@ -118,6 +118,17 @@
               <label>Các app khác còn <output id="duck-value">25</output>%
                 <input type="range" id="duck-level" min="0" max="100" step="5" value="25"></label>
               <span id="duck-message" class="message" role="status"></span>
+            </div>
+          </section>
+
+          <section id="hotkey-settings">
+            <h3>Phím tắt cho vùng “Bấm phím”</h3>
+            <p class="hint-line">Vùng có chế độ “Bấm phím” không được quét liên tục. Phím thứ nhất chuyển qua lại giữa các vùng đó (một khung hiện lên màn hình), phím thứ hai đọc vùng đang chọn trong vài giây. Hoạt động khi game đang mở, sau khi bấm “Bắt đầu”. Bấm vào ô rồi nhấn tổ hợp phím để gán; Backspace để tắt phím đó.</p>
+            <div class="row">
+              <label>Chuyển vùng <input type="text" id="hotkey-cycle" class="hotkey-input" readonly></label>
+              <label>Đọc vùng <input type="text" id="hotkey-scan" class="hotkey-input" readonly></label>
+              <label>Đọc trong (giây) <input type="number" id="hotkey-seconds" min="2" max="15" step="1"></label>
+              <span id="hotkey-message" class="message" role="status"></span>
             </div>
           </section>
 
