@@ -16,7 +16,7 @@ Status: sidebar layout built (profiles, general settings, always-visible start b
 - **Profile view** (main area), three sub-sections: *Vùng đọc* (source picker, "Xem trước" to preview without
   reading, the preview with the regions, one row per region), *Từ điển* (never-translate words, fixed
   glossary), *Nâng cao* (name, provider and model, context, scan and settle times, Copy, Delete).
-- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation cache (master switch), and the translators table: one row per saved API key and per installed
+- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation cache (count and clear), and the translators table: one row per saved API key and per installed
   model of this PC, each with its own "Dịch" and "Cache" ticks (models of this PC also have On/Off for their
   server); below it the form that adds a key or server address.
 

@@ -22,7 +22,7 @@ from lumi.capture.grabber import CaptureError, WindowsGrabber
 from lumi.capture.sources import WindowsSourceLister
 from lumi.capture_service import CaptureService, NoFrameError
 from lumi.audio_config import AudioConfigError, DuckConfig
-from lumi.translation_cache import CacheConfig, CacheConfigError, TranslationCache
+from lumi.translation_cache import TranslationCache
 from lumi.components import ComponentError, ComponentManager
 from lumi.config import ENGINE_CHOICES, ConfigError, Settings
 from lumi.ducking import Ducker
@@ -81,10 +81,6 @@ class EntryPatch(BaseModel):
 class DuckingIn(BaseModel):
     enabled: bool
     level: int
-
-
-class CacheIn(BaseModel):
-    enabled: bool
 
 
 class ProfileCreate(BaseModel):
@@ -164,7 +160,6 @@ def create_app(
             env["LUMI_TRANSLATOR_ENTRIES"] = json.dumps(json.loads(env.get("LUMI_TRANSLATOR_ENTRIES", "[]")) + extra)
         return env
 
-    cache_config = CacheConfig(settings.data_dir / "translation_cache.json")
     translation_cache = TranslationCache(settings.data_dir / "translations.db")
 
     def build(provider: str, model: str) -> Translator:
@@ -173,7 +168,7 @@ def create_app(
             env["LUMI_TRANSLATOR_PROVIDER"] = provider
         if model:
             env["LUMI_TRANSLATOR_MODEL"] = model
-        return build_translator(Settings.from_env(env), env, translation_cache, cache_config.enabled)
+        return build_translator(Settings.from_env(env), env, translation_cache)
 
     if translator_factory is None and engine_config is not None:
         translator_factory = build
@@ -508,18 +503,10 @@ def create_app(
         return get_ducking()
 
     def cache_view() -> dict:
-        return {"enabled": cache_config.enabled(), "entries": translation_cache.count()}
+        return {"entries": translation_cache.count()}
 
     @app.get("/api/cache", dependencies=local_only)
     def get_cache() -> dict:
-        return cache_view()
-
-    @app.put("/api/cache", dependencies=local_only)
-    def put_cache(body: CacheIn) -> dict:
-        try:
-            cache_config.save(body.enabled)
-        except CacheConfigError as exc:
-            raise HTTPException(400, str(exc)) from exc
         return cache_view()
 
     @app.delete("/api/cache", dependencies=local_only)

@@ -52,7 +52,6 @@ GUARDED = [
     ("delete", "/api/engines/entries/x"),
     ("post", "/api/engines/entries/x/test"),
     ("get", "/api/cache"),
-    ("put", "/api/cache"),
     ("delete", "/api/cache"),
     ("get", "/api/ducking"),
     ("put", "/api/ducking"),

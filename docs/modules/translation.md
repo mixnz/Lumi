@@ -73,8 +73,8 @@ model. Without a provider, `LUMI_TRANSLATOR_BASE_URL` / `_MODEL` describe one cu
   so a line that comes back is answered from `data/translations.db` (SQLite, 20000 lines, oldest used go
   first). The key is provider + model + the exact text + the glossary entries matching it, and it ignores
   the earlier lines (that is the trade-off of a cache). Failures and empty answers are never stored.
-  A line is read from and written to the cache only when the master switch (`data/translation_cache.json`,
-  default on) and the entry's own `cache` tick are both on; both apply at once.
+  A line is read from and written to the cache only when the entry's own `cache` tick is on (default on);
+  a change applies at once.
   A translator passed straight to `create_app` is not cached.
 - With nothing configured the application still starts: each line reports that no translator
   is configured. Changing the engine settings rebuilds the translators at once.

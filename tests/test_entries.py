@@ -117,12 +117,9 @@ def test_a_provider_without_entries_still_reads_the_environment():
     assert chain(env)[0].api_key == "from-env"
 
 
-def test_each_entry_has_its_own_cache_tick_under_the_master_switch():
+def test_each_entry_has_its_own_cache_tick():
     env = env_of(entry("gemini", "Cached", enabled=True), entry("deepseek", "Plain", enabled=True, cache=False))
-    master = {"on": True}
-    translator = build_translator(Settings.from_env(env), env, TranslationCache(None), lambda: master["on"])
+    translator = build_translator(Settings.from_env(env), env, TranslationCache(None))
     cached, plain = translator._translators
     assert isinstance(cached, CachedTranslator) and isinstance(plain, CachedTranslator)
     assert cached._is_on() is True and plain._is_on() is False
-    master["on"] = False
-    assert cached._is_on() is False

@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from lumi.api import create_app
 from lumi.config import Settings
 from lumi.providers import build_translator
-from lumi.translation_cache import CacheConfig, CachedTranslator, TranslationCache, cache_key
+from lumi.translation_cache import CachedTranslator, TranslationCache, cache_key
 from lumi.translator import TranslationError
 from tests.test_api_engines import Synth
 
@@ -78,22 +78,13 @@ def test_clear_all_or_one_provider(tmp_path):
     assert reopened.count() == 0
 
 
-def test_the_master_switch_defaults_on_and_is_remembered(tmp_path):
-    config = CacheConfig(tmp_path / "c.json")
-    assert config.enabled()
-    config.save(False)
-    assert not CacheConfig(tmp_path / "c.json").enabled()
-
-
 def make(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda profile: Synth(), Player())
     return TestClient(app, client=("127.0.0.1", 50000))
 
 
-def test_cache_api_saves_the_master_switch_and_clears_the_lines(tmp_path):
+def test_cache_api_reports_and_clears_the_lines(tmp_path):
     client = make(tmp_path)
-    assert client.get("/api/cache").json() == {"enabled": True, "entries": 0}
-    assert client.put("/api/cache", json={"enabled": False}).json()["enabled"] is False
-    assert make(tmp_path).get("/api/cache").json()["enabled"] is False
-    assert client.delete("/api/cache").json()["entries"] == 0
-    assert client.put("/api/cache", json={"enabled": "maybe"}).status_code == 422
+    assert client.get("/api/cache").json() == {"entries": 0}
+    assert client.delete("/api/cache").json() == {"entries": 0}
+    assert client.put("/api/cache", json={"enabled": False}).status_code == 405

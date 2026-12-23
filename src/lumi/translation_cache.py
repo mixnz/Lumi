@@ -1,8 +1,7 @@
 """Remembers translations so a line that comes back is not translated again.
 
-``TranslationCache`` keeps the lines in a small SQLite file. ``CacheConfig`` says whether the cache is
-used: one master switch, and each saved key (a translator entry) has its own tick.
-``CachedTranslator`` puts the decision around one translator.
+``TranslationCache`` keeps the lines in a small SQLite file. Each saved key (a translator entry) has its
+own tick; ``CachedTranslator`` puts that decision around one translator.
 
 The answer to a line is remembered per provider and model, and it does not depend on the lines
 spoken before it (the point of a cache); a line with a different glossary match is a different entry.
@@ -20,38 +19,6 @@ from pathlib import Path
 from lumi.translator import Translator, relevant_glossary
 
 MAX_ENTRIES = 20000
-
-
-class CacheConfigError(ValueError):
-    pass
-
-
-class CacheConfig:
-    """The master switch of the translation cache (each saved key also has its own cache tick)."""
-
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._lock = threading.Lock()
-        self._enabled = True
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
-        if isinstance(data, dict) and isinstance(data.get("enabled"), bool):
-            self._enabled = data["enabled"]
-
-    def enabled(self) -> bool:
-        return self._enabled
-
-    def save(self, enabled: bool) -> None:
-        if not isinstance(enabled, bool):
-            raise CacheConfigError("Use true or false.")
-        with self._lock:
-            self._enabled = enabled
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self._path.with_name(self._path.name + ".tmp")
-            temp.write_text(json.dumps({"enabled": enabled}), encoding="utf-8")
-            os.replace(temp, self._path)
 
 
 class TranslationCache:

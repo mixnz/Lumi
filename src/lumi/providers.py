@@ -214,13 +214,12 @@ def build_translator(
     settings: Settings,
     env: Mapping[str, str],
     cache: TranslationCache | None = None,
-    cache_enabled: Callable[[], bool] = lambda: True,
 ) -> Translator:
     """The translator the settings describe.
 
     The saved entries that are switched on take turns; a named provider (or a list of names) is a
     primary followed by fallbacks. ``cache`` remembers answers of the entries that have caching
-    switched on, while ``cache_enabled()`` is the master switch.
+    switched on.
     """
     chain = resolve_chain(settings, env)
     if not chain:
@@ -229,7 +228,7 @@ def build_translator(
     for e in chain:
         translator = OpenAICompatTranslator(e.base_url, e.model, e.api_key, settings.translator_timeout, extra_body=e.extra_body)
         if cache is not None:
-            translator = CachedTranslator(translator, cache, e.name, e.model, lambda e=e: e.cache and cache_enabled())
+            translator = CachedTranslator(translator, cache, e.name, e.model, lambda e=e: e.cache)
         translators.append(translator)
     if len(translators) == 1:
         return translators[0]

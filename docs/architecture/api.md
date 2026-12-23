@@ -28,7 +28,7 @@ to the trusted network, so another device can show the subtitles.
 | `PUT /api/engines/entries/{id}` `{label?, api_key?, model?, base_url?, enabled?, cache?}` | change an entry (`api_key` omitted keeps the key); for a model of this PC (`id` = `local:<component>`) only `enabled` and `cache`; the answer may carry a `warning` (an entry that is on cannot be used, or the active profile cannot be applied) |
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
-| `GET/PUT/DELETE /api/cache` | `{enabled, entries}`: the master switch of the translation cache (`PUT {enabled}`; each entry also has its own `cache` tick) and `DELETE` empties it |
+| `GET/DELETE /api/cache` | `{entries}`: how many lines the translation cache holds; `DELETE` empties it (each translator entry has its own `cache` tick) |
 | `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |
 | `POST /api/local-llm/{id}` | start that model's own server (409 when the files are missing); when nothing is switched on to translate yet it is switched on |
 | `DELETE /api/local-llm/{id}` | stop that model's server

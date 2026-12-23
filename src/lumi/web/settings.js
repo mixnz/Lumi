@@ -36,16 +36,9 @@ async function loadCache() {
   const response = await api("/api/cache");
   if (!response.ok) return;
   const data = await response.json();
-  $("cache-enabled").checked = data.enabled;
   $("cache-count").textContent = data.entries + " câu đang được nhớ";
 }
 
-$("cache-enabled").addEventListener("change", async () => {
-  const response = await api("/api/cache", { method: "PUT", body: { enabled: $("cache-enabled").checked } });
-  const message = $("cache-message");
-  message.textContent = response.ok ? "Đã lưu." : await errorText(response, "Không lưu được.");
-  message.className = "message" + (response.ok ? " ok" : "");
-});
 $("cache-clear").addEventListener("click", async () => {
   await api("/api/cache", { method: "DELETE" });
   await loadCache();
