@@ -58,11 +58,6 @@ function showEngine(status) {
   let text = ENGINE_TEXT[status.state] || status.state;
   if (status.profile && status.state !== "none") text += " (" + (VOICE_LABELS[status.profile] || status.profile) + ")";
   setBadge($("engine-state"), text, kind);
-  setBadge($("voice-state"), text, kind);
-  $("engine-load").disabled = status.state === "loading";
-  const select = $("engine-select");
-  if (status.profile && [...select.options].some((o) => o.value === status.profile)) select.value = status.profile;
-  $("voice-message").textContent = status.error ? "Lỗi giọng đọc: " + status.error : "";
 }
 
 function showSpeech(status) {
@@ -111,28 +106,14 @@ async function send() {
   else $("message").textContent = (await response.json()).detail || "Gửi lỗi.";
 }
 
-async function loadEngine() {
-  $("voice-message").textContent = "";
-  const response = await fetch("/api/engine", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ profile: $("engine-select").value }),
-  });
-  if (!response.ok) $("voice-message").textContent = (await response.json()).detail || "Nạp giọng lỗi.";
-}
-
 async function init() {
   const status = await (await fetch("/api/status")).json();
-  const select = $("engine-select");
-  for (const profile of [...status.profiles, "remote"]) select.add(new Option(VOICE_LABELS[profile] || profile, profile));
-  if (status.profiles.includes("cpu-light")) select.value = "cpu-light";  // runs on every PC
   showEngine(status.engine);
   showSpeech({ state: "idle" });
   connect();
 }
 
 $("send").addEventListener("click", send);
-$("engine-load").addEventListener("click", loadEngine);
 $("text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
 });

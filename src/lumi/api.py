@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -56,6 +56,33 @@ logger = logging.getLogger(__name__)
 
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 WEB_DIR = Path(__file__).parent / "web"
+
+ISLANDS_MARKER = "<!--ISLANDS-->"
+VITE_DEV_URL = "http://127.0.0.1:5173"
+ISLANDS_MISSING = (
+    '<p class="message bad" role="alert">The web parts are not built. '
+    "Run: uv run scripts/dev.py build-web</p>"
+)
+
+
+def islands_tags(web_dir: Path, dev: bool) -> str:
+    """The tags that load the React parts: the Vite dev server in dev mode, the built bundle otherwise."""
+    if dev:
+        return (
+            '<script type="module">import RefreshRuntime from "%s/@react-refresh";'
+            "RefreshRuntime.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};"
+            "window.$RefreshSig$=()=>(type)=>type;window.__vite_plugin_react_preamble_installed__=true;</script>"
+            '<script type="module" src="%s/@vite/client"></script>'
+            '<script type="module" src="%s/src/main.tsx"></script>'
+        ) % (VITE_DEV_URL, VITE_DEV_URL, VITE_DEV_URL)
+    if not (web_dir / "react" / "islands.js").is_file():
+        return ISLANDS_MISSING
+    return '<script type="module" src="/static/react/islands.js"></script>'
+
+
+def render_index(web_dir: Path) -> str:
+    html = (web_dir / "index.html").read_text(encoding="utf-8")
+    return html.replace(ISLANDS_MARKER, islands_tags(web_dir, os.environ.get("LUMI_DEV") == "1"))
 MAX_TEXT_CHARS = 2000
 
 
@@ -430,8 +457,8 @@ def create_app(
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/")
-    def index() -> FileResponse:
-        return FileResponse(WEB_DIR / "index.html")
+    def index() -> HTMLResponse:
+        return HTMLResponse(render_index(WEB_DIR))
 
     @app.post("/api/text", status_code=202)
     def post_text(body: TextIn) -> dict:

@@ -12,6 +12,7 @@ Status: design approved 2026-12-23; M1-M3 done. Task checklists are kept outside
 | M4 Profiles and settings | doing | Profiles with their settings are done (`modules/profiles.md`); left: pick the profile by running app/window, voice and speed per profile, hardware suggestions |
 | M4b Packaging | doing | One small zip (35 MiB) plus optional components downloaded from the page (OCR, CPU speech, faster speech, local translation with llama.cpp), checked by SHA-256; see `ops/build.md`. Both components verified in the built exe (OCR reads a 4K screen in ~120 ms; the `cpu-light` speech engine loads). Left: GPU speech component (PyTorch), clean-machine test |
 | M5 Remote backends | todo | HTTP clients for translator/TTS/OCR on another machine or cloud; speech server phases 1-3 done (`modules/speech-server.md`), Ubuntu install done (`ops/speech-server-linux.md`), left: health check, optional translate/OCR on the server |
+| M6 React UI | doing | Vite + TS islands in `frontend/` (`architecture/ui.md`): voice, speech server, ducking done; rest of settings, profiles and the region editor left |
 | Later | idea | Audio input (VAD + STT); browser client; GitHub-release updater; server package (`ops/build.md`) |
 
 ## Open items

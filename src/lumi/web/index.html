@@ -99,54 +99,11 @@
 
         <div id="view-settings" hidden>
           <h2>Thiết lập chung</h2>
-          <section id="voice" class="card">
-            <h3>Giọng đọc</h3>
-            <p class="hint-line">Nạp giọng một lần mỗi lần mở app. “CPU nhẹ” chạy ở mọi máy; “GPU” cần card NVIDIA và PyTorch.</p>
-            <div class="row">
-              <select id="engine-select" aria-label="Giọng đọc"></select>
-              <button id="engine-load" class="primary">Nạp giọng</button>
-              <span id="voice-state" class="badge"></span>
-            </div>
-            <p id="voice-message" class="message" role="status"></p>
-          </section>
+          <div data-island="voice"></div>
 
-          <section id="speech-server" class="card">
-            <h3>Máy chủ giọng nói (máy khác)</h3>
-            <p class="hint-line">Để máy khác trong mạng nhà đọc giọng thay máy này: chạy chương trình “LumiSpeech” trên máy đó, rồi ghép cặp bằng mã 6 số hiện trên cửa sổ của nó. Sau khi ghép cặp, chọn “Máy chủ giọng nói” ở danh sách giọng phía trên rồi bấm “Nạp giọng”. Nếu máy chủ mất kết nối, Lumi chỉ dùng giọng trên máy này khi bạn đã nạp sẵn.</p>
-            <div id="ss-paired" hidden>
-              <div class="row">
-                <strong id="ss-name"></strong>
-                <span id="ss-url" class="hint-line"></span>
-                <span id="ss-state" class="badge"></span>
-                <button id="ss-check">Kiểm tra</button>
-                <button id="ss-unpair">Bỏ ghép cặp</button>
-              </div>
-            </div>
-            <div id="ss-unpaired">
-              <div class="row">
-                <button id="ss-find">Tìm máy chủ</button>
-                <span id="ss-found"></span>
-              </div>
-              <div class="row">
-                <input type="text" id="ss-address" placeholder="địa chỉ máy chủ, ví dụ 192.168.1.20:8765" aria-label="Địa chỉ máy chủ" autocomplete="off">
-                <input type="text" id="ss-code" placeholder="mã 6 số" inputmode="numeric" maxlength="6" aria-label="Mã ghép cặp" autocomplete="off">
-                <button id="ss-pair" class="primary">Ghép cặp</button>
-              </div>
-              <p class="hint-line">Không thấy máy chủ trong danh sách? Mạng khách hoặc tường lửa có thể chặn việc tìm tự động: nhập địa chỉ (hiện trên cửa sổ máy chủ) bằng tay. Trên máy chủ, cho phép cổng 8765 đi qua tường lửa nếu được hỏi.</p>
-            </div>
-            <p id="ss-message" class="message" role="status"></p>
-          </section>
+          <div data-island="speech-server"></div>
 
-          <section id="ducking">
-            <h3>Giảm âm lượng máy khi đọc</h3>
-            <p class="hint-line">Khi Lumi đọc, âm lượng các ứng dụng khác giảm xuống rồi tăng lại từ từ khi đọc xong.</p>
-            <div class="row">
-              <label><input type="checkbox" id="duck-enabled"> Bật</label>
-              <label>Các app khác còn <output id="duck-value">25</output>%
-                <input type="range" id="duck-level" min="0" max="100" step="5" value="25"></label>
-              <span id="duck-message" class="message" role="status"></span>
-            </div>
-          </section>
+          <div data-island="ducking"></div>
 
           <section id="hotkey-settings">
             <h3>Phím tắt cho vùng “Bấm phím”</h3>
@@ -238,9 +195,9 @@
   <script src="/static/capture.js"></script>
   <script src="/static/components.js"></script>
   <script src="/static/engines.js"></script>
-  <script src="/static/speech_server.js"></script>
   <script src="/static/profiles.js"></script>
   <script src="/static/settings.js"></script>
   <script src="/static/nav.js"></script>
+  <!--ISLANDS-->
 </body>
 </html>

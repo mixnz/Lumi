@@ -1,7 +1,20 @@
 # UI
 
-Status: sidebar layout built (profiles, general settings, always-visible start button and subtitle). Plain HTML/JS/CSS served by FastAPI, no framework
-(same approach as the earlier TTS prototype's page).
+Status: sidebar layout built. Plain HTML/JS/CSS served by FastAPI, with parts being moved one by one to React
+(Vite + TypeScript, `frontend/`). Done: voice, speech server and "lower other programs" cards.
+
+## React parts ("islands")
+- The Python page is the host. `index.html` holds `<div data-island="voice|speech-server|ducking">`; the
+  marker `<!--ISLANDS-->` is replaced by `api.render_index` with the script tags: the built bundle
+  `/static/react/islands.js` (output of `npm run build`, git-ignored, shipped in the package), or, with
+  `LUMI_DEV=1`, the Vite dev server at `http://127.0.0.1:5173` (hot reload). A missing bundle shows a message.
+- `frontend/src/main.tsx` mounts each island. Layers: `components/ui/` (small reusable pieces that reuse the
+  global CSS classes, so the dark theme is unchanged), `features/<name>/` (a card, its hook and sub-components),
+  `hooks/`, `lib/` (`api`, one shared `/ws` stream, API types).
+- Tests: Vitest + Testing Library next to the code (`*.test.tsx`). `npm ci --ignore-scripts` (lock file, no
+  install scripts) keeps the supply chain small. Node is needed only to change the page.
+- Still plain JS: top bar, profiles, regions editor, hotkeys, overlay, components, translators, cache.
+  Migrate them part by part (settings sections first, the region canvas last).
 
 ## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that

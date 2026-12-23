@@ -8,10 +8,13 @@ __pycache__/
 build/
 dist/
 models/
-components/
+/components/
 dist-keep/
 .tools/
 .python/
 .cache/
 run.sh
 lumi-speech.service
+frontend/node_modules/
+src/lumi/web/react/
+uv.lock
