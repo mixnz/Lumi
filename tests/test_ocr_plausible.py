@@ -26,3 +26,8 @@ def test_invented_strings_are_rejected(text):
 ])
 def test_ordinary_subtitles_are_kept(text):
     assert looks_like_text(text)
+
+
+def test_letters_of_another_script_are_not_english_text():
+    assert not looks_like_text("海公")
+    assert looks_like_text("Café au lait.")

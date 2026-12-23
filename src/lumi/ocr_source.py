@@ -26,6 +26,7 @@ class _Watched:
         self.tracker = RegionTracker(stable_s=stable_s)
         self.deduper = Deduper(threshold=0.9, memory=5)
         self.blank_since: float | None = None
+        self.has_text = False  # the last read found real text: look at the screen faster
 
 
 class OcrSource:
@@ -38,16 +39,22 @@ class OcrSource:
         self._lock = threading.RLock()
         self._watched: list[_Watched] = []
         self._poll_s = 0.25
+        self._fast_poll_s = 0.1
         self._error: str | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def configure(self, regions: list[Region], poll_ms: int, stable_ms: int) -> None:
-        """Watch ``regions`` from now on (forgets everything seen before)."""
-        if poll_ms < 1 or stable_ms < 1:
-            raise ValueError("poll_ms and stable_ms must be positive.")
+    def configure(self, regions: list[Region], poll_ms: int, stable_ms: int, fast_poll_ms: int | None = None) -> None:
+        """Watch ``regions`` from now on (forgets everything seen before).
+
+        ``poll_ms`` is the normal look interval; ``fast_poll_ms`` is used while a region holds real text.
+        """
+        fast_poll_ms = min(poll_ms, 100) if fast_poll_ms is None else fast_poll_ms
+        if poll_ms < 1 or stable_ms < 1 or fast_poll_ms < 1:
+            raise ValueError("poll_ms, stable_ms and fast_poll_ms must be positive.")
         with self._lock:
             self._poll_s = poll_ms / 1000
+            self._fast_poll_s = min(fast_poll_ms, poll_ms) / 1000
             self._watched = [_Watched(r, stable_ms / 1000) for r in regions]
             self._error = None
 
@@ -75,6 +82,7 @@ class OcrSource:
         text = read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))
         self._error = None
         if not text:
+            item.has_text = False
             # A single empty read is often a flicker of the picture behind the text, not the end of
             # the line, so the memory is dropped only once the region stayed empty for a while.
             if item.blank_since is None:
@@ -83,6 +91,7 @@ class OcrSource:
         if item.blank_since is not None and now - item.blank_since >= BLANK_FORGET_S:
             item.deduper.clear()
         item.blank_since = None
+        item.has_text = True
         if len(_LETTER.findall(text)) < MIN_LETTERS or not item.deduper.accept(text):
             return 0
         self._submit(text, item.region.action == "speak", item.region.name)
@@ -113,6 +122,10 @@ class OcrSource:
             thread.join(timeout)
         self._thread = None
 
+    def _interval(self) -> float:
+        with self._lock:
+            return self._fast_poll_s if any(w.has_text for w in self._watched) else self._poll_s
+
     def _run(self) -> None:
         while not self._stop.is_set():
             started = time.monotonic()
@@ -120,4 +133,4 @@ class OcrSource:
                 self.tick(started)
             except Exception:
                 logger.exception("Unexpected OCR source error")
-            self._stop.wait(max(self._poll_s - (time.monotonic() - started), 0.01))
+            self._stop.wait(max(self._interval() - (time.monotonic() - started), 0.01))

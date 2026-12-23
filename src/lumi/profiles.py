@@ -36,7 +36,8 @@ class Profile:
     translator_model: str = ""
     context_lines: int = 3
     poll_ms: int = 250  # how often the OCR source looks at the screen
-    stable_ms: int = 300  # how long a region must stay unchanged before it is read
+    stable_ms: int = 500  # how long a region must stay unchanged before it is read
+    fast_poll_ms: int = 100  # how often it looks while a region holds text (poll_ms otherwise)
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -114,7 +115,8 @@ def profile_from_data(data: object, profile_id: str) -> Profile:
         translator_model=model.strip(),
         context_lines=_number(data, "context_lines", 3, 0, 10),
         poll_ms=_number(data, "poll_ms", 250, 100, 2000),
-        stable_ms=_number(data, "stable_ms", 300, 100, 3000),
+        stable_ms=_number(data, "stable_ms", 500, 100, 3000),
+        fast_poll_ms=_number(data, "fast_poll_ms", 100, 50, 1000),
     )
 
 

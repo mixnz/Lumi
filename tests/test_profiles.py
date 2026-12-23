@@ -21,7 +21,7 @@ def test_profile_from_data_fills_defaults_and_cleans_values():
     assert p.id == "abcd1234" and p.name == "Game A"
     assert p.never_translate == ["Lumi", "Zed"]  # trimmed, de-duplicated ignoring case
     assert p.glossary == {"Lantern": "Đèn"} and p.regions[0].name == "Subtitle"
-    assert (p.translator_provider, p.translator_model, p.context_lines, p.poll_ms, p.stable_ms) == ("", "", 3, 250, 300)
+    assert (p.translator_provider, p.translator_model, p.context_lines, p.poll_ms, p.stable_ms) == ("", "", 3, 250, 500)
 
 
 @pytest.mark.parametrize(
@@ -40,6 +40,7 @@ def test_profile_from_data_fills_defaults_and_cleans_values():
         {"context_lines": 11},
         {"poll_ms": 50},
         {"stable_ms": 5000},
+        {"fast_poll_ms": 10},
         {"glossary": {"a": ""}},
         {"regions": "x"},
     ],

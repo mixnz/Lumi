@@ -212,7 +212,7 @@ def create_app(
         chosen = translator_for(profile)  # may raise: nothing is changed then
         pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines)
         capture.set_regions(profile.regions)
-        ocr_source.configure(profile.regions, profile.poll_ms, profile.stable_ms)
+        ocr_source.configure(profile.regions, profile.poll_ms, profile.stable_ms, profile.fast_poll_ms)
 
     profiles = ProfileManager(ProfileStore(settings.data_dir), apply_profile)
 

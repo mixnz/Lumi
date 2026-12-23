@@ -65,6 +65,7 @@ function showProfile(profile) {
   $("p-context").value = profile.context_lines;
   $("p-poll").value = profile.poll_ms;
   $("p-stable").value = profile.stable_ms;
+  $("p-fast-poll").value = profile.fast_poll_ms;
   $("profile-title").textContent = profile.name;
   profileMessage("");
 }
@@ -136,13 +137,14 @@ function wholeNumber(id, label) {
 }
 
 async function saveProfile() {
-  let glossary, context, poll, stable;
+  let glossary, context, poll, stable, fastPoll;
   try {
     if (!$("p-name").value.trim()) throw new Error("Tên profile phải có từ 1 đến 40 ký tự.");
     glossary = parseGlossary($("p-glossary").value);
     context = wholeNumber("p-context", "Ngữ cảnh");
     poll = wholeNumber("p-poll", "Thời gian quét");
     stable = wholeNumber("p-stable", "Thời gian chờ ổn định");
+    fastPoll = wholeNumber("p-fast-poll", "Thời gian quét nhanh");
   } catch (error) {
     return profileMessage(error.message);
   }
@@ -158,6 +160,7 @@ async function saveProfile() {
     context_lines: context,
     poll_ms: poll,
     stable_ms: stable,
+    fast_poll_ms: fastPoll,
   };
   delete body.id;
   const response = await api("/api/profiles/" + activeProfile.id, { method: "PUT", body });

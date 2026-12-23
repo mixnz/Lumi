@@ -160,3 +160,30 @@ def test_poll_ms_is_validated():
     source, *_ = make()
     with pytest.raises(ValueError):
         source.configure([SUB], poll_ms=0, stable_ms=100)
+
+
+def test_the_source_looks_faster_while_a_region_holds_text_and_slows_down_when_it_is_empty():
+    source, grabber, engine, lines = make()
+    source.configure([SUB], poll_ms=250, stable_ms=200, fast_poll_ms=100)
+    assert source._interval() == 0.25
+    t = _settle(source, grabber, 120, 0.0)
+    assert source._interval() == 0.1
+    engine.text = ""
+    _settle(source, grabber, 0, t)
+    assert source._interval() == 0.25
+
+
+def test_a_repeated_line_still_counts_as_text_on_screen():
+    source, grabber, engine, lines = make()
+    source.configure([SUB], poll_ms=250, stable_ms=200, fast_poll_ms=100)
+    t = _settle(source, grabber, 120, 0.0)
+    _settle(source, grabber, 200, t)  # same words again: deduped, but still on screen
+    assert len(lines) == 1 and source._interval() == 0.1
+
+
+def test_the_fast_interval_is_validated_and_never_slower_than_the_normal_one():
+    source, *_ = make()
+    with pytest.raises(ValueError):
+        source.configure([SUB], poll_ms=250, stable_ms=100, fast_poll_ms=0)
+    source.configure([SUB], poll_ms=100, stable_ms=100, fast_poll_ms=500)
+    assert source._fast_poll_s == 0.1
