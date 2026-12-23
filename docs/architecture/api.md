@@ -35,10 +35,11 @@ to the trusted network, so another device can show the subtitles.
 | `DELETE /api/local-llm/{id}` | stop that model's server
 | `GET/POST/DELETE /api/watch` | status / start / stop reading the regions of the captured source: `{watching, error}` |
 | `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr}}` (engine value = usable: packages installed; RapidOCR needs its component) |
-| `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null}` |
+| `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null, still}` (`still`: `frame` is the kept picture, not a live frame) |
+| `POST /api/capture/snapshot` `{source_id}` | keep one picture of the source for drawing and OCR tests (captures just long enough to get one frame, unless that source is already being captured); 400 unknown, gone, no picture, or another source is being read |
 | `POST /api/capture` `{source_id}` | start capturing (replaces the current source); 400 unknown or gone |
 | `DELETE /api/capture` | stop capturing |
-| `GET /api/capture/preview` | latest frame as JPEG (max 1280 px wide, `no-store`); 404 before the first frame |
+| `GET /api/capture/preview` | the live frame, else the kept picture, as JPEG (max 1280 px wide, `no-store`); 404 before the first one |
 | `GET/PUT /api/regions` | the active profile's regions (replace the whole list); 400 if invalid |
 | `POST /api/ocr-test` `{region}` | read one region (saved or not) from the latest frame: `{text, ms, box}`; 400 bad region, 409 no frame yet, 503 engine unavailable |
 

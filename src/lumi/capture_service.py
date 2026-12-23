@@ -28,6 +28,7 @@ class CaptureService:
         self._engines = engines
         self._regions: list[Region] = []
         self._language = "en"
+        self._still: Frame | None = None  # the last picture taken by ``snapshot``
 
     @property
     def grabber(self) -> FrameGrabber:
@@ -48,22 +49,57 @@ class CaptureService:
         return self.status()
 
     def stop(self) -> dict:
+        self._still = self._grabber.latest() or self._still  # the last picture stays for drawing regions
         self._grabber.stop()
         return self.status()
 
+    def snapshot(self, source_id: str, timeout: float = 4.0, step: float = 0.05) -> dict:
+        """Keep one still picture of ``source_id`` for drawing regions and testing OCR.
+
+        While reading (the source is being captured) the latest frame is kept. Otherwise the source is
+        captured just long enough to get one frame and then released, so nothing keeps running.
+        """
+        running = self._grabber.source_id
+        if running is not None and running != source_id:
+            raise CaptureError("Stop reading first to take a picture of another source.")
+        if running is None:
+            self._grabber.start(source_id)
+        try:
+            deadline = time.monotonic() + timeout
+            frame = self._grabber.latest()
+            while frame is None and time.monotonic() < deadline:
+                time.sleep(step)
+                frame = self._grabber.latest()
+        finally:
+            if running is None:
+                self._grabber.stop()
+        if frame is None:
+            raise CaptureError("No picture arrived. If the window is minimized, open it again and retry.")
+        self._still = frame
+        return self.status()
+
+    @staticmethod
+    def _frame_info(frame: Frame | None) -> dict | None:
+        if frame is None:
+            return None
+        height, width = frame.rgb.shape[:2]
+        return {"width": width, "height": height, "age_ms": round((time.monotonic() - frame.captured_at) * 1000)}
+
     def status(self) -> dict:
         source_id = self._grabber.source_id
-        frame = self._grabber.latest()
-        info = None
-        if frame is not None:
-            height, width = frame.rgb.shape[:2]
-            info = {"width": width, "height": height, "age_ms": round((time.monotonic() - frame.captured_at) * 1000)}
-        return {"running": source_id is not None, "source_id": source_id, "frame": info}
+        live = self._grabber.latest()
+        shown = live if live is not None else self._still
+        return {
+            "running": source_id is not None,
+            "source_id": source_id,
+            "frame": self._frame_info(shown),
+            "still": live is None and self._still is not None,
+        }
 
     def _frame(self) -> Frame:
-        frame = self._grabber.latest()
+        frame = self._grabber.latest() or self._still
         if frame is None:
-            raise NoFrameError("No frame yet: start capturing a source first.")
+            raise NoFrameError("No picture yet: choose a source and take a picture first.")
         return frame
 
     def preview_jpeg(self) -> bytes:

@@ -88,7 +88,7 @@ def test_sources_lists_screens_windows_and_engine_availability(env):
 
 def test_capture_status_before_during_and_after(env):
     client, _ = env
-    assert client.get("/api/capture").json() == {"running": False, "source_id": None, "frame": None}
+    assert client.get("/api/capture").json() == {"running": False, "source_id": None, "frame": None, "still": False}
     status = client.post("/api/capture", json={"source_id": "monitor:1"}).json()
     assert status["running"] and status["source_id"] == "monitor:1"
     assert status["frame"]["width"] == 2000 and status["frame"]["height"] == 1000
@@ -141,3 +141,36 @@ def test_ocr_test_reports_an_unavailable_engine_and_bad_regions(env):
     assert response.status_code == 503 and "Not installed" in response.json()["detail"]
     assert client.post("/api/ocr-test", json={"region": dict(REGION, x=0.9)}).status_code == 400
     assert client.post("/api/ocr-test", json={"nothing": 1}).status_code == 400
+
+
+def test_a_snapshot_keeps_one_picture_and_releases_the_source(env):
+    client, _ = env
+    status = client.post("/api/capture/snapshot", json={"source_id": "monitor:1"}).json()
+    assert status["running"] is False and status["still"] is True and status["frame"]["width"] == 2000
+    assert client.get("/api/capture").json()["still"] is True
+    response = client.get("/api/capture/preview")
+    assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
+    region = {"name": "R", "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.2, "action": "speak", "engine": "windows"}
+    assert client.post("/api/ocr-test", json={"region": region}).status_code == 200  # works on the picture
+
+
+def test_a_snapshot_while_reading_uses_the_live_frame_and_refuses_another_source(env):
+    client, _ = env
+    client.post("/api/capture", json={"source_id": "monitor:1"})
+    status = client.post("/api/capture/snapshot", json={"source_id": "monitor:1"}).json()
+    assert status["running"] is True and status["still"] is False
+    assert client.post("/api/capture/snapshot", json={"source_id": "monitor:2"}).status_code == 400
+    assert client.get("/api/capture").json()["running"] is True  # still capturing
+
+
+def test_the_last_frame_stays_as_a_picture_after_reading_stops(env):
+    client, _ = env
+    client.post("/api/capture", json={"source_id": "monitor:1"})
+    status = client.delete("/api/capture").json()
+    assert status["running"] is False and status["still"] is True
+    assert client.get("/api/capture/preview").status_code == 200
+
+
+def test_a_snapshot_of_an_unknown_source_is_a_400(env):
+    client, _ = env
+    assert client.post("/api/capture/snapshot", json={"source_id": "monitor:9"}).status_code == 400

@@ -624,6 +624,13 @@ def create_app(
         except CaptureError as exc:
             raise HTTPException(400, str(exc)) from exc
 
+    @app.post("/api/capture/snapshot", dependencies=local_only)
+    def post_snapshot(body: SourceIn) -> dict:
+        try:
+            return capture.snapshot(body.source_id)
+        except CaptureError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.delete("/api/capture", dependencies=local_only)
     def delete_capture() -> dict:
         return capture.stop()

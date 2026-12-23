@@ -45,6 +45,7 @@ GUARDED = [
     ("get", "/api/sources"),
     ("get", "/api/capture"),
     ("post", "/api/capture"),
+    ("post", "/api/capture/snapshot"),
     ("delete", "/api/capture"),
     ("get", "/api/capture/preview"),
     ("post", "/api/engines/entries"),

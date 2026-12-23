@@ -15,7 +15,12 @@ function showSub(name) {
   for (const button of document.querySelectorAll("#subnav button")) {
     button.setAttribute("aria-selected", String(button.dataset.sub === name));
   }
-  if (name === "regions") drawOverlay();
+  if (name === "regions") {
+    drawOverlay();
+    ensurePicture();
+  } else {
+    stopLive();
+  }
 }
 
 function showProfileView() {
@@ -24,9 +29,11 @@ function showProfileView() {
   $("nav-settings").removeAttribute("aria-current");
   renderProfileList();
   drawOverlay();
+  ensurePicture();
 }
 
 function showSettingsView() {
+  stopLive();
   $("view-profile").hidden = true;
   $("view-settings").hidden = false;
   $("nav-settings").setAttribute("aria-current", "true");
@@ -73,7 +80,7 @@ async function refreshStatus() {
   const steps = [
     stepItem(status.engine.state === "ready", speechInstalled ? "Nạp giọng đọc." : "Tải thành phần giọng đọc, rồi nạp giọng.", showSettingsView, "Mở Thiết lập"),
     stepItem(hasTranslator, "Tick “Dịch” cho ít nhất một mô hình (khóa API hoặc mô hình trên máy này).", showSettingsView, "Mở Thiết lập"),
-    stepItem(regions.length > 0, "Chọn nguồn, bấm “Xem trước” và kéo chuột để vẽ vùng chứa chữ.", settingsOpen() ? () => { showProfileView(); showSub("regions"); } : null, "Mở profile"),
+    stepItem(regions.length > 0, "Chọn nguồn, kéo chuột trên ảnh để vẽ vùng chứa chữ.", settingsOpen() ? () => { showProfileView(); showSub("regions"); } : null, "Mở profile"),
   ];
   $("start-steps").replaceChildren(...steps);
   $("banner").hidden = steps.every((s) => s.className === "done");

@@ -82,6 +82,7 @@ async function loadProfiles() {
   await loadRegions();
   await loadSources();
   if (!capturing) selectSavedSource(profile.source);
+  ensurePicture();
   await showWatch();
   const status = await (await api("/api/status")).json();
   if (status.profile.startup_error) {
@@ -180,6 +181,7 @@ async function saveProfile() {
 }
 
 async function showWatch() {
+  refreshCaptureStatus();
   const status = await (await api("/api/watch")).json();
   const badge = $("watch-status");
   badge.textContent = status.error ? "Lỗi OCR: " + status.error : status.watching ? "Đang đọc màn hình" : "Không đọc";
@@ -203,6 +205,7 @@ async function runToggle() {
   const status = await (await api("/api/watch")).json();
   if (status.watching) return stopRun();
   showProfileView();
+  await stopLive();
   if (!capturing) {
     await startCapture();
     for (let i = 0; i < 20 && capturing; i++) {  // wait for the first frame (up to 4 s)
@@ -212,9 +215,16 @@ async function runToggle() {
     }
   }
   if (!capturing) return;
-  if (regions.length === 0) return regionsMessage("Kéo chuột trên ảnh để vẽ ít nhất một vùng chứa chữ, rồi bấm Bắt đầu.");
+  showPicture();
+  if (regions.length === 0) {
+    await stopCapture();  // nothing to read yet: release the source, keep the picture for drawing
+    return regionsMessage("Kéo chuột trên ảnh để vẽ ít nhất một vùng chứa chữ, rồi bấm Bắt đầu.");
+  }
   const response = await api("/api/watch", { method: "POST" });
-  if (!response.ok) regionsMessage(await errorText(response, "Không bắt đầu đọc được."));
+  if (!response.ok) {
+    await stopCapture();
+    regionsMessage(await errorText(response, "Không bắt đầu đọc được."));
+  }
   await showWatch();
 }
 

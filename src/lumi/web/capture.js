@@ -1,9 +1,8 @@
 "use strict";
-// Source picker, live preview and the multi-region editor. Uses `$` from app.js.
+// Source picker, still picture and the multi-region editor. Uses `$` from app.js.
 
 const REGION_COLORS = ["#7cc4ff", "#ffb74d", "#81c995", "#f48fb1", "#ce93d8", "#fff176", "#80cbc4", "#ff8a65", "#a5d6a7", "#90caf9"];
 const MIN_DRAG_RATIO = 0.005;
-const PREVIEW_INTERVAL_MS = 350;
 
 let regions = [];
 let engineAvailable = { windows: true, rapidocr: true };
@@ -68,20 +67,26 @@ async function loadSources() {
   renderRegions();
 }
 
-function showCaptureStatus(status) {
+function showCaptureStatus(status, keepBadge = false) {
   capturing = status.running;
   const badge = $("capture-status");
-  if (!status.running) setBadge(badge, "Chưa chụp", "");
-  else if (!status.frame) setBadge(badge, "Đang chờ khung hình… (mở lại cửa sổ nếu đang thu nhỏ)", "");
-  else setBadge(badge, "Đang chụp " + status.frame.width + "×" + status.frame.height, "ok");
-  $("capture-start").disabled = status.running;
-  $("capture-stop").disabled = !status.running;
+  // The badge belongs to the Start button: it only says whether the source is being captured to be read.
+  if (!keepBadge) {
+    if (!status.running) setBadge(badge, "Chưa chụp", "");
+    else if (!status.frame) setBadge(badge, "Đang chờ khung hình… (mở lại cửa sổ nếu đang thu nhỏ)", "");
+    else setBadge(badge, "Đang chụp " + status.frame.width + "×" + status.frame.height, "ok");
+  }
   $("source-select").disabled = status.running;
-  $("preview-box").classList.toggle("live", status.running && !!status.frame);
-  if (status.running) schedulePreview();
-  else $("preview").removeAttribute("src");
+  $("preview-box").classList.toggle("live", !!status.frame);
+  if (!status.frame) $("preview").removeAttribute("src");
 }
 
+// The picture is fetched on demand only: nothing streams while the app reads the screen.
+function showPicture() {
+  $("preview").src = "/api/capture/preview?t=" + Date.now();
+}
+
+// Start capturing the source (the app reads it from now on) and remember it in the profile.
 async function startCapture() {
   regionsMessage("");
   const response = await api("/api/capture", { body: { source_id: $("source-select").value } });
@@ -95,24 +100,95 @@ async function stopCapture() {
   showCaptureStatus(await (await api("/api/capture", { method: "DELETE" })).json());
 }
 
-let previewTimer = null;
-function schedulePreview() {
-  if (previewTimer !== null) return;
-  previewTimer = setTimeout(loadPreview, PREVIEW_INTERVAL_MS);
+// One still picture of the chosen source, for drawing regions and testing OCR.
+let pictureSource = "";
+async function takeSnapshot() {
+  const id = $("source-select").value;
+  const button = $("capture-snapshot");
+  if (!id) return;
+  regionsMessage("");
+  button.disabled = true;
+  const response = await api("/api/capture/snapshot", { body: { source_id: id } });
+  button.disabled = false;
+  if (!response.ok) {
+    showCaptureStatus(await (await api("/api/capture")).json());
+    return regionsMessage(await errorText(response, "Không chụp được ảnh (mã lỗi " + response.status + ")."));
+  }
+  pictureSource = id;
+  showCaptureStatus(await response.json());
+  showPicture();
+  const chosen = sourceList.find((s) => s.id === id);
+  if (chosen) await saveProfileSource(sourceKey(chosen));
 }
 
-async function loadPreview() {
-  previewTimer = null;
+// "Chụp thêm ảnh": the picture is refreshed continuously, so a region can be dragged over a moving
+// scene; it freezes again as soon as a drag ends (or with "Hủy"). Nothing runs after that.
+const LIVE_GAP_MS = 120;
+let live = false;
+let liveTimer = null;
+let liveOwnsCapture = false;  // this mode started the capture, so it also stops it
+
+function showLiveButton() {
+  $("capture-snapshot").textContent = live ? "Hủy" : "Chụp thêm ảnh";
+}
+
+async function liveFrame() {
+  if (!live) return;
+  try {
+    const response = await fetch("/api/capture/preview?t=" + Date.now());
+    if (response.ok && live) {
+      const image = $("preview");
+      const old = image.src;
+      image.src = URL.createObjectURL(await response.blob());
+      if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+      $("preview-box").classList.add("live");
+    }
+  } catch {
+    // the next round tries again
+  }
+  if (live) liveTimer = setTimeout(liveFrame, LIVE_GAP_MS);
+}
+
+async function startLive() {
+  const id = $("source-select").value;
+  if (!id) return;
+  regionsMessage("");
+  liveOwnsCapture = false;
+  if (!capturing) {
+    const response = await api("/api/capture", { body: { source_id: id } });
+    if (!response.ok) return regionsMessage(await errorText(response, "Không chụp được (mã lỗi " + response.status + ")."));
+    liveOwnsCapture = true;
+    showCaptureStatus(await response.json(), true);
+  }
+  pictureSource = id;
+  live = true;
+  showLiveButton();
+  liveFrame();
+}
+
+async function stopLive() {
+  if (!live) return;
+  live = false;
+  clearTimeout(liveTimer);
+  showLiveButton();
+  if (!liveOwnsCapture) return;
+  liveOwnsCapture = false;
+  const watching = (await (await api("/api/watch")).json()).watching;
+  if (!watching) showCaptureStatus(await (await api("/api/capture", { method: "DELETE" })).json(), true);  // the last frame stays as the picture
+}
+
+// Take the picture by itself when the region editor is on screen and shows another source (or none).
+function ensurePicture() {
+  const visible = !$("view-profile").hidden && !$("sub-regions").hidden;
+  if (!visible) stopLive();
+  if (visible && $("source-select").value && pictureSource !== $("source-select").value && !capturing) takeSnapshot();
+}
+
+// While reading, notice a capture that ended by itself (the window was closed): no pictures are fetched.
+async function refreshCaptureStatus() {
   if (!capturing) return;
   const status = await (await api("/api/capture")).json();
-  if (!status.running) return showCaptureStatus(status);
-  if (status.frame) {
-    $("preview").src = "/api/capture/preview?t=" + Date.now();
-    $("preview-box").classList.add("live");
-    const badge = $("capture-status");
-    setBadge(badge, "Đang chụp " + status.frame.width + "×" + status.frame.height, "ok");
-  }
-  schedulePreview();
+  if (!status.running) showCaptureStatus(status);
 }
 
 /* ---------- regions ---------- */
@@ -151,37 +227,20 @@ function addRegion(x, y, w, h) {
 }
 
 function renderRegions() {
-  const body = $("regions").querySelector("tbody");
-  body.replaceChildren();
-  $("regions").hidden = regions.length === 0;
+  const list = $("regions");
+  list.replaceChildren();
+  list.hidden = regions.length === 0;
   regions.forEach((region, index) => {
-    const row = document.createElement("tr");
-    if (index === selectedIndex) row.className = "selected";
-    row.addEventListener("click", () => { selectedIndex = index; drawOverlay(); });
+    const card = document.createElement("div");
+    card.className = "region-card" + (index === selectedIndex ? " selected" : "");
+    card.addEventListener("click", () => { selectedIndex = index; drawOverlay(); });
 
     const name = document.createElement("input");
     name.type = "text";
     name.value = region.name;
     name.maxLength = 40;
+    name.setAttribute("aria-label", "Tên vùng");
     name.addEventListener("change", () => { region.name = name.value; saveRegions(); });
-    row.append(cell(name));
-
-    row.append(cell(selectOf(region, "action", [["speak", "Phụ đề + đọc"], ["subtitle", "Chỉ phụ đề"]])));
-    row.append(cell(selectOf(region, "engine", [["rapidocr", "RapidOCR"], ["windows", "Windows OCR"]], true)));
-
-    const test = document.createElement("button");
-    test.textContent = "Thử OCR";
-    const result = document.createElement("span");
-    result.className = "ocr-result";
-    if (ocrResults[region.name]) {
-      result.textContent = ocrResults[region.name].text;
-      result.classList.toggle("bad", !!ocrResults[region.name].bad);
-    }
-    test.addEventListener("click", () => testOcr(region, test, result));
-    const testCell = cell(test);
-    testCell.append(result);
-    row.append(testCell);
-
     const remove = document.createElement("button");
     remove.textContent = "Xóa";
     remove.addEventListener("click", () => {
@@ -189,18 +248,32 @@ function renderRegions() {
       selectedIndex = -1;
       saveRegions();
     });
-    row.append(cell(remove));
-    body.append(row);
+    const top = document.createElement("div");
+    top.className = "region-line";
+    top.append(name, remove);
+
+    const action = selectOf(region, "action", [["speak", "Phụ đề + đọc"], ["subtitle", "Chỉ phụ đề"]]);
+    const engine = selectOf(region, "engine", [["rapidocr", "RapidOCR"], ["windows", "Windows OCR"]], true);
+    action.setAttribute("aria-label", "Hành động");
+    engine.setAttribute("aria-label", "OCR");
+    const test = document.createElement("button");
+    test.textContent = "Thử OCR";
+    const bottom = document.createElement("div");
+    bottom.className = "region-line";
+    bottom.append(action, engine, test);
+
+    const result = document.createElement("span");
+    result.className = "ocr-result";
+    if (ocrResults[region.name]) {
+      result.textContent = ocrResults[region.name].text;
+      result.classList.toggle("bad", !!ocrResults[region.name].bad);
+    }
+    test.addEventListener("click", () => testOcr(region, test, result));
+    card.append(top, bottom, result);
+    list.append(card);
   });
   drawOverlay();
 }
-
-function cell(child) {
-  const td = document.createElement("td");
-  td.append(child);
-  return td;
-}
-
 function selectOf(region, field, options, markUnavailable = false) {
   const select = document.createElement("select");
   for (const [value, label] of options) {
@@ -350,6 +423,7 @@ function setupOverlay() {
     }
   });
   canvas.addEventListener("pointerup", () => {
+    stopLive();  // the drag is over: the picture holds still
     if (edit) {
       const finished = edit;
       edit = null;
@@ -385,11 +459,13 @@ function setupOverlay() {
 async function initCapture() {
   setupOverlay();
   $("source-refresh").addEventListener("click", loadSources);
-  $("capture-start").addEventListener("click", startCapture);
-  $("capture-stop").addEventListener("click", stopCapture);
+  $("capture-snapshot").addEventListener("click", () => (live ? stopLive() : startLive()));
+  $("source-select").addEventListener("change", takeSnapshot);
   await loadSources();
   await loadRegions();
-  showCaptureStatus(await (await api("/api/capture")).json());
+  const status = await (await api("/api/capture")).json();
+  showCaptureStatus(status);
+  if (status.frame) showPicture();
 }
 
 initCapture();
