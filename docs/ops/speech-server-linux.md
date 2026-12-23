@@ -1,14 +1,19 @@
 # Speech server on Linux (Ubuntu)
 
-Status: implemented and checked on Ubuntu 24.04 x86_64 (run from source, no root needed to install).
+Status: implemented and checked on Ubuntu 24.04 x86_64 (run from source, no root needed to install; the download
+step was checked with a local archive, not yet with the GitHub URL, which needs the repository to be public).
 The systemd service file is generated but was not started (that needs sudo). Design: `modules/speech-server.md`.
 
 ## Install
-Copy `src/`, `pyproject.toml` and `deploy/` into one folder on the server, then `bash deploy/linux/install.sh`.
-Everything stays inside that folder: `.tools/` (uv), `.venv/`, `.cache/`, later `models/` and `data/`; a system
-Python 3.12 is used, else uv fetches one into `.python/`. Needs `curl` and internet. About 700 MB before the
-model, 400 MB more for the CPU-light model. The script installs the extra `speech-server` of `pyproject.toml`
-and `vieneu==3.9.0` with `--no-deps` (it would pull `gradio`), then writes `run.sh` and `lumi-speech.service`.
+`curl -fsSL https://raw.githubusercontent.com/mixnz/Lumi/master/install.sh | bash` (`install.sh` in the project root; add `-s -- <folder>` after `bash` to choose the folder). It refuses to run as root.
+It downloads the project archive from GitHub with curl and tar (no git), copies `src/`, `deploy/` and `pyproject.toml`
+into the install folder (argument, else `LUMI_DIR`, else `./lumispeech`; `LUMI_REF` picks a branch or tag) and runs `deploy/linux/install.sh`. That script
+keeps everything inside the folder: `.tools/` (uv), `.venv/`, `.cache/`, later `models/` and `data/`; a system
+Python 3.12 is used, else uv fetches one into `.python/`. About 700 MB of libraries, 400 MB more for the CPU-light
+model. Libraries come from `deploy/linux/requirements.txt` (a universal lock with hashes, so x86_64 and ARM64 both
+resolve; made from `requirements.in` with `uv pip compile --universal --python-version 3.12 --generate-hashes`) and
+`vieneu==3.9.0` from `requirements-vieneu.txt` without dependencies (it would pull `gradio`). Then `run.sh` and
+`lumi-speech.service` are written (git-ignored). Change a dependency: edit `requirements.in`, recompile, commit.
 
 ## Run
 - By hand: `./run.sh` (asks which engine) or `./run.sh --profile cpu-light --yes`. The terminal shows the engine
@@ -19,8 +24,10 @@ and `vieneu==3.9.0` with `--no-deps` (it would pull `gradio`), then writes `run.
 - Firewall: `ufw allow 8765/tcp` (API) and `ufw allow 5353/udp` (mDNS answers).
 
 ## Update
-Replace `src/` and `pyproject.toml` with the new ones and run `install.sh` again (it reuses uv and the venv);
-`data/` and `models/` stay, so paired game PCs stay paired. Restart the service.
+Run the same line again with the same folder: it replaces `src/` and `deploy/` with the new ones and reinstalls. `data/` and `models/`
+stay, so paired game PCs stay paired. Restart the service. A folder that is not a Lumi install is never overwritten.
+The install folder cannot be moved: the venv, `run.sh` and the unit hold absolute paths. To change place, install
+again there and copy `data/` and `models/`.
 
 ## Checked on the machine
 Server started with `--profile cpu-light --yes`, found the host's LAN and VPN addresses, was found by name by a

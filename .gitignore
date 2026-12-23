@@ -10,3 +10,8 @@ dist/
 models/
 components/
 dist-keep/
+.tools/
+.python/
+.cache/
+run.sh
+lumi-speech.service

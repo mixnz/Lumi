@@ -21,9 +21,12 @@ fi
 
 [ -x "$ROOT/.venv/bin/python" ] || "$UV" venv --python 3.12 "$ROOT/.venv"
 echo "Installing the speech server ..."
-"$UV" pip install --python "$ROOT/.venv/bin/python" -e ".[speech-server]"
-# vieneu asks for gradio (a web demo nobody needs here), so it goes in without its dependencies.
-"$UV" pip install --python "$ROOT/.venv/bin/python" --no-deps "vieneu==3.9.0"
+PY="$ROOT/.venv/bin/python"
+# Exact, checked versions (deploy/linux/requirements.txt); vieneu asks for gradio, a web demo nobody needs here,
+# so it goes in alone, without its dependencies.
+"$UV" pip install --python "$PY" --require-hashes -r "$ROOT/deploy/linux/requirements.txt"
+"$UV" pip install --python "$PY" --require-hashes --no-deps -r "$ROOT/deploy/linux/requirements-vieneu.txt"
+"$UV" pip install --python "$PY" --no-deps -e "$ROOT"
 
 cat > "$ROOT/run.sh" <<EOF
 #!/usr/bin/env bash

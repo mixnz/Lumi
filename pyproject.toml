@@ -33,8 +33,6 @@ ocr-windows = [
     "winrt-Windows.Media.Ocr; sys_platform == 'win32'",
     "winrt-Windows.Storage.Streams; sys_platform == 'win32'",
 ]
-# the speech engine for a Linux speech server (vieneu itself is installed with --no-deps, see deploy/linux/install.sh)
-speech-server = ["sea-g2p", "onnxruntime", "soxr", "kaldi-native-fbank", "tokenizers<0.23", "huggingface_hub", "PyYAML", "librosa"]
 ocr-rapidocr = ["onnxruntime"]  # development; the packaged app downloads it (components)
 
 [tool.pytest.ini_options]

@@ -1,0 +1,16 @@
+# What the speech server needs on Linux. Lock: see the command at the top of requirements.txt.
+# vieneu itself is in requirements-vieneu.txt (it asks for gradio, so it is installed without dependencies).
+numpy
+httpx
+fastapi
+uvicorn
+soundfile
+zeroconf
+sea-g2p
+onnxruntime
+soxr
+kaldi-native-fbank
+tokenizers<0.23
+huggingface_hub
+PyYAML
+librosa
