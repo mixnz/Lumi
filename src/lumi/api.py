@@ -495,6 +495,12 @@ def create_app(
         except RemoteSpeechError as exc:
             raise HTTPException(400, str(exc)) from exc
         remote_store.save(config)
+        status = host.status()
+        if status["profile"] == REMOTE_ENGINE and status["state"] in ("ready", "failed"):
+            try:
+                host.load(REMOTE_ENGINE)  # the new server is used at once
+            except EngineBusyError:
+                pass
         return speech_server_view()
 
     @app.get("/api/speech-server/discover", dependencies=local_only)
@@ -526,7 +532,10 @@ def create_app(
     @app.delete("/api/speech-server", dependencies=local_only)
     def delete_speech_server() -> dict:
         if host.status()["profile"] == REMOTE_ENGINE:
-            router.detach()  # lines are reported as skipped until another engine is chosen
+            try:
+                host.unload()  # the page shows "no engine" until another one is chosen
+            except EngineBusyError as exc:
+                raise HTTPException(409, str(exc)) from exc
         remote_store.clear()
         return speech_server_view()
 

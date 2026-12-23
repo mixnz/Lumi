@@ -69,6 +69,15 @@ class EngineHost:
         self._thread = threading.Thread(target=self._run, args=(profile,), name="lumi-engine", daemon=True)
         self._thread.start()
 
+    def unload(self) -> None:
+        """Back to ``none``: the speech queue is released and the page shows that no engine is loaded."""
+        with self._lock:
+            if self._state == "loading":
+                raise EngineBusyError("An engine is loading.")
+            self._state, self._profile, self._error = "none", None, None
+        self._on_unload()
+        self._on_change(self.status())
+
     def join(self, timeout: float | None = None) -> None:
         if self._thread is not None:
             self._thread.join(timeout)

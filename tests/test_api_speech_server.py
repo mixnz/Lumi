@@ -82,6 +82,21 @@ def test_a_paired_server_becomes_the_active_engine_without_loading_a_local_model
     assert client.get("/api/speech-server").json()["active"] and built == []
 
 
+def test_removing_the_active_server_shows_no_engine_and_pairing_again_reloads_the_remote_engine(world):
+    client, _, _, _ = world
+    pair = {"address": "kitchen", "code": "123456"}
+    client.post("/api/speech-server/pair", json=pair)
+    client.post("/api/engine", json={"profile": "remote"})
+    assert wait_for(lambda: client.get("/api/status").json()["engine"]["state"] == "ready")
+    client.delete("/api/speech-server")
+    engine = client.get("/api/status").json()["engine"]
+    assert engine["state"] == "none" and engine["profile"] is None  # not "ready" with nothing attached
+    client.post("/api/engine", json={"profile": "remote"})
+    assert wait_for(lambda: client.get("/api/status").json()["engine"]["state"] == "failed")  # nothing is paired now
+    client.post("/api/speech-server/pair", json=pair)  # the failed remote engine is tried again with the new pairing
+    assert wait_for(lambda: client.get("/api/status").json()["engine"]["state"] == "ready")
+
+
 def test_the_speech_queue_hands_each_line_its_own_sample_rate_to_the_player():
     class Two:
         def __init__(self):
