@@ -2,7 +2,12 @@ import type { ComponentType } from "react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { CacheCard } from "./features/cache/CacheCard";
+import { ComponentsCard } from "./features/components/ComponentsCard";
 import { DuckingCard } from "./features/ducking/DuckingCard";
+import { EnginesCard } from "./features/engines/EnginesCard";
+import { HotkeysCard } from "./features/hotkeys/HotkeysCard";
+import { OverlayCard } from "./features/overlay/OverlayCard";
 import { SpeechServerCard } from "./features/speechServer/SpeechServerCard";
 import { VoiceCard } from "./features/voice/VoiceCard";
 
@@ -11,6 +16,11 @@ const ISLANDS: Record<string, ComponentType> = {
   voice: VoiceCard,
   "speech-server": SpeechServerCard,
   ducking: DuckingCard,
+  hotkeys: HotkeysCard,
+  overlay: OverlayCard,
+  cache: CacheCard,
+  components: ComponentsCard,
+  engines: EnginesCard,
 };
 
 document.querySelectorAll<HTMLElement>("[data-island]").forEach((element) => {

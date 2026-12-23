@@ -38,3 +38,41 @@ export interface DuckingConfig {
   enabled: boolean;
   level: number;
 }
+
+export interface ComponentItem {
+  id: string;
+  title: string;
+  description: string;
+  size_mb: number;
+  state: "missing" | "installing" | "ready" | "failed";
+  progress: number;
+  error: string | null;
+}
+
+export interface TranslatorInfo {
+  name: string;
+  local: boolean;
+  configured: boolean;
+  default_model?: string;
+  default_base_url?: string;
+}
+
+export interface EngineEntry {
+  id: string;
+  kind: "cloud" | "local";
+  label: string;
+  provider: string;
+  model: string;
+  base_url: string;
+  has_key: boolean;
+  key_hint: string;
+  enabled: boolean;
+  cache: boolean;
+  state?: "stopped" | "starting" | "running" | "failed";
+  error?: string | null;
+}
+
+export interface EnginesView {
+  translators: TranslatorInfo[];
+  entries: EngineEntry[];
+}

@@ -1,7 +1,8 @@
 # UI
 
 Status: sidebar layout built. Plain HTML/JS/CSS served by FastAPI, with parts being moved one by one to React
-(Vite + TypeScript, `frontend/`). Done: voice, speech server and "lower other programs" cards.
+(Vite + TypeScript, `frontend/`). Done: every card of the general settings page (voice, speech server, ducking, hotkeys, overlay, cache,
+components, translators).
 
 ## React parts ("islands")
 - The Python page is the host. `index.html` holds `<div data-island="voice|speech-server|ducking">`; the
@@ -13,8 +14,11 @@ Status: sidebar layout built. Plain HTML/JS/CSS served by FastAPI, with parts be
   `hooks/`, `lib/` (`api`, one shared `/ws` stream, API types).
 - Tests: Vitest + Testing Library next to the code (`*.test.tsx`). `npm ci --ignore-scripts` (lock file, no
   install scripts) keeps the supply chain small. Node is needed only to change the page.
-- Still plain JS: top bar, profiles, regions editor, hotkeys, overlay, components, translators, cache.
-  Migrate them part by part (settings sections first, the region canvas last).
+- A React part tells the plain-JS page that something changed with `lib/appEvents.ts`
+  (`lumi:engines-changed`, `lumi:components-changed`); `profiles.js` listens (provider select, top-bar count,
+  OCR engine list). `/static` is served with `Cache-Control: no-cache` so a new page never meets old scripts.
+- Still plain JS: top bar, profiles (list, advanced, glossary), regions editor and capture. Migrate them part by
+  part (profile views next, the region canvas last).
 
 ## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that

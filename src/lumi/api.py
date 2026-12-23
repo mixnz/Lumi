@@ -86,6 +86,15 @@ def render_index(web_dir: Path) -> str:
 MAX_TEXT_CHARS = 2000
 
 
+class FreshStaticFiles(StaticFiles):
+    """Static files the browser must re-check each time, so a new version never meets an old page."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 class TextIn(BaseModel):
     text: str
 
@@ -454,7 +463,7 @@ def create_app(
         translation_cache.close()
 
     app = FastAPI(title="Lumi", lifespan=lifespan)
-    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+    app.mount("/static", FreshStaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/")
     def index() -> HTMLResponse:

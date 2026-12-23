@@ -105,71 +105,15 @@
 
           <div data-island="ducking"></div>
 
-          <section id="hotkey-settings">
-            <h3>Phím tắt cho vùng “Bấm phím”</h3>
-            <p class="hint-line">Vùng có chế độ “Bấm phím” không được quét liên tục. Phím thứ nhất chuyển qua lại giữa các vùng đó (một khung hiện lên màn hình), phím thứ hai đọc vùng đang chọn trong vài giây. Hoạt động khi game đang mở, sau khi bấm “Bắt đầu”. Bấm vào ô rồi nhấn tổ hợp phím để gán; Backspace để tắt phím đó.</p>
-            <div class="row">
-              <label>Chuyển vùng <input type="text" id="hotkey-cycle" class="hotkey-input" readonly></label>
-              <label>Đọc vùng <input type="text" id="hotkey-scan" class="hotkey-input" readonly></label>
-              <label>Đọc trong (giây) <input type="number" id="hotkey-seconds" min="2" max="15" step="1"></label>
-              <span id="hotkey-message" class="message" role="status"></span>
-            </div>
-          </section>
+          <div data-island="hotkeys"></div>
 
-          <section id="overlay-settings">
-            <h3>Phụ đề đè lên màn hình</h3>
-            <p class="hint-line">Hiện bản dịch tiếng Việt ngay phía trên ô quét (nằm dưới ô nếu hết chỗ), câu mới đẩy câu cũ lên và câu cũ tự mờ dần. Dùng được với game ở chế độ cửa sổ hoặc Borderless, không dùng được với Fullscreen độc quyền.</p>
-            <div class="row">
-              <label><input type="checkbox" id="overlay-enabled"> Bật</label>
-              <label>Cỡ chữ <input type="number" id="overlay-font" min="14" max="72" step="2"></label>
-              <label>Độ đậm nền (%) <input type="number" id="overlay-background" min="0" max="100" step="5"></label>
-              <label title="Dương: nâng cao lên; âm: hạ thấp xuống (tính theo % chiều cao vùng chụp)">Nâng lên (%) <input type="number" id="overlay-offset" min="-50" max="50" step="1"></label>
-              <button id="overlay-save">Lưu</button>
-              <span id="overlay-message" class="message" role="status"></span>
-            </div>
-          </section>
+          <div data-island="overlay"></div>
 
-          <section id="cache">
-            <h3>Bộ nhớ đệm bản dịch</h3>
-            <p class="hint-line">Câu đã dịch được nhớ lại, câu lặp lại dùng ngay bản dịch cũ, nhanh và đỡ tốn API. Dòng nào được nhớ do ô “Cache” của dòng đó trong bảng mô hình dịch. Bản dịch nhớ không phụ thuộc các câu đứng trước nó.</p>
-            <div class="row">
-              <span id="cache-count" class="hint-line"></span>
-              <button id="cache-clear">Xóa bộ nhớ đệm</button>
-              <span id="cache-message" class="message" role="status"></span>
-            </div>
-          </section>
+          <div data-island="cache"></div>
 
-          <section id="components" hidden>
-            <h3>Thành phần tải thêm</h3>
-            <p class="hint-line">Các phần nặng không đi kèm bản cài; bấm tải khi cần. Chúng được lưu trong thư mục <code>components</code> của app và được kiểm tra mã băm trước khi dùng.</p>
-            <table id="component-table" class="regions">
-              <thead><tr><th>Thành phần</th><th>Dung lượng</th><th>Trạng thái</th><th></th></tr></thead>
-              <tbody></tbody>
-            </table>
-            <p id="component-message" class="message" role="status"></p>
-          </section>
+          <div data-island="components"></div>
 
-          <section id="engines">
-            <h3>Mô hình dịch</h3>
-            <p class="hint-line">Mỗi dòng là một khóa API (hoặc máy chủ) hay một mô hình chạy trên máy này. <b>Dịch</b>: dòng đó tham gia dịch. Tick nhiều dòng thì các câu lần lượt dùng từng dòng, hết vòng thì quay lại từ đầu; dòng bị lỗi tạm bị bỏ qua 30 giây. <b>Cache</b>: nhớ bản dịch của dòng đó. Lưu khóa không tự bật dịch. Khóa được lưu trong thư mục <code>data</code> của app, không gửi đi đâu khác. Mô hình chạy trên máy này cần tải ở mục “Thành phần tải thêm”, dùng GPU nên tốn thêm VRAM của game; có thể bật song song nhiều mô hình.</p>
-            <table id="entry-table" class="regions" hidden>
-              <thead><tr><th>Dịch</th><th>Cache</th><th>Tên</th><th>Nhà cung cấp</th><th>Model</th><th>Khóa API</th><th>Địa chỉ</th><th></th></tr></thead>
-              <tbody></tbody>
-            </table>
-            <p id="entry-hint" class="hint-line"></p>
-            <h3>Thêm khóa API hoặc máy chủ</h3>
-            <div class="row">
-              <label class="inline-field">Nhà cung cấp <select id="entry-provider"></select></label>
-              <label class="inline-field">Tên <input id="entry-label" type="text" placeholder="ví dụ Gemini 1" autocomplete="off"></label>
-              <label class="inline-field">Khóa <input id="entry-key" type="password" autocomplete="off"></label>
-            </div>
-            <div class="row">
-              <label class="inline-field">Model <input id="entry-model" type="text" autocomplete="off"></label>
-              <label class="inline-field">Địa chỉ <input id="entry-url" type="text" autocomplete="off"></label>
-              <button id="entry-add" class="primary">Thêm</button>
-            </div>
-            <p id="engine-message" class="message" role="status"></p>
-          </section>
+          <div data-island="engines"></div>
         </div>
       </main>
 
@@ -193,10 +137,7 @@
   </div>
   <script src="/static/app.js"></script>
   <script src="/static/capture.js"></script>
-  <script src="/static/components.js"></script>
-  <script src="/static/engines.js"></script>
   <script src="/static/profiles.js"></script>
-  <script src="/static/settings.js"></script>
   <script src="/static/nav.js"></script>
   <!--ISLANDS-->
 </body>

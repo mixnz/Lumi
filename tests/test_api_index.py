@@ -30,3 +30,15 @@ def test_dev_mode_loads_from_vite(tmp_path, monkeypatch):
 
 def test_dev_tags_ignore_build(tmp_path):
     assert "5173" in islands_tags(tmp_path, dev=True)
+
+
+def test_static_files_are_always_rechecked(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from lumi.api import FreshStaticFiles
+
+    (tmp_path / "app.js").write_text("x", encoding="utf-8")
+    app = FastAPI()
+    app.mount("/static", FreshStaticFiles(directory=tmp_path), name="static")
+    assert TestClient(app).get("/static/app.js").headers["cache-control"] == "no-cache"

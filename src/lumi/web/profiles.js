@@ -29,6 +29,18 @@ function fillProviderSelect(current) {
   select.value = current;
 }
 
+// The translators list is edited by the React part; this page only needs it for the provider select
+// and the top-bar count, and reloads it when that part says it changed.
+async function loadEngines() {
+  const response = await api("/api/engines");
+  if (!response.ok) return;
+  engineInfo = await response.json();
+  if (activeProfile) fillProviderSelect(activeProfile.translator_provider);
+}
+
+window.addEventListener("lumi:engines-changed", loadEngines);
+window.addEventListener("lumi:components-changed", () => loadSources()); // the OCR engine list may have changed
+
 function profileMessage(text, kind) {
   showMessage($("p-message"), text, kind);
 }

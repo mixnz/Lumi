@@ -11,3 +11,6 @@ export { Select } from "./Select";
 export type { Option } from "./Select";
 export { Slider } from "./Slider";
 export { TextInput } from "./TextInput";
+export { HotkeyInput } from "./HotkeyInput";
+export { NumberField } from "./NumberField";
+export { Table } from "./Table";
