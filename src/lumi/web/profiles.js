@@ -88,8 +88,12 @@ async function loadProfiles() {
 
 // The source belongs to the profile (one profile per game or app). Fetch the profile again first:
 // the regions are saved by their own route, so the copy in `activeProfile` may be stale.
+async function freshProfile() {
+  return (await api("/api/profile")).json();
+}
+
 async function saveProfileSource(source) {
-  const fresh = await (await api("/api/profile")).json();
+  const fresh = await freshProfile();
   if (fresh.source === source) return;
   const body = { ...fresh, source };
   delete body.id;
@@ -122,28 +126,50 @@ async function deleteProfile() {
   await loadProfiles();
 }
 
+function wholeNumber(id, label) {
+  const field = $(id);
+  const value = Number(field.value.trim());
+  if (field.value.trim() === "" || !Number.isInteger(value) || value < Number(field.min) || value > Number(field.max)) {
+    throw new Error(label + " phải là số nguyên từ " + field.min + " đến " + field.max + ".");
+  }
+  return value;
+}
+
 async function saveProfile() {
-  let glossary;
+  let glossary, context, poll, stable;
   try {
+    if (!$("p-name").value.trim()) throw new Error("Tên profile phải có từ 1 đến 40 ký tự.");
     glossary = parseGlossary($("p-glossary").value);
+    context = wholeNumber("p-context", "Ngữ cảnh");
+    poll = wholeNumber("p-poll", "Thời gian quét");
+    stable = wholeNumber("p-stable", "Thời gian chờ ổn định");
   } catch (error) {
     return profileMessage(error.message);
   }
+  // The regions are saved by their own route while they are drawn, so start from the saved profile:
+  // the copy in `activeProfile` would put the regions back to what they were when the page was loaded.
   const body = {
-    ...activeProfile,
+    ...(await freshProfile()),
     name: $("p-name").value,
     never_translate: $("p-never").value.split("\n").map((t) => t.trim()).filter(Boolean),
     glossary,
     translator_provider: $("p-provider").value.trim(),
     translator_model: $("p-model").value.trim(),
-    context_lines: Number($("p-context").value),
-    poll_ms: Number($("p-poll").value),
-    stable_ms: Number($("p-stable").value),
+    context_lines: context,
+    poll_ms: poll,
+    stable_ms: stable,
   };
   delete body.id;
   const response = await api("/api/profiles/" + activeProfile.id, { method: "PUT", body });
   if (!response.ok) return profileMessage(await errorText(response, "Không lưu được profile."));
   await loadProfiles();
+  // A word in both lists stays as written: "Không dịch" wins over the glossary.
+  const never = new Set(body.never_translate.map((w) => w.toLowerCase()));
+  const clash = Object.keys(glossary).filter((term) => never.has(term.toLowerCase()));
+  if (clash.length) {
+    profileMessage("Đã lưu. Lưu ý: “" + clash.join("”, “") + "” cũng nằm trong danh sách không dịch (không phân biệt hoa thường), nên được giữ nguyên và từ điển không áp dụng. Xóa từ đó khỏi danh sách không dịch nếu muốn dịch theo từ điển.");
+    return;
+  }
   profileMessage("Đã lưu.", "ok");
 }
 
