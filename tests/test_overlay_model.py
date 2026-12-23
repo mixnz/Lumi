@@ -83,3 +83,49 @@ def test_regions_have_their_own_stacks():
     frame = model.frame(2.0)
     assert [r.text for r in frame["Sub"]] == ["One", "Two"] and [r.text for r in frame["Notes"]] == ["Other"]
     assert frame["Notes"][0].up == 0
+
+
+from lumi.overlay_model import AFTER_SPEECH_S, FAILED_HOLD_S, SPEECH_SLACK_S, WAITING_CAP_S  # noqa: E402
+
+
+def test_a_spoken_line_waits_for_its_audio_then_stays_two_seconds_after_it():
+    model = OverlayModel()
+    model.add("Sub", "Xin chào bạn", H, 0.0, 2, spoken=True)
+    assert [r.text for r in rows(model, 20.0)] == ["Xin chào bạn"]  # a long wait for its turn does not hide it
+    model.speech_started("Xin chào bạn", 3.0, 20.0)
+    assert rows(model, 20.0 + 3.0 + 1.0)[0].alpha == 1  # still playing
+    model.speech_finished("Xin chào bạn", 23.0)
+    assert rows(model, 23.0 + AFTER_SPEECH_S - 0.1)[0].alpha == 1
+    assert model.frame(23.0 + AFTER_SPEECH_S + FADE_OUT_S + 0.1) == {}
+
+
+def test_a_line_whose_audio_never_ends_hides_after_its_length_plus_five_seconds():
+    model = OverlayModel()
+    model.add("Sub", "Câu bị kẹt", H, 0.0, 2, spoken=True)
+    model.speech_started("Câu bị kẹt", 2.0, 0.0)
+    assert model.frame(2.0 + SPEECH_SLACK_S + FADE_OUT_S + 0.1) == {}
+
+
+def test_a_line_that_cannot_be_spoken_hides_after_five_seconds():
+    model = OverlayModel()
+    model.add("Sub", "Không đọc được", H, 0.0, 2, spoken=True)
+    model.speech_failed("Không đọc được", 1.0)
+    assert rows(model, 1.0 + FAILED_HOLD_S - 0.1)[0].alpha == 1
+    assert model.frame(1.0 + FAILED_HOLD_S + FADE_OUT_S + 0.1) == {}
+
+
+def test_a_spoken_line_nobody_reports_on_hides_at_the_waiting_cap():
+    model = OverlayModel()
+    model.add("Sub", "Mất tín hiệu", H, 0.0, 2, spoken=True)
+    assert rows(model, WAITING_CAP_S - 0.1)
+    assert model.frame(WAITING_CAP_S + FADE_OUT_S + 0.1) == {}
+
+
+def test_the_reports_belong_to_the_line_with_the_same_text_in_the_order_it_came():
+    model = OverlayModel()
+    model.add("Sub", "Chào", H, 0.0, 3, spoken=True)
+    model.add("Sub", "Chào", H, 1.0, 3, spoken=True)
+    model.speech_started("Chào", 1.0, 2.0)
+    model.speech_finished("Chào", 3.0)  # the first one is done; the second still waits for its turn
+    late = rows(model, 3.0 + AFTER_SPEECH_S + FADE_OUT_S + 0.1)
+    assert [r.text for r in late] == ["Chào"] and late[0].alpha == 1

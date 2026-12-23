@@ -206,3 +206,14 @@ def test_other_programs_are_lowered_while_lines_play_and_released_when_the_queue
     q.stop()
     assert log[0] == "engage" and log[-1] == "release"
     assert log.count("release") == 1 and log.count("engage") == log.count("play") == 2
+
+
+def test_each_line_reports_when_it_starts_with_its_length_and_when_it_ends():
+    log = []
+    player = FakePlayer()
+    q = SpeechQueue(TaggedSynth(), player, "v", 0.1, 1.5, on_line=lambda text, state, seconds: log.append((text, state, seconds)))
+    q.start()
+    q.enqueue("line1")
+    q.stop()
+    assert [(t, s) for t, s, _ in log] == [("line1", "started"), ("line1", "finished")]
+    assert log[0][2] > 0

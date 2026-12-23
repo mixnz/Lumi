@@ -16,6 +16,10 @@ GAP = 6  # pixels between two lines
 HOLD_BASE_S = 2.5
 HOLD_PER_CHAR_S = 0.06
 HOLD_MAX_S = 12.0
+WAITING_CAP_S = 30.0  # a spoken line waits for its turn this long at most (only if the speech reports never come)
+SPEECH_SLACK_S = 5.0  # a line still playing this long after its audio should have ended hides anyway
+AFTER_SPEECH_S = 2.0  # a spoken line stays this long after its audio ended
+FAILED_HOLD_S = 5.0  # a line that could not be spoken stays this long
 
 
 def hold_seconds(text: str) -> float:
@@ -36,10 +40,12 @@ def _clamp(value: float) -> float:
 
 
 class _Line:
-    def __init__(self, text: str, height: int, now: float) -> None:
+    def __init__(self, text: str, height: int, now: float, spoken: bool) -> None:
         self.text, self.height = text, height
         self.born = now
-        self.expire = now + hold_seconds(text)
+        # "timed": hides by itself; a spoken line is "waiting" for its audio, then "speaking" it
+        self.state = "waiting" if spoken else "timed"
+        self.expire = now + (WAITING_CAP_S if spoken else hold_seconds(text))
         self.fade_start: float | None = None
         self.evicted = False  # pushed out by newer lines (keeps its slot while it fades)
         self.up_from, self.up_to, self.moved_at = -float(ENTER_SHIFT), 0.0, now
@@ -70,13 +76,21 @@ class _Stack:
     def __init__(self) -> None:
         self.lines: list[_Line] = []  # oldest first
 
-    def add(self, text: str, height: int, now: float, max_lines: int) -> None:
+    def add(self, text: str, height: int, now: float, max_lines: int, spoken: bool = False) -> None:
         self._expire(now)
-        self.lines.append(_Line(text, height, now))
+        self.lines.append(_Line(text, height, now, spoken))
         active = [line for line in self.lines if not line.fading()]
         for line in active[: max(len(active) - max_lines, 0)]:
             line.fade_start, line.evicted = now, True
         self._retarget(now)
+
+    def speech(self, text: str, from_state: str, to_state: str, expire: float) -> bool:
+        """Move the oldest shown line of ``text`` that is in ``from_state`` on; False if there is none."""
+        for line in self.lines:
+            if line.text == text and line.state == from_state and not line.fading():
+                line.state, line.expire = to_state, expire
+                return True
+        return False
 
     def _expire(self, now: float) -> None:
         for line in sorted(self.lines, key=lambda l: l.expire):  # in the order it happened, at the time it happened
@@ -111,8 +125,27 @@ class OverlayModel:
     def __init__(self) -> None:
         self._stacks: dict[str, _Stack] = {}
 
-    def add(self, source: str, text: str, height: int, now: float, max_lines: int) -> None:
-        self._stacks.setdefault(source, _Stack()).add(text, height, now, max(max_lines, 1))
+    def add(self, source: str, text: str, height: int, now: float, max_lines: int, spoken: bool = False) -> None:
+        """A new line. ``spoken``: it is also being read aloud, so it stays until that is done."""
+        self._stacks.setdefault(source, _Stack()).add(text, height, now, max(max_lines, 1), spoken)
+
+    def speech_started(self, text: str, seconds: float, now: float) -> None:
+        """The audio of ``text`` started and lasts ``seconds``."""
+        for stack in self._stacks.values():
+            if stack.speech(text, "waiting", "speaking", now + seconds + SPEECH_SLACK_S):
+                return
+
+    def speech_finished(self, text: str, now: float) -> None:
+        for stack in self._stacks.values():
+            if stack.speech(text, "speaking", "timed", now + AFTER_SPEECH_S):
+                return
+
+    def speech_failed(self, text: str, now: float) -> None:
+        """``text`` could not be spoken: it hides after a while like any line."""
+        for state in ("waiting", "speaking"):
+            for stack in self._stacks.values():
+                if stack.speech(text, state, "timed", now + FAILED_HOLD_S):
+                    return
 
     def frame(self, now: float) -> dict[str, list[Row]]:
         """The rows to draw per region; regions with nothing left are dropped."""

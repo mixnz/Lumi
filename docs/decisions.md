@@ -25,7 +25,7 @@ decided by (owner / author).
 - Stack: Python backend (FastAPI) + plain HTML/JS web UI, same style as the earlier TTS prototype. Not Qt,
   not Electron/Tauri. Reason: owner worries about UI effort; web UI is simple here, reuses
   the TTS app's patterns and keeps the browser client path open. Author, owner agreed.
-- Subtitle is shown inside the app window and, when switched on, in a transparent click-through window over the game (borderless or windowed; not exclusive fullscreen). Only Vietnamese, near the scanned region (above it, below when no room), at least the last 2 lines, newer lines push older ones up, each line fades out on its own after a time that grows with its length. Drawn with Pillow into a layered Win32 window (no extra dependency). Owner decided the behaviour, author chose the drawing method.
+- Subtitle is shown inside the app window and, when switched on, in a transparent click-through window over the game (borderless or windowed; not exclusive fullscreen). Only Vietnamese, near the scanned region (above it, below when no room), at least the last 2 lines, newer lines push older ones up, each line fades out on its own after a time that grows with its length. Drawn with Pillow into a layered Win32 window (no extra dependency). Owner decided the behaviour, author chose the drawing method. A spoken line stays until its audio ends (+2 s), a line that cannot be spoken hides after 5 s, and a line waiting for its turn is not hidden early (owner chose 2 s; author refined the waiting rule).
 - Stages are Python Protocols, in-process in phase 1; remote variants are HTTP clients
   implementing the same Protocol. Capture always runs on the machine with the screen.
   Author.

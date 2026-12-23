@@ -41,10 +41,10 @@ def make(tmp_path, enabled=True, placed=(REGION, AREA)):
 
 def test_settings_default_off_are_validated_and_remembered(tmp_path):
     config = OverlayConfig(tmp_path / "o.json")
-    assert config.get() == OverlaySettings(enabled=False, lines=2, font_size=28, background=70)
-    config.save(OverlaySettings(True, 3, 32, 50))
-    assert OverlayConfig(tmp_path / "o.json").get() == OverlaySettings(True, 3, 32, 50)
-    for bad in (OverlaySettings(True, 1, 28, 70), OverlaySettings(True, 2, 5, 70), OverlaySettings(True, 2, 28, 101)):
+    assert config.get() == OverlaySettings(enabled=False, lines=2, font_size=28, background=70, offset=0)
+    config.save(OverlaySettings(True, 3, 32, 50, -10))
+    assert OverlayConfig(tmp_path / "o.json").get() == OverlaySettings(True, 3, 32, 50, -10)
+    for bad in (OverlaySettings(True, 1, 28, 70), OverlaySettings(True, 2, 5, 70), OverlaySettings(True, 2, 28, 101), OverlaySettings(True, 2, 28, 70, 51)):
         with pytest.raises(OverlayConfigError):
             config.save(bad)
 
@@ -102,6 +102,18 @@ def test_wrapping_keeps_to_two_rows_and_cuts_with_an_ellipsis():
     assert renderer.height_of("Chào bạn", 800) < renderer.height_of("từ " * 80, 500)
 
 
+def test_the_offset_setting_moves_the_drawn_subtitle(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay._config.save(OverlaySettings(True, 2, 28, 70, 10))
+    overlay.show("Sub", "Xin chào.")
+    overlay.step(0.0)
+    raised = window.shown[-1][2]
+    overlay._config.save(OverlaySettings(True, 2, 28, 70, -10))
+    overlay.show("Sub", "Xin chào.")
+    overlay.step(1.0)
+    assert window.shown[-1][2] - raised == round(1080 * 0.1) * 2  # 10% up, then 10% down
+
+
 def test_the_picture_sits_above_the_region_or_below_it_when_there_is_no_room():
     width = box_width(1000, 1920)
     x, y = place_box(REGION, AREA, width, 180)
@@ -110,14 +122,17 @@ def test_the_picture_sits_above_the_region_or_below_it_when_there_is_no_room():
     assert place_box(top_region, AREA, width, 180)[1] == 120 + EDGE_GAP
     assert place_box((0, 800, 100, 900), AREA, width, 180)[0] == 0  # kept inside the screen
     assert box_width(100, 1920) == round(1920 * 0.4)
+    assert place_box(REGION, AREA, width, 180, lift=50)[1] == 800 - EDGE_GAP - 180 - 50  # raised
+    assert place_box(REGION, AREA, width, 180, lift=-50)[1] == 800 - EDGE_GAP - 180 + 50  # lowered
+    assert place_box(REGION, AREA, width, 180, lift=5000)[1] == 0  # never off the screen
 
 
 def test_overlay_settings_api(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(), overlay_window_factory=Window)
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/overlay").json()["enabled"] is False
-        saved = client.put("/api/overlay", json={"enabled": True, "lines": 3, "font_size": 30, "background": 60})
-        assert saved.json() == {"enabled": True, "lines": 3, "font_size": 30, "background": 60}
+        saved = client.put("/api/overlay", json={"enabled": True, "lines": 3, "font_size": 30, "background": 60, "offset": -5})
+        assert saved.json() == {"enabled": True, "lines": 3, "font_size": 30, "background": 60, "offset": -5}
         assert client.put("/api/overlay", json={"enabled": True, "lines": 1, "font_size": 30, "background": 60}).status_code == 400
 
 
@@ -135,3 +150,27 @@ def test_the_capture_service_turns_a_region_into_screen_pixels():
     assert service.screen_boxes("Sub", lambda source: area) == ((1250, 600, 1750, 850), area)
     assert service.screen_boxes("Other", lambda source: area) is None
     assert service.screen_boxes("Sub", lambda source: None) is None
+
+
+def test_a_spoken_line_follows_the_speech_reports(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay.show("Sub", "Xin chào.", spoken=True)
+    overlay.step(0.0)
+    overlay.step(20.0)  # waiting for its turn: still there
+    overlay.speech_line("Xin chào.", "started", 2.0)
+    overlay.step(20.0)
+    overlay.speech_line("Xin chào.", "finished")
+    overlay.step(22.0)
+    shown = len(window.shown)
+    overlay.step(22.0 + 2.0 + 1.0)
+    assert window.hidden >= 1 and len(window.shown) == shown
+
+
+def test_a_skipped_line_hides_soon(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay.show("Sub", "Lỗi giọng.", spoken=True)
+    overlay.step(0.0)
+    overlay.speech_failed("Lỗi giọng.")
+    overlay.step(1.0)
+    overlay.step(1.0 + 5.0 + 1.0)
+    assert window.hidden >= 1

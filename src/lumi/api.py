@@ -99,6 +99,7 @@ class OverlayIn(BaseModel):
     lines: int
     font_size: int
     background: int
+    offset: int = 0
 
 
 class ProfileCreate(BaseModel):
@@ -205,14 +206,17 @@ def create_app(
     if capture is None:
         capture = CaptureService(WindowsGrabber(), WindowsSourceLister(), EngineRegistry.default())
     hub = EventHub()
-    router = SpeechRouter(hub.publish)
     overlay_config = OverlayConfig(settings.data_dir / "overlay.json")
     overlay = SubtitleOverlay(overlay_config, capture.screen_boxes, overlay_window_factory or _real_overlay_window)
 
     def publish(event: object) -> None:
         hub.publish(event)
         if isinstance(event, SubtitleEvent) and not event.error and event.source:
-            overlay.show(event.source, event.vietnamese)
+            overlay.show(event.source, event.vietnamese, event.spoken)
+        elif isinstance(event, SkippedEvent):
+            overlay.speech_failed(event.text)
+
+    router = SpeechRouter(publish)
 
     pipeline = Pipeline(default_holder["translator"], router, publish, glossary={}, context_lines=3)
     ocr_source = OcrSource(capture.grabber, capture.engines, pipeline.submit)
@@ -321,6 +325,7 @@ def create_app(
             on_status=hub.publish,
             on_skipped=pipeline.report_skipped,
             ducker=ducker,
+            on_line=overlay.speech_line,
         )
         queue.start()
         router.attach(queue)
@@ -526,7 +531,7 @@ def create_app(
     @app.put("/api/overlay", dependencies=local_only)
     def put_overlay(body: OverlayIn) -> dict:
         try:
-            overlay_config.save(OverlaySettings(body.enabled, body.lines, body.font_size, body.background))
+            overlay_config.save(OverlaySettings(body.enabled, body.lines, body.font_size, body.background, body.offset))
         except OverlayConfigError as exc:
             raise HTTPException(400, str(exc)) from exc
         return get_overlay()

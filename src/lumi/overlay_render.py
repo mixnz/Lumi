@@ -125,7 +125,7 @@ def box_width(region_width: int, area_width: int) -> int:
 
 
 def place_box(
-    region: tuple[int, int, int, int], area: tuple[int, int, int, int], width: int, height: int
+    region: tuple[int, int, int, int], area: tuple[int, int, int, int], width: int, height: int, lift: int = 0
 ) -> tuple[int, int]:
     """Top-left screen position of a ``width`` x ``height`` picture for ``region``.
 
@@ -133,7 +133,7 @@ def place_box(
     ``(left, top, right, bottom)``, ``area`` is ``(left, top, right, bottom)`` of the captured screen
     or window. The picture sits just above the scanned region (older lines rise away from it, so
     they never cover it); when there is no room above it goes below the region. It is centred on
-    the region and kept inside the area.
+    the region and kept inside the area. ``lift`` pixels move it up afterwards (negative: down).
     """
     left, top, right, bottom = region
     a_left, a_top, a_right, a_bottom = area
@@ -141,6 +141,7 @@ def place_box(
     y = top - EDGE_GAP - height
     if y < a_top:
         y = bottom + EDGE_GAP
+    y -= lift
     x = min(max(x, a_left), max(a_right - width, a_left))
     y = min(max(y, a_top), max(a_bottom - height, a_top))
     return x, y

@@ -45,7 +45,7 @@ class SubtitleOverlay:
         self._locate = locate
         self._window_factory = window_factory
         self._clock = clock
-        self._inbox: queue.Queue[tuple[str, str]] = queue.Queue()
+        self._inbox: queue.Queue[tuple] = queue.Queue()
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -54,10 +54,24 @@ class SubtitleOverlay:
         self._window: SubtitleWindow | None = None
         self._failed = False
 
-    def show(self, region: str, text: str) -> None:
-        """Queue ``text`` (Vietnamese) for the region it was read from. Safe from any thread."""
-        if text.strip() and self._config.get().enabled:
-            self._inbox.put((region, text.strip()))
+    def show(self, region: str, text: str, spoken: bool = False) -> None:
+        """Queue ``text`` (Vietnamese) for the region it was read from. Safe from any thread.
+
+        ``spoken``: the line is also read aloud, so it stays until ``speech_line`` / ``speech_failed`` say so.
+        """
+        if text.strip():
+            self._post(("show", region, text.strip(), spoken))
+
+    def speech_line(self, text: str, state: str, seconds: float = 0.0) -> None:
+        """The speech queue's report: ``state`` is "started" (``seconds`` of audio) or "finished"."""
+        self._post((state, text.strip(), seconds))
+
+    def speech_failed(self, text: str) -> None:
+        self._post(("failed", text.strip(), 0.0))
+
+    def _post(self, item: tuple) -> None:
+        if self._config.get().enabled:
+            self._inbox.put(item)
             self._wake.set()
 
     def start(self) -> None:
@@ -98,18 +112,30 @@ class SubtitleOverlay:
         renderer = self._renderer_for(settings)
         while True:
             try:
-                region, text = self._inbox.get_nowait()
+                item = self._inbox.get_nowait()
             except queue.Empty:
                 break
-            placed = self._locate(region)
-            if placed is not None:
-                width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
-                self._model.add(region, text, renderer.height_of(text, width), now, settings.lines)
+            self._apply(item, renderer, settings, now)
         self._draw(self._model.frame(now), renderer, settings)
         if self._model.busy(now):
             return FRAME_S
         deadline = self._model.next_deadline(now)
         return None if deadline is None else max(deadline - now, 0.01)
+
+    def _apply(self, item: tuple, renderer: LineRenderer, settings: OverlaySettings, now: float) -> None:
+        kind = item[0]
+        if kind == "show":
+            _, region, text, spoken = item
+            placed = self._locate(region)
+            if placed is not None:
+                width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
+                self._model.add(region, text, renderer.height_of(text, width), now, settings.lines, spoken)
+        elif kind == "started":
+            self._model.speech_started(item[1], item[2], now)
+        elif kind == "finished":
+            self._model.speech_finished(item[1], now)
+        elif kind == "failed":
+            self._model.speech_failed(item[1], now)
 
     def _drain(self) -> None:
         while not self._inbox.empty():
@@ -130,7 +156,8 @@ class SubtitleOverlay:
             region_box, area = placed
             width = box_width(region_box[2] - region_box[0], area[2] - area[0])
             height = renderer.stack_height(settings.lines)
-            x, y = place_box(region_box, area, width, height)
+            lift = round((area[3] - area[1]) * settings.offset / 100)
+            x, y = place_box(region_box, area, width, height, lift)
             pictures.append((x, y, renderer.render(rows, width, height)))
         if not pictures:
             self._hide()

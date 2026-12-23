@@ -54,7 +54,11 @@ class SpeechQueue:
         on_status: Callable[[SpeechStatus], None] = lambda status: None,
         on_skipped: Callable[[str, str], None] = lambda text, error: None,
         ducker: Ducker | None = None,
+        on_line: Callable[[str, str, float], None] = lambda text, state, seconds: None,
     ) -> None:
+        """``on_line(text, "started", seconds)`` when a line starts playing (``seconds`` long) and
+        ``on_line(text, "finished", 0)`` when it ends; a line that cannot be spoken goes to ``on_skipped``."""
+        self._on_line = on_line
         self._synth = synthesizer
         self._player = player
         self.voice_key = voice_key
@@ -130,8 +134,10 @@ class SpeechQueue:
                     speed = 1.0
             self._on_status(SpeechStatus("speaking", waiting, round(speed, 3)))
             self._ducker.engage()  # the other programs fade down while the line starts
+            self._on_line(text, "started", len(audio) / self._synth.sample_rate)
             try:
                 self._player.play(audio, self._synth.sample_rate)
+                self._on_line(text, "finished", 0.0)
             except Exception as exc:
                 logger.warning("Audio playback failed", exc_info=True)
                 self._on_skipped(text, f"Playback failed: {exc}")
