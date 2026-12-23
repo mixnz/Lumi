@@ -28,8 +28,11 @@ components, translators).
   `lumi:profile-add`, `lumi:run-toggle`). What only the page knows is kept in `window.lumiPage` (`view`,
   `capture`; `lib/pageState.ts`) and announced with `lumi:view-changed`, `lumi:capture-changed`,
   `lumi:watch-changed`, so a part that mounts late still starts right.
-- Still plain JS: the regions editor and capture (preview, canvas, source list), the dock and its history, the
-  profile title and tab buttons. The region canvas goes last.
+- The dock (current subtitle, quick test box, history drawer) and the profile head (name, tabs, notes) are React
+  parts (`features/dock/`, `features/shell/ProfileHead.tsx`). The dock listens to the `subtitle` and `skipped`
+  stream events itself; the head asks the page to open a tab (`lumi:open-sub`) and shows notes the page sends
+  (`lumi:profile-message`). `app.js` now only holds `$` and `showMessage`.
+- Still plain JS: the regions editor and capture (preview, canvas, source list). It is the last part to move.
 
 ## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that

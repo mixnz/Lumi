@@ -11,6 +11,7 @@ export type AppEvent =
   | "profile-add" // asks the page to create a profile (it asks for the name)
   | "open-settings" // show the general settings
   | "open-profile" // show a profile; detail: { id?: string; regions?: boolean } (switch to it / open the regions tab)
+  | "open-sub" // open a tab of the profile view; detail: "regions" | "glossary" | "advanced"
   | "run-toggle"; // the Start / Stop button
 
 export function announce(name: AppEvent, detail?: unknown): void {
@@ -21,6 +22,7 @@ export function announce(name: AppEvent, detail?: unknown): void {
 export type PageEvent =
   | "profile-changed" // the active profile was (re)loaded
   | "sub-changed" // the profile view changed its tab; detail is "regions" | "glossary" | "advanced"
+  | "profile-message" // a note for the profile head; detail: { text, kind? }
   | "view-changed" // "profile" | "settings" is showing; see ``pageState``
   | "watch-changed" // reading started or stopped, refresh the watch status
   | "capture-changed"; // the source capture of the Start button changed; see ``pageState``

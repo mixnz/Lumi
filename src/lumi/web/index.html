@@ -18,15 +18,7 @@
 
       <main>
         <div id="view-profile">
-          <div class="profile-head">
-            <h2 id="profile-title">Profile</h2>
-            <nav id="subnav">
-              <button data-sub="regions" aria-selected="true">Vùng đọc</button>
-              <button data-sub="glossary" aria-selected="false">Từ điển</button>
-              <button data-sub="advanced" aria-selected="false">Nâng cao</button>
-            </nav>
-            <span id="p-message" class="message" role="status"></span>
-          </div>
+          <div data-island="profile-head"></div>
 
           <section id="sub-regions" class="regions-layout">
             <div id="preview-box" class="preview-box">
@@ -68,22 +60,7 @@
         </div>
       </main>
 
-      <aside id="drawer" hidden>
-        <h3>Thử nhanh</h3>
-        <textarea id="text" rows="2" placeholder="Dán một câu tiếng Anh để thử dịch và đọc…"></textarea>
-        <button id="send">Dịch và đọc</button>
-        <p id="message" class="message" role="status"></p>
-        <h3>Lịch sử</h3>
-        <ol id="history"></ol>
-      </aside>
-
-      <footer id="dock" aria-live="polite">
-        <div class="dock-text">
-          <p id="vi" class="vi">Chưa có câu nào.</p>
-          <p id="en" class="en"></p>
-        </div>
-        <button id="drawer-toggle" title="Lịch sử và thử nhanh">Lịch sử ▴</button>
-      </footer>
+      <div data-island="dock"></div>
     </div>
   </div>
   <script src="/static/app.js"></script>

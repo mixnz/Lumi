@@ -16,7 +16,7 @@ window.addEventListener("lumi:profile-copy", () => createProfile(true));
 window.addEventListener("lumi:profile-delete", deleteProfile);
 
 function profileMessage(text, kind) {
-  showMessage($("p-message"), text, kind);
+  window.dispatchEvent(new CustomEvent("lumi:profile-message", { detail: { text, kind } }));  // drawn by the React profile head
 }
 
 let activeProfile = null;
@@ -25,8 +25,6 @@ let activeProfileId = "";
 
 function showProfile(profile) {
   activeProfile = profile;
-  $("profile-title").textContent = profile.name;
-  profileMessage("");
 }
 
 async function loadProfiles() {
@@ -41,10 +39,6 @@ async function loadProfiles() {
   if (!capturing) selectSavedSource(profile.source);
   ensurePicture();
   await showWatch();
-  const status = await (await api("/api/status")).json();
-  if (status.profile.startup_error) {
-    profileMessage("Profile này chưa dùng được nhà cung cấp đã chọn: " + status.profile.startup_error);
-  }
 }
 
 // The source belongs to the profile (one profile per game or app). Fetch the profile again first:

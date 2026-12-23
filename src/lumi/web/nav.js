@@ -20,9 +20,6 @@ function showSub(name) {
   if (!SUBS.includes(name)) name = "regions";
   $("sub-regions").hidden = name !== "regions";
   window.dispatchEvent(new CustomEvent("lumi:sub-changed", { detail: name }));
-  for (const button of document.querySelectorAll("#subnav button")) {
-    button.setAttribute("aria-selected", String(button.dataset.sub === name));
-  }
   if (name === "regions") {
     drawOverlay();
     ensurePicture();
@@ -46,15 +43,8 @@ function showSettingsView() {
   announceView();
 }
 
-for (const button of document.querySelectorAll("#subnav button")) {
-  button.addEventListener("click", () => showSub(button.dataset.sub));
-}
 window.addEventListener("lumi:open-settings", showSettingsView);
-$("drawer-toggle").addEventListener("click", () => {
-  const drawer = $("drawer");
-  drawer.hidden = !drawer.hidden;
-  $("drawer-toggle").textContent = drawer.hidden ? "Lịch sử ▴" : "Lịch sử ▾";
-});
+window.addEventListener("lumi:open-sub", (event) => showSub(event.detail));
 
 showSub("regions");
 showProfileView();

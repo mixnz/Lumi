@@ -4,11 +4,13 @@ import { createRoot } from "react-dom/client";
 
 import { CacheCard } from "./features/cache/CacheCard";
 import { ComponentsCard } from "./features/components/ComponentsCard";
+import { Dock } from "./features/dock/Dock";
 import { DuckingCard } from "./features/ducking/DuckingCard";
 import { EnginesCard } from "./features/engines/EnginesCard";
 import { HotkeysCard } from "./features/hotkeys/HotkeysCard";
 import { OverlayCard } from "./features/overlay/OverlayCard";
 import { ProfileSettings } from "./features/profile/ProfileSettings";
+import { ProfileHead } from "./features/shell/ProfileHead";
 import { Sidebar } from "./features/shell/Sidebar";
 import { StartBanner } from "./features/shell/StartBanner";
 import { TopBar } from "./features/shell/TopBar";
@@ -29,6 +31,8 @@ const ISLANDS: Record<string, ComponentType> = {
   sidebar: Sidebar,
   topbar: TopBar,
   banner: StartBanner,
+  dock: Dock,
+  "profile-head": ProfileHead,
 };
 
 document.querySelectorAll<HTMLElement>("[data-island]").forEach((element) => {
