@@ -1,34 +1,48 @@
 # UI
 
-Status: M2 built: source picker, preview, multi-region editor and Test OCR (`web/capture.js`);
-the settings area is not built yet. Plain HTML/JS/CSS served by FastAPI, no framework
+Status: sidebar layout built (profiles, general settings, always-visible start button and subtitle). Plain HTML/JS/CSS served by FastAPI, no framework
 (same approach as the earlier TTS prototype's page).
 
-## Screens (one page, three areas)
-1. **Source and regions.** Source dropdown (monitors and app windows, with refresh) and
-   Start/Stop capture. Live preview of the source. The user drags rectangles on the preview
-   (canvas); each is saved as ratios. A list under the preview has one row per region: name,
-   action (subtitle + speech, or subtitle only), OCR engine, "Test OCR" (shows the text read
-   from that region right now) and delete. At most 10 regions.
-2. **Live view.** Current Vietnamese subtitle (large), the English line under it, a speech
-   status line (speaking / queue length / speed). Start and Stop buttons.
-3. **Settings.** Translator backend (URL, model, key), glossary editor, voice, speed rules
-   (when to speed up, cap), OCR engine, output audio device, stage placement (local/remote).
-   A history list of recent lines (English, Vietnamese, spoken or skipped).
+## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
+- **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that
+  is reading), "+ Thêm" to create one, and "Thiết lập" at the bottom for the general settings. Under 900 px
+  wide it becomes a strip on top.
+- **Top bar (always visible).** One button "Bắt đầu / Dừng" (captures the profile's source, then reads it;
+  stopping ends both; with no region it asks for one first), reading and capture badges, and badges for the
+  voice, the translation engine, the speech queue and the connection (voice and engine open Settings).
+- **Banner.** "Cần làm trước khi dùng" (voice loaded, translation engine chosen, a region drawn); gone when done.
+- **Dock (bottom, always visible).** The current Vietnamese subtitle with the English line, and a button that
+  opens a drawer with the quick-test box and the history.
+- **Profile view** (main area), three sub-sections: *Vùng đọc* (source picker, "Xem trước" to preview without
+  reading, the preview with the regions, one row per region), *Từ điển* (never-translate words, fixed
+  glossary), *Nâng cao* (name, provider and model, context, scan and settle times, Copy, Delete).
+- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation on this PC, translation by API (configured
+  engines as rows, the others behind one select with one editor row) and the application default.
+
+## Regions on the preview
+Drag on empty space to draw a region. Click a region to select it; drag its body to move it, an edge or a
+corner to resize it (the cursor shows which); Delete removes the selected one. Every change saves the list
+at once. The preview is at most the window height minus the chrome, so the page does not scroll for it.
 
 ## Components section
 A table of the optional downloads (`ops/build.md`): title and description, size, state, and one
 button (download and install, retry, or remove). It polls once a second while something installs
-and reloads the OCR engine list when done. The section is hidden when there are no components.
+and reloads the OCR engine list when done. A component that needs another one (a translation model
+needs the llama.cpp server) installs it first and shows the total size.
+
+## Translation on this PC
+Select an installed model and press On: Lumi starts the model server (`modules/translation.md`),
+the badge goes from "loading" to "running", and `local` becomes the application default when none was
+set. Off stops the server and forgets the choice. The generic engine list hides `local`.
 
 ## Region editor behaviour (M2)
 Dragging on the preview adds a region (named `Vùng N`, action speak, engine RapidOCR when its component is
-installed, else Windows OCR). Names, action and engine are edited in the table; a region's size is changed by
-deleting and redrawing it. Every change saves the whole list at once; a rejected save reloads
+installed, else Windows OCR). Names, action and engine are edited in the table; position and size are changed on the preview
+(see above). Every change saves the whole list at once; a rejected save reloads
 the saved list and shows the reason. The preview refreshes about three times a second.
 
 ## Flow
-Pick source -> Start capture -> drag one or more regions -> Test OCR -> Start. While running, the preview keeps updating
+Pick the profile -> pick source -> Preview -> drag one or more regions -> Test OCR -> Start. While running, the preview keeps updating
 at a low rate so the user can see what is captured.
 
 ## Notes

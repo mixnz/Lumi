@@ -181,3 +181,28 @@ def test_stop_ends_the_worker_threads():
     q, *_ = make_queue()
     q.stop()
     assert not any(t.name.startswith("lumi-speech") and t.is_alive() for t in threading.enumerate())
+
+
+class RecordingDucker:
+    def __init__(self, log):
+        self.log = log
+
+    def engage(self):
+        self.log.append("engage")
+
+    def release(self):
+        self.log.append("release")
+
+
+def test_other_programs_are_lowered_while_lines_play_and_released_when_the_queue_is_empty():
+    log = []
+    player = FakePlayer()
+    original_play = player.play
+    player.play = lambda audio, rate: (log.append("play"), original_play(audio, rate))[1]
+    q = SpeechQueue(TaggedSynth(), player, "v", 0.1, 1.5, ducker=RecordingDucker(log))
+    q.start()
+    q.enqueue("line1")
+    q.enqueue("line2")
+    q.stop()
+    assert log[0] == "engage" and log[-1] == "release"
+    assert log.count("release") == 1 and log.count("engage") == log.count("play") == 2

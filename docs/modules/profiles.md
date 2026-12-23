@@ -9,7 +9,7 @@ earlier lines is dropped.
 
 ## Fields
 - `name` (1-40 chars, unique ignoring case)
-- `regions` (`modules/capture.md`), `glossary` (`{English: Vietnamese}`),
+- `source` (`monitor:<n>` or `window:<title>`; where to capture), `regions` (`modules/capture.md`), `glossary` (`{English: Vietnamese}`),
   `never_translate` (list, at most 200 words of at most 60 chars, de-duplicated ignoring case)
   (`modules/translation.md`)
 - `translator_provider` (a configured preset name or comma list, empty = application default) and

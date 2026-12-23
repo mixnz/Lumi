@@ -14,6 +14,7 @@ from typing import Protocol
 import numpy as np
 
 from lumi.audio_speed import change_speed
+from lumi.ducking import Ducker, NullDucker
 from lumi.events import SpeechStatus
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ class SpeechQueue:
         stretch: Callable[[np.ndarray, int, float], np.ndarray] = change_speed,
         on_status: Callable[[SpeechStatus], None] = lambda status: None,
         on_skipped: Callable[[str, str], None] = lambda text, error: None,
+        ducker: Ducker | None = None,
     ) -> None:
         self._synth = synthesizer
         self._player = player
@@ -61,6 +63,7 @@ class SpeechQueue:
         self._stretch = stretch
         self._on_status = on_status
         self._on_skipped = on_skipped
+        self._ducker = ducker or NullDucker()
         self._lines: queue.Queue[str | None] = queue.Queue()
         self._ready: queue.Queue[tuple[str, np.ndarray] | None] = queue.Queue(maxsize=1)
         self._lock = threading.Lock()
@@ -126,6 +129,7 @@ class SpeechQueue:
                     logger.warning("Speed change failed, speaking at normal speed", exc_info=True)
                     speed = 1.0
             self._on_status(SpeechStatus("speaking", waiting, round(speed, 3)))
+            self._ducker.engage()  # the other programs fade down while the line starts
             try:
                 self._player.play(audio, self._synth.sample_rate)
             except Exception as exc:
@@ -135,6 +139,7 @@ class SpeechQueue:
                 self._playing = False
                 idle = self._pending == 0
             if idle:
+                self._ducker.release()
                 self._on_status(SpeechStatus("idle", 0, 1.0))
 
     def _skip(self, text: str, error: str) -> None:

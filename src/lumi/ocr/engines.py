@@ -14,6 +14,7 @@ from typing import Protocol
 
 import numpy as np
 
+from lumi.ocr.plausible import looks_like_text
 from lumi.ocr.locate import find_lines
 from lumi.ocr.preprocess import soft_whiteness
 
@@ -107,7 +108,7 @@ class RapidOcr:
                 value = len(text) * score  # a cut-off line reads confidently but short, noise reads long but doubtful
                 if value > best_value:
                     best_text, best_score, best_value = text, score, value
-            if best_score >= self.MIN_SCORE:
+            if best_score >= self.MIN_SCORE and looks_like_text(best_text):
                 texts.append(best_text)
         return clean_text(" ".join(texts))
 

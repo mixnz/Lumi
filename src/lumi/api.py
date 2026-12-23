@@ -20,12 +20,15 @@ from lumi import __version__
 from lumi.capture.grabber import CaptureError, WindowsGrabber
 from lumi.capture.sources import WindowsSourceLister
 from lumi.capture_service import CaptureService, NoFrameError
+from lumi.audio_config import AudioConfigError, DuckConfig
 from lumi.components import ComponentError, ComponentManager
 from lumi.config import ENGINE_CHOICES, ConfigError, Settings
+from lumi.ducking import Ducker
 from lumi.engine_config import EngineConfigError, EngineConfigStore
 from lumi.engine_host import EngineBusyError, EngineHost
 from lumi.events import SkippedEvent
 from lumi.hub import EventHub
+from lumi.local_llm import LocalLlm, LocalLlmError
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
 from lumi.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
@@ -62,6 +65,15 @@ class EngineIn(BaseModel):
 
 class DefaultProviderIn(BaseModel):
     default_provider: str
+
+
+class DuckingIn(BaseModel):
+    enabled: bool
+    level: int
+
+
+class LocalLlmIn(BaseModel):
+    model: str
 
 
 class ProfileCreate(BaseModel):
@@ -111,6 +123,9 @@ def create_app(
     engine_config: EngineConfigStore | None = None,
     base_env: dict | None = None,
     component_manager: ComponentManager | None = None,
+    local_llm: LocalLlm | None = None,
+    ducker: Ducker | None = None,
+    duck_config: DuckConfig | None = None,
 ) -> FastAPI:
     """``translator`` is the default translator; None builds it from the engine settings.
     ``translator_factory(provider, model)`` builds the translator a profile asks for; without
@@ -223,6 +238,7 @@ def create_app(
             speed_cap=settings.speed_cap,
             on_status=hub.publish,
             on_skipped=pipeline.report_skipped,
+            ducker=ducker,
         )
         queue.start()
         router.attach(queue)
@@ -389,6 +405,52 @@ def create_app(
             raise HTTPException(404, "Unknown component.") from None
         except ComponentError as exc:
             raise HTTPException(409, str(exc)) from None
+
+    def local_llm_call(action):
+        if local_llm is None:
+            raise HTTPException(404, "Local translation is not enabled.")
+        try:
+            return action(local_llm)
+        except LocalLlmError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
+
+    @app.get("/api/ducking", dependencies=local_only)
+    def get_ducking() -> dict:
+        return {"enabled": duck_config.enabled(), "level": duck_config.level()}
+
+    @app.put("/api/ducking", dependencies=local_only)
+    def put_ducking(body: DuckingIn) -> dict:
+        try:
+            duck_config.save(body.enabled, body.level)
+        except AudioConfigError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return get_ducking()
+
+    @app.get("/api/local-llm", dependencies=local_only)
+    def get_local_llm() -> dict:
+        return local_llm_call(lambda llm: llm.status())
+
+    @app.post("/api/local-llm", dependencies=local_only)
+    def start_local_llm(body: LocalLlmIn) -> dict:
+        def start(llm: LocalLlm) -> dict:
+            llm.start(body.model)
+            if engine_config is not None and not engine_config.default_provider():
+                engine_config.set_default("local")  # the user asked for local translation and has no other default
+                refresh_translators()
+            return llm.status()
+
+        return local_llm_call(start)
+
+    @app.delete("/api/local-llm", dependencies=local_only)
+    def stop_local_llm() -> dict:
+        def stop(llm: LocalLlm) -> dict:
+            llm.stop()
+            llm.forget()
+            return llm.status()
+
+        return local_llm_call(stop)
 
     @app.get("/api/components", dependencies=local_only)
     def get_components() -> dict:

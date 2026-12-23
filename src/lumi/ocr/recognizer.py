@@ -1,15 +1,16 @@
 """Text-line recognition with a PP-OCR model on ONNX Runtime, without the RapidOCR library.
 
 The recognizer takes one line of text as an image and returns ``(text, confidence)``. The
-model file carries its own character list, so the only runtime needs are ``onnxruntime``,
-NumPy and OpenCV. The preprocessing and the CTC decoding follow the PP-OCR reference.
+model file carries its own character list, so the only runtime needs are ``onnxruntime`` and
+NumPy. The preprocessing and the CTC decoding follow the PP-OCR reference.
 """
 
 import math
 from pathlib import Path
 
-import cv2
 import numpy as np
+
+from lumi.ocr.imaging import longest_side_limit, resize_linear
 
 INPUT_HEIGHT = 48     # the model's fixed input height
 MIN_WIDTH = 320       # shorter lines are padded to this width (the reference does the same)
@@ -37,15 +38,14 @@ class LineRecognizer:
         height, width = rgb.shape[:2]
         if height < 2 or width < 2:
             return "", 0.0
-        if max(height, width) > MAX_SIDE:  # as the reference does: a very long line is shrunk first (sizes in steps of 32)
-            ratio = MAX_SIDE / max(height, width)
-            rgb = cv2.resize(rgb, (int(round(int(width * ratio) / 32) * 32), int(round(int(height * ratio) / 32) * 32)))
+        if max(height, width) > MAX_SIDE:  # as the reference does: a very long line is shrunk first
+            rgb = longest_side_limit(rgb, MAX_SIDE)
             height, width = rgb.shape[:2]
         wide = max(width / height, MIN_WIDTH / INPUT_HEIGHT)
         padded_width = int(INPUT_HEIGHT * wide)
         resized_width = min(padded_width, math.ceil(INPUT_HEIGHT * width / height))
         bgr = rgb[:, :, ::-1]  # the model was trained on BGR
-        resized = cv2.resize(bgr, (resized_width, INPUT_HEIGHT)).astype(np.float32)
+        resized = np.rint(resize_linear(bgr, resized_width, INPUT_HEIGHT))  # 8-bit levels, like the reference
         tensor = np.zeros((1, 3, INPUT_HEIGHT, padded_width), dtype=np.float32)
         tensor[0, :, :, :resized_width] = (resized.transpose(2, 0, 1) / 255.0 - 0.5) / 0.5
         probabilities = self._session.run(None, {self._input: tensor})[0][0]  # (time, classes)

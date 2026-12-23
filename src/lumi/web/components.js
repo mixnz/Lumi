@@ -23,7 +23,7 @@ function componentRow(item) {
   name.append(title, detail);
 
   const size = document.createElement("td");
-  size.textContent = item.size_mb + " MB";
+  size.textContent = item.size_mb >= 1024 ? (item.size_mb / 1024).toFixed(1) + " GB" : item.size_mb + " MB";
 
   const state = document.createElement("td");
   const badge = document.createElement("span");

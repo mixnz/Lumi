@@ -174,3 +174,13 @@ def test_a_stored_profile_that_cannot_be_applied_at_startup_falls_back_to_the_de
     assert manager.startup_error == "needs a key"
     assert applied[0].translator_provider == "" and applied[0].glossary == {"Lantern": "Đèn"}
     assert manager.active().translator_provider == "deepseek"  # the saved profile is untouched
+
+
+def test_source_is_kept_and_validated():
+    from lumi.profiles import ProfileError, profile_from_data
+
+    assert profile_from_data({"name": "A", "source": " window:My Game "}, "0" * 8).source == "window:My Game"
+    assert profile_from_data({"name": "A"}, "0" * 8).source == ""
+    for bad in ("file:x", 5, "monitor:" + "x" * 400):
+        with pytest.raises(ProfileError):
+            profile_from_data({"name": "A", "source": bad}, "0" * 8)

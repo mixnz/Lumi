@@ -20,6 +20,9 @@ from lumi import components
 from lumi.components import ComponentManager, load_manifest
 from lumi.config import ConfigError, Settings
 from lumi.engine_config import EngineConfigStore
+from lumi.audio_config import DuckConfig
+from lumi.ducking import NullDucker, VolumeDucker
+from lumi.local_llm import LocalLlm
 from lumi.player import SoundDevicePlayer
 from lumi.runtime import app_root, pick_port
 
@@ -46,6 +49,21 @@ def _open_browser(url: str) -> None:
         pass
 
 
+def _build_ducker(settings, duck_config):
+    if sys.platform != "win32":
+        return NullDucker()
+    from lumi.ducking_windows import WindowsVolumeBackend
+
+    ducker = VolumeDucker(
+        WindowsVolumeBackend(),
+        enabled=duck_config.enabled,
+        level=lambda: duck_config.level() / 100,
+        state_path=settings.data_dir / "ducking_state.json",
+    )
+    ducker.start()
+    return ducker
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     _prepare_environment()
@@ -59,6 +77,10 @@ def main() -> None:
     components.configure(manager)
     manager.activate_all()  # makes the installed components' packages importable
 
+    local_llm = LocalLlm(manager, settings.data_dir)
+    local_llm.start_remembered()  # the translation model that was running last time
+    duck_config = DuckConfig(settings.data_dir / "audio.json")
+    ducker = _build_ducker(settings, duck_config)
     app = create_app(
         settings,
         None,
@@ -66,6 +88,9 @@ def main() -> None:
         SoundDevicePlayer(),
         engine_config=EngineConfigStore(settings.data_dir / "engines.json"),
         component_manager=manager,
+        local_llm=local_llm,
+        ducker=ducker,
+        duck_config=duck_config,
     )
     url = f"http://{'127.0.0.1' if settings.host in ('0.0.0.0', '::') else settings.host}:{port}"
     print(f"Lumi {__version__} is running at {url}", flush=True)
@@ -73,7 +98,12 @@ def main() -> None:
     print("Close this window or press Ctrl+C to stop.", flush=True)
     if os.environ.get("LUMI_NO_BROWSER", "0") not in ("1", "true") and "--no-browser" not in sys.argv:
         threading.Timer(1.5, _open_browser, args=(url,)).start()
-    uvicorn.run(app, host=settings.host, port=port, log_level="info")
+    try:
+        uvicorn.run(app, host=settings.host, port=port, log_level="info")
+    finally:
+        local_llm.stop()
+        if isinstance(ducker, VolumeDucker):
+            ducker.stop()  # gives the other programs their volume back
 
 
 def _run() -> None:

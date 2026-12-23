@@ -92,11 +92,28 @@ async function saveDefaults() {
   engineMessage("Đã lưu mặc định.", "ok");
 }
 
+function renderUnusedEngine(unused) {
+  const select = $("engine-add");
+  const chosen = select.value;
+  select.replaceChildren(...unused.map((t) => new Option(t.name + (t.local ? " (máy chủ trên máy này)" : ""), t.name)));
+  if (unused.some((t) => t.name === chosen)) select.value = chosen;
+  const show = () => $("engine-table-more").tBodies[0].replaceChildren(...unused.filter((t) => t.name === select.value).map(engineRow));
+  select.onchange = show;
+  show();
+}
+
 async function loadEngines() {
   const response = await api("/api/engines");
   if (!response.ok) return engineMessage(await errorText(response, "Không đọc được danh sách engine."));
   engineInfo = await response.json();
-  $("engine-table").tBodies[0].replaceChildren(...engineInfo.translators.map(engineRow));
+  const shown = engineInfo.translators.filter((t) => t.name !== "local");  // "local" has its own card
+  const used = shown.filter((t) => t.configured);
+  const unused = shown.filter((t) => !t.configured);
+  $("engine-table").hidden = used.length === 0;
+  $("engine-table").tBodies[0].replaceChildren(...used.map(engineRow));
+  renderUnusedEngine(unused);
+  $("engine-more-title").textContent = used.length ? "Thêm engine khác (" + unused.length + ")" : "Chọn engine dịch (" + unused.length + ")";
+  $("engine-more").open = used.length === 0;
   fillDefaultSelects();
   if (activeProfile) fillProviderSelect(activeProfile.translator_provider);
 }

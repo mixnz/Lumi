@@ -1,7 +1,8 @@
 """Optional components that are downloaded after Lumi is installed (keeps the package small).
 
 A component is a list of parts. A *wheel* part is a Python wheel from PyPI, unpacked into
-``<root>/<id>/lib`` and put on ``sys.path``; a *file* part is saved as ``<root>/<id>/files/<target>``.
+``<root>/<id>/lib`` and put on ``sys.path``; a *file* part is saved as ``<root>/<id>/files/<target>``;
+an *archive* part is a zip unpacked into ``<root>/<id>/files/<target>/``.
 Every download is checked against a SHA-256 pinned in the manifest (``components.json``, made by
 ``packaging/components.py``). A component is installed in a temporary folder and renamed only when
 all parts are verified, so a stopped download never leaves a half-installed component.
@@ -36,8 +37,8 @@ class Part:
     url: str
     sha256: str
     size: int
-    kind: str  # "wheel" or "file"
-    target: str = ""  # file parts: path under files/
+    kind: str  # "wheel", "file" or "archive"
+    target: str = ""  # file parts: path under files/; archive parts: folder under files/
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class ComponentSpec:
     title: str
     description: str
     parts: tuple[Part, ...]
+    requires: tuple[str, ...] = ()  # components installed first (their files are used by this one)
 
     @property
     def size(self) -> int:
@@ -62,6 +64,7 @@ def load_manifest(path: Path = MANIFEST) -> list[ComponentSpec]:
             item["title"],
             item["description"],
             tuple(Part(**part) for part in item["parts"]),
+            tuple(item.get("requires", ())),
         )
         for item in data["components"]
     ]
@@ -89,14 +92,17 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _unpack_wheel(wheel: Path, lib: Path) -> None:
-    lib = lib.resolve()
-    with zipfile.ZipFile(wheel) as archive:
+def _unpack_zip(source: Path, folder: Path) -> None:
+    folder = folder.resolve()
+    with zipfile.ZipFile(source) as archive:
         for member in archive.infolist():
-            target = (lib / member.filename).resolve()
-            if lib != target and lib not in target.parents:
-                raise ComponentError(f"{wheel.name} contains a path outside its folder: {member.filename}")
-        archive.extractall(lib)
+            target = (folder / member.filename).resolve()
+            if folder != target and folder not in target.parents:
+                raise ComponentError(f"{source.name} contains a path outside its folder: {member.filename}")
+        archive.extractall(folder)
+
+
+_unpack_wheel = _unpack_zip
 
 
 class ComponentManager:
@@ -132,7 +138,8 @@ class ComponentManager:
                         "id": spec.id,
                         "title": spec.title,
                         "description": spec.description,
-                        "size_mb": round(spec.size / 2**20),
+                        "size_mb": round((spec.size + sum(self._specs[r].size for r in spec.requires if self.path(r) is None and r in self._specs)) / 2**20),
+                        "requires": list(spec.requires),
                         "state": state,
                         "progress": job.get("progress", 1.0 if installed else 0.0),
                         "error": job.get("error", ""),
@@ -171,7 +178,7 @@ class ComponentManager:
             if self.path(component_id) is not None:
                 return
             self._jobs[component_id] = {"state": "installing", "progress": 0.0, "error": ""}
-        thread = threading.Thread(target=self._run, args=(spec,), name=f"install-{component_id}", daemon=True)
+        thread = threading.Thread(target=self._run_with_requirements, args=(spec,), name=f"install-{component_id}", daemon=True)
         thread.start()
         if wait:
             thread.join()
@@ -179,6 +186,19 @@ class ComponentManager:
     def _set(self, component_id: str, **values) -> None:
         with self._lock:
             self._jobs[component_id].update(values)
+
+    def _run_with_requirements(self, spec: ComponentSpec) -> None:
+        for name in spec.requires:
+            needed = self._specs.get(name)
+            if needed is None or self.path(name) is not None:
+                continue
+            with self._lock:
+                self._jobs[name] = {"state": "installing", "progress": 0.0, "error": ""}
+            self._run(needed)
+            if self.path(name) is None:
+                self._set(spec.id, state="failed", error=f"{needed.title}: {self._jobs[name].get('error', 'failed')}")
+                return
+        self._run(spec)
 
     def _run(self, spec: ComponentSpec) -> None:
         staging = self.root / f"{spec.id}.partial"
@@ -200,6 +220,8 @@ class ComponentManager:
                     raise ComponentError(f"{part.name}: the download does not match its checksum.")
                 if part.kind == "wheel":
                     _unpack_wheel(temporary, staging / "lib")
+                elif part.kind == "archive":
+                    _unpack_zip(temporary, staging / "files" / part.target)
                 else:
                     destination = (staging / "files" / part.target).resolve()
                     if staging.resolve() not in destination.parents:

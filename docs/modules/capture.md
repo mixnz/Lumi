@@ -8,7 +8,7 @@ implemented (code in `src/lumi/capture/`, `capture_service.py`, `regions.py`, `o
 A source is a monitor or an app window. The list shows both. Method: Windows Graphics
 Capture (WGC). It captures windowed and borderless windows, even when covered. It does not
 promise exclusive fullscreen (use windowed/borderless). The Python binding is
-`windows-capture` (verified below).
+`windows-capture` (verified below). Minimized windows are listed too (marked "đang thu nhỏ", with their restored size); they send no frames until opened again. Windows the system hides (cloaked) are not listed.
 
 ## Verified in M0 (`windows-capture` 2.0.1, Windows Graphics Capture)
 - Monitor capture works (4K, ~30-47 frames/s); window capture works by `window_hwnd`.

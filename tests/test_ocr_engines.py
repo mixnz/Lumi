@@ -126,6 +126,15 @@ def test_rapidocr_drops_doubtful_readings():
     assert RapidOcr(FakeRecognizer(answers)).recognize(picture) == ""
 
 
+def test_rapidocr_drops_confident_but_invented_text():
+    from lumi.ocr.engines import RapidOcr
+    from lumi.ocr.locate import find_lines
+
+    picture = two_line_picture()
+    answers = {x1 - x0: ("_1xiciaxicxxicavcstcxxastoxy", 0.95) for candidates in find_lines(picture) for x0, x1, _, _ in candidates}
+    assert RapidOcr(FakeRecognizer(answers)).recognize(picture) == ""
+
+
 def test_rapidocr_does_not_call_the_library_when_there_is_no_text():
     from lumi.ocr.engines import RapidOcr
 

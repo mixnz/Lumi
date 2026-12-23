@@ -78,14 +78,37 @@ def window_geometry(hwnd: int) -> WindowGeometry | None:
     )
 
 
-def list_windows() -> list[tuple[int, str, tuple[int, int]]]:
-    """Visible, titled, non-minimized top-level windows as ``(hwnd, title, client_size)``."""
-    found: list[tuple[int, str, tuple[int, int]]] = []
+class _WindowPlacement(ctypes.Structure):
+    _fields_ = [
+        ("length", wt.UINT), ("flags", wt.UINT), ("showCmd", wt.UINT),
+        ("ptMinPosition", wt.POINT), ("ptMaxPosition", wt.POINT), ("rcNormalPosition", wt.RECT),
+    ]
+
+
+def _restored_size(hwnd) -> tuple[int, int]:
+    """The size a minimized window has when it is restored."""
+    placement = _WindowPlacement()
+    placement.length = ctypes.sizeof(placement)
+    user32.GetWindowPlacement.argtypes = [wt.HWND, ctypes.POINTER(_WindowPlacement)]
+    if not user32.GetWindowPlacement(hwnd, ctypes.byref(placement)):
+        return (0, 0)
+    rect = placement.rcNormalPosition
+    return (rect.right - rect.left, rect.bottom - rect.top)
+
+
+def list_windows() -> list[tuple[int, str, tuple[int, int], bool]]:
+    """Visible, titled top-level windows as ``(hwnd, title, size, minimized)``.
+
+    A minimized window is listed too (its size is the restored size): the user may pick it and
+    open it afterwards. Windows hidden by the system (cloaked) are left out.
+    """
+    found: list[tuple[int, str, tuple[int, int], bool]] = []
     callback_type = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
     def callback(hwnd, data):
-        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+        if not user32.IsWindowVisible(hwnd):
             return True
+        minimized = bool(user32.IsIconic(hwnd))
         cloaked = ctypes.c_int(0)
         dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, ctypes.byref(cloaked), 4)
         if cloaked.value:
@@ -95,13 +118,16 @@ def list_windows() -> list[tuple[int, str, tuple[int, int]]]:
             return True
         buffer = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(hwnd, buffer, length + 1)
-        geometry = window_geometry(hwnd)
-        if geometry is None:
-            return True
-        width, height = geometry.client_size
+        if minimized:
+            width, height = _restored_size(hwnd)
+        else:
+            geometry = window_geometry(hwnd)
+            if geometry is None:
+                return True
+            width, height = geometry.client_size
         if width < MIN_WINDOW_SIZE[0] or height < MIN_WINDOW_SIZE[1]:
             return True
-        found.append((int(hwnd), buffer.value, (width, height)))
+        found.append((int(hwnd), buffer.value, (width, height), minimized))
         return True
 
     user32.EnumWindows(callback_type(callback), 0)

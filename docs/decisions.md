@@ -86,3 +86,15 @@ decided by (owner / author).
   travel with the folder. Open: encrypt with the OS user key if requested. Owner asked.
 - Later, not built: update from GitHub releases; the same package as a server on another
   machine (`ops/build.md`). Owner.
+- No OpenCV in the package: resize, blur, Sobel, box and max filters are NumPy (`ocr/imaging.py`,
+  checked against OpenCV in tests, which keep it as a dev dependency). Reason: it was ~90 MB of
+  the package (72 -> 43 MiB) for five simple operations; the locator costs ~20 ms more. Owner asked.
+- The speech component pins `tokenizers<0.23`: version 1.0 removed `Tokenizer.encode`, which the
+  `cpu` engine calls. Faster-speech (`pedalboard`) is its own small component, and unused image
+  codecs are deleted from the package (43 -> 35 MiB). Author.
+- Local translation is a component (llama.cpp Vulkan server + Hy-MT3 GGUF, installed on request) that
+  Lumi starts and stops itself, not a server the user must run. Reason: the user must be able to
+  translate offline without setting up another program. Owner asked.
+- Other programs are lowered while Lumi speaks by changing each program's own session volume (not the master volume, not the Windows communications ducking). Reason: Lumi stays at full volume and the level and fade are Lumi's to control. Default on, 25%, built into the app. Owner decided.
+- A profile is one game or app: it holds the capture source and the regions, so each has its own subtitle area. Owner decided.
+- UI is a sidebar of profiles (one per game or app) with one Start button and an always-visible subtitle dock; general settings are one page; regions are edited in place (move, resize). Owner decided.

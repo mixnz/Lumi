@@ -28,9 +28,13 @@ to the trusted network, so another device can show the subtitles.
 | `DELETE /api/engines/{name}` | remove a provider's saved settings |
 | `PUT /api/engines` `{default_provider}` | the application default chain, `"a,b"` = a then b as failover |
 | `POST /api/engines/{name}/test` | translate one short test line with that provider: `{ok, text, ms}` or `{ok: false, error}` |
-| `GET /api/components` | `{components: [{id, title, description, size_mb, state: missing\|installing\|ready\|failed, progress, error}]}`; empty list when components are not enabled |
+| `GET /api/components` | `{components: [{id, title, description, size_mb, requires, state: missing\|installing\|ready\|failed, progress, error}]}`; empty list when components are not enabled |
 | `POST /api/components/{id}/install` | start downloading and installing (202; repeated calls while installing are ignored); 404 unknown |
 | `DELETE /api/components/{id}` | remove the component's files; 404 unknown, 409 while installing |
+| `GET/PUT /api/ducking` | `{enabled, level}`: lower the other programs while Lumi speaks; `level` 0-100 = percent of their volume they keep (default on, 25); 400 outside 0-100 |
+| `GET /api/local-llm` | `{state: stopped\|starting\|running\|failed, model, error, models: [{id, title}], port}` |
+| `POST /api/local-llm` | `{model}`: start the translation server (409 when the files are missing); sets `local` as the default provider when none is set |
+| `DELETE /api/local-llm` | stop the server and forget the model |
 | `GET/POST/DELETE /api/watch` | status / start / stop reading the regions of the captured source: `{watching, error}` |
 | `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr}}` (engine value = usable: packages installed; RapidOCR needs its component) |
 | `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null}` |

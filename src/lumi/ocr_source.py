@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 MIN_LETTERS = 2  # fewer letters than this is noise, not a line
 READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
+BLANK_FORGET_S = 2.0  # a line seen again after the region was empty this long is a new line
 _LETTER = re.compile(r"[^\W\d_]")
 
 
@@ -24,6 +25,7 @@ class _Watched:
         self.region = region
         self.tracker = RegionTracker(stable_s=stable_s)
         self.deduper = Deduper(threshold=0.9, memory=5)
+        self.blank_since: float | None = None
 
 
 class OcrSource:
@@ -63,18 +65,24 @@ class OcrSource:
                 if not item.tracker.update(frame.rgb[top:bottom, left:right], now):
                     continue
                 try:
-                    found += self._read(item, frame.rgb, (left, top, right, bottom))
+                    found += self._read(item, frame.rgb, (left, top, right, bottom), now)
                 except Exception as exc:  # one failing region or engine must not stop the others
                     self._report(exc)
             return found
 
-    def _read(self, item: _Watched, rgb, box) -> int:
+    def _read(self, item: _Watched, rgb, box, now: float) -> int:
         engine = self._engines.get(item.region.engine)
         text = read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))
         self._error = None
         if not text:
-            item.deduper.clear()  # the same line may come back after a blank
+            # A single empty read is often a flicker of the picture behind the text, not the end of
+            # the line, so the memory is dropped only once the region stayed empty for a while.
+            if item.blank_since is None:
+                item.blank_since = now
             return 0
+        if item.blank_since is not None and now - item.blank_since >= BLANK_FORGET_S:
+            item.deduper.clear()
+        item.blank_since = None
         if len(_LETTER.findall(text)) < MIN_LETTERS or not item.deduper.accept(text):
             return 0
         self._submit(text, item.region.action == "speak", item.region.name)

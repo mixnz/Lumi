@@ -1,7 +1,7 @@
 # Translation
 
 Status: `openai_compat` client, provider presets and failover are implemented
-(`src/lumi/translator.py`, `providers.py`, `glossary.py`); `local_mt` is not built.
+(`src/lumi/translator.py`, `providers.py`, `glossary.py`); translation on this PC runs a downloaded model in `llama-server` (`src/lumi/local_llm.py`).
 Tests: `tests/test_translator.py`, `tests/test_providers.py`, `tests/test_engine_config.py`,
 `tests/test_api_engines.py`, `tests/test_glossary.py`.
 
@@ -42,7 +42,14 @@ Takeaways:
   another machine, cloud). `<think>`/`<thought>` blocks are removed from the answer;
   timeouts, 408, 429 and 5xx are retried (2 retries, 0.5 s doubling, `Retry-After`
   honoured); other 4xx fail at once; `extra_body` carries provider-specific parameters.
-- `local_mt` (later, optional): a small offline MT model as a no-LLM fallback.
+- Translation on this PC (`local` provider, `src/lumi/local_llm.py`): components `llama-server` (the
+  llama.cpp Vulkan build, `files/server/`) and `translate-hymt3-1.8b` / `translate-hymt3-7b` (`files/model.gguf`).
+  `LocalLlm.start(model)` runs `llama-server -ngl 99 -c 4096 --port 18780 --alias local` hidden, waits for
+  `/health`, and the `local` preset (`http://127.0.0.1:18780/v1`) uses it like any OpenAI-compatible server.
+  The server is tied to Lumi with a Windows job object, so it ends even when the console window is closed.
+  The chosen model is saved in `data/local_llm.json` and started again at the next start. Routes:
+  `GET/POST/DELETE /api/local-llm`. Verified: 1.8B Q8 answers a short line in ~145 ms. The Hy-MT3 licence
+  is the model owner's; it is shown by the model host when the file is downloaded.
 
 ## Providers (`src/lumi/providers.py`)
 `LUMI_TRANSLATOR_PROVIDER` names a preset: `deepseek`, `gemini`, `openai`, `openrouter`,

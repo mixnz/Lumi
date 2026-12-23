@@ -184,3 +184,46 @@ def test_model_override_from_the_environment(tmp_path, monkeypatch):
     assert components.ocr_model_path() == model
     monkeypatch.setenv("LUMI_OCR_MODEL", str(tmp_path / "none.onnx"))
     assert components.ocr_model_path() is None
+
+
+def test_archive_part_is_unpacked_under_its_target_folder(tmp_path):
+    bundle = make_wheel({"tool.exe": "binary", "sub/lib.dll": "dll"})
+    spec = ComponentSpec("tool", "Tool", "d", (Part("tool.zip", "https://x/t.zip", digest(bundle), len(bundle), "archive", "bin"),))
+    manager = ComponentManager(tmp_path, [spec], fetch=Server({"https://x/t.zip": bundle}))
+    manager.install("tool", wait=True)
+    assert (manager.files_dir("tool") / "bin" / "sub" / "lib.dll").read_text() == "dll"
+
+
+def test_archive_with_a_path_outside_its_folder_is_refused(tmp_path):
+    bundle = make_wheel({"../escape.txt": "x"})
+    spec = ComponentSpec("tool", "Tool", "d", (Part("tool.zip", "https://x/t.zip", digest(bundle), len(bundle), "archive", "bin"),))
+    manager = ComponentManager(tmp_path, [spec], fetch=Server({"https://x/t.zip": bundle}))
+    manager.install("tool", wait=True)
+    assert manager.list()[0]["state"] == "failed"
+    assert not (tmp_path / "escape.txt").exists()
+
+
+def test_required_component_is_installed_first(tmp_path):
+    base, extra = b"base-bytes", b"extra-bytes"
+    specs = [
+        ComponentSpec("base", "Base", "d", (Part("b", "https://x/b", digest(base), len(base), "file", "b.bin"),)),
+        ComponentSpec("extra", "Extra", "d", (Part("e", "https://x/e", digest(extra), len(extra), "file", "e.bin"),), ("base",)),
+    ]
+    server = Server({"https://x/b": base, "https://x/e": extra})
+    manager = ComponentManager(tmp_path, specs, fetch=server)
+    assert {c["id"]: c["requires"] for c in manager.list()}["extra"] == ["base"]
+    manager.install("extra", wait=True)
+    assert server.requests == ["https://x/b", "https://x/e"]
+    assert [c["state"] for c in manager.list()] == ["ready", "ready"]
+
+
+def test_failed_requirement_fails_the_component_that_needs_it(tmp_path):
+    base, extra = b"base-bytes", b"extra-bytes"
+    specs = [
+        ComponentSpec("base", "Base", "d", (Part("b", "https://x/b", "0" * 64, len(base), "file", "b.bin"),)),
+        ComponentSpec("extra", "Extra", "d", (Part("e", "https://x/e", digest(extra), len(extra), "file", "e.bin"),), ("base",)),
+    ]
+    manager = ComponentManager(tmp_path, specs, fetch=Server({"https://x/b": base, "https://x/e": extra}))
+    manager.install("extra", wait=True)
+    states = {c["id"]: c["state"] for c in manager.list()}
+    assert states == {"base": "failed", "extra": "failed"}

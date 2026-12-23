@@ -37,6 +37,20 @@ function regionsMessage(text) {
 
 /* ---------- sources and capture ---------- */
 
+let sourceList = [];
+
+// Windows get a new handle each run, so a profile remembers a window by its title.
+function sourceKey(source) {
+  return source.kind === "monitor" ? source.id : "window:" + source.title;
+}
+
+function selectSavedSource(saved) {
+  if (!saved) return;
+  const found = sourceList.find((s) => sourceKey(s) === saved)
+    || sourceList.find((s) => s.kind === "window" && saved.startsWith("window:") && (s.title.includes(saved.slice(7)) || saved.slice(7).includes(s.title)));
+  if (found) $("source-select").value = found.id;
+}
+
 async function loadSources() {
   const select = $("source-select");
   const previous = select.value;
@@ -44,9 +58,10 @@ async function loadSources() {
   if (!response.ok) return regionsMessage(await errorText(response, "Không lấy được danh sách nguồn."));
   const data = await response.json();
   engineAvailable = data.engines;
+  sourceList = data.sources;
   select.replaceChildren();
   for (const s of data.sources) {
-    const label = (s.kind === "monitor" ? "Màn hình: " : "Cửa sổ: ") + s.title + " (" + s.width + "×" + s.height + ")";
+    const label = (s.kind === "monitor" ? "Màn hình: " : "Cửa sổ: ") + s.title + " (" + s.width + "×" + s.height + ")" + (s.minimized ? " — đang thu nhỏ" : "");
     select.add(new Option(label, s.id));
   }
   if ([...select.options].some((o) => o.value === previous)) select.value = previous;
@@ -57,7 +72,7 @@ function showCaptureStatus(status) {
   capturing = status.running;
   const badge = $("capture-status");
   if (!status.running) setBadge(badge, "Chưa chụp", "");
-  else if (!status.frame) setBadge(badge, "Đang chờ khung hình…", "");
+  else if (!status.frame) setBadge(badge, "Đang chờ khung hình… (mở lại cửa sổ nếu đang thu nhỏ)", "");
   else setBadge(badge, "Đang chụp " + status.frame.width + "×" + status.frame.height, "ok");
   $("capture-start").disabled = status.running;
   $("capture-stop").disabled = !status.running;
@@ -70,8 +85,10 @@ function showCaptureStatus(status) {
 async function startCapture() {
   regionsMessage("");
   const response = await api("/api/capture", { body: { source_id: $("source-select").value } });
-  if (!response.ok) return regionsMessage(await errorText(response, "Không bắt đầu chụp được."));
+  if (!response.ok) return regionsMessage(await errorText(response, "Không bắt đầu chụp được (mã lỗi " + response.status + ")."));
   showCaptureStatus(await response.json());
+  const chosen = sourceList.find((s) => s.id === $("source-select").value);
+  if (chosen) await saveProfileSource(sourceKey(chosen));
 }
 
 async function stopCapture() {
@@ -136,6 +153,7 @@ function addRegion(x, y, w, h) {
 function renderRegions() {
   const body = $("regions").querySelector("tbody");
   body.replaceChildren();
+  $("regions").hidden = regions.length === 0;
   regions.forEach((region, index) => {
     const row = document.createElement("tr");
     if (index === selectedIndex) row.className = "selected";
@@ -237,6 +255,11 @@ function drawOverlay() {
     ctx.strokeRect(r.x * width, r.y * height, r.w * width, r.h * height);
     ctx.fillStyle = color;
     ctx.fillText(r.name, r.x * width + 4, Math.max(14, r.y * height - 5));
+    if (i === selectedIndex) {
+      for (const [hx, hy] of [[0, 0], [.5, 0], [1, 0], [0, .5], [1, .5], [0, 1], [.5, 1], [1, 1]]) {
+        ctx.fillRect((r.x + r.w * hx) * width - 4, (r.y + r.h * hy) * height - 4, 8, 8);
+      }
+    }
   });
   if (drag) {
     const box = dragBox();
@@ -259,25 +282,102 @@ function dragBox() {
   return { x, y, w: Math.abs(drag.now.x - drag.start.x), h: Math.abs(drag.now.y - drag.start.y) };
 }
 
+/* A region is changed in place: drag its body to move it, an edge or a corner to resize it. */
+const EDGE_PX = 8;
+const CURSORS = { move: "move", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", ne: "nesw-resize", sw: "nesw-resize", nw: "nwse-resize", se: "nwse-resize" };
+
+function hitTest(point) {
+  const canvas = $("overlay");
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  const px = point.x * width, py = point.y * height;
+  if (selectedIndex >= 0 && regions[selectedIndex]) {
+    const r = regions[selectedIndex];
+    const x0 = r.x * width, x1 = (r.x + r.w) * width, y0 = r.y * height, y1 = (r.y + r.h) * height;
+    if (px >= x0 - EDGE_PX && px <= x1 + EDGE_PX && py >= y0 - EDGE_PX && py <= y1 + EDGE_PX) {
+      const vertical = Math.abs(py - y0) <= EDGE_PX ? "n" : Math.abs(py - y1) <= EDGE_PX ? "s" : "";
+      const horizontal = Math.abs(px - x0) <= EDGE_PX ? "w" : Math.abs(px - x1) <= EDGE_PX ? "e" : "";
+      if (vertical || horizontal) return { index: selectedIndex, mode: vertical + horizontal };
+    }
+  }
+  for (let i = regions.length - 1; i >= 0; i--) {
+    const r = regions[i];
+    if (point.x >= r.x && point.x <= r.x + r.w && point.y >= r.y && point.y <= r.y + r.h) return { index: i, mode: "move" };
+  }
+  return null;
+}
+
+function editedBox(edit, now) {
+  const dx = now.x - edit.start.x, dy = now.y - edit.start.y, o = edit.orig;
+  const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+  if (edit.mode === "move") return { x: clamp(o.x + dx, 0, 1 - o.w), y: clamp(o.y + dy, 0, 1 - o.h), w: o.w, h: o.h };
+  let left = o.x, right = o.x + o.w, top = o.y, bottom = o.y + o.h;
+  if (edit.mode.includes("w")) left = clamp(left + dx, 0, right - MIN_DRAG_RATIO);
+  if (edit.mode.includes("e")) right = clamp(right + dx, left + MIN_DRAG_RATIO, 1);
+  if (edit.mode.includes("n")) top = clamp(top + dy, 0, bottom - MIN_DRAG_RATIO);
+  if (edit.mode.includes("s")) bottom = clamp(bottom + dy, top + MIN_DRAG_RATIO, 1);
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+let edit = null;
+
 function setupOverlay() {
   const canvas = $("overlay");
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
-    drag = { start: pointer(e), now: pointer(e) };
+    const point = pointer(e);
+    const hit = hitTest(point);
+    if (hit) {
+      selectedIndex = hit.index;
+      const r = regions[hit.index];
+      edit = { index: hit.index, mode: hit.mode, start: point, orig: { x: r.x, y: r.y, w: r.w, h: r.h }, moved: false };
+      renderRegions();
+    } else {
+      drag = { start: point, now: point };
+    }
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    drag.now = pointer(e);
-    drawOverlay();
+    const point = pointer(e);
+    if (edit) {
+      Object.assign(regions[edit.index], editedBox(edit, point));
+      edit.moved = true;
+      drawOverlay();
+    } else if (drag) {
+      drag.now = point;
+      drawOverlay();
+    } else {
+      const hit = hitTest(point);
+      canvas.style.cursor = hit ? CURSORS[hit.mode] : "crosshair";
+    }
   });
   canvas.addEventListener("pointerup", () => {
+    if (edit) {
+      const finished = edit;
+      edit = null;
+      if (finished.moved) saveRegions();
+      return;
+    }
     if (!drag) return;
     const box = dragBox();
     drag = null;
     if (box.w >= MIN_DRAG_RATIO && box.h >= MIN_DRAG_RATIO) addRegion(box.x, box.y, box.w, box.h);
     else drawOverlay();
   });
-  canvas.addEventListener("pointercancel", () => { drag = null; drawOverlay(); });
+  canvas.addEventListener("pointercancel", () => {
+    if (edit) {
+      Object.assign(regions[edit.index], edit.orig);
+      edit = null;
+    }
+    drag = null;
+    drawOverlay();
+  });
+  document.addEventListener("keydown", (e) => {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+    if (e.key === "Delete" && !typing && selectedIndex >= 0 && !$("view-profile").hidden) {
+      regions.splice(selectedIndex, 1);
+      selectedIndex = -1;
+      saveRegions();
+    }
+  });
   new ResizeObserver(drawOverlay).observe($("preview-box"));
   $("preview").addEventListener("load", drawOverlay);
 }

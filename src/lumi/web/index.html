@@ -4,127 +4,197 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lumi</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <header>
-    <h1>Lumi</h1>
-    <div id="profile-bar">
-      <label>Profile
-        <select id="profile-select"></select>
-      </label>
-      <button id="profile-new" title="Tạo profile trống">Mới</button>
-      <button id="profile-copy" title="Nhân bản profile đang chọn">Nhân bản</button>
-      <button id="profile-delete" title="Xóa profile đang chọn">Xóa</button>
-    </div>
-    <div id="engine-bar">
-      <label>Giọng đọc
-        <select id="engine-select"></select>
-      </label>
-      <button id="engine-load">Nạp</button>
-      <span id="engine-state" class="badge">…</span>
-      <span id="speech-state" class="badge">…</span>
-      <span id="connection" class="badge">…</span>
-    </div>
-  </header>
+  <div id="app">
+    <aside id="sidebar">
+      <h1>Lumi</h1>
+      <div class="side-title">Game / App</div>
+      <ul id="profile-list"></ul>
+      <button id="profile-add" class="side-add">+ Thêm</button>
+      <div class="spacer"></div>
+      <button id="nav-settings" class="side-item">⚙ Thiết lập</button>
+    </aside>
 
-  <main>
-    <section id="subtitle" aria-live="polite">
-      <p id="vi" class="vi">Chưa có câu nào.</p>
-      <p id="en" class="en"></p>
-    </section>
-
-    <section id="capture">
-      <h2>Nguồn và vùng đọc</h2>
-      <div class="row">
-        <select id="source-select" aria-label="Nguồn"></select>
-        <button id="source-refresh" title="Làm mới danh sách">↻</button>
-        <button id="capture-start">Bắt đầu chụp</button>
-        <button id="capture-stop" disabled>Dừng</button>
-        <span id="capture-status" class="badge">Chưa chụp</span>
-        <button id="watch-toggle" title="Tự đọc chữ trong các vùng và dịch câu mới">Bắt đầu đọc màn hình</button>
+    <div id="content">
+      <header id="topbar">
+        <button id="run-toggle" class="primary big">▶ Bắt đầu</button>
         <span id="watch-status" class="badge">Không đọc</span>
-      </div>
-      <div id="preview-box" class="preview-box">
-        <img id="preview" alt="Xem trước nguồn" draggable="false">
-        <canvas id="overlay"></canvas>
-        <p id="preview-hint" class="hint">Chọn nguồn rồi bấm “Bắt đầu chụp”. Sau đó kéo chuột trên ảnh để chọn vùng chứa chữ.</p>
-      </div>
-      <table id="regions" class="regions">
-        <thead><tr><th>Tên</th><th>Hành động</th><th>OCR</th><th></th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="regions-message" class="message" role="status"></p>
-    </section>
+        <span id="capture-status" class="badge">Chưa chụp</span>
+        <span class="grow"></span>
+        <span id="engine-state" class="badge" title="Giọng đọc">…</span>
+        <span id="translator-state" class="badge" title="Engine dịch">…</span>
+        <span id="speech-state" class="badge">…</span>
+        <span id="connection" class="badge">…</span>
+      </header>
 
-    <section id="components" hidden>
-      <h2>Thành phần tải thêm</h2>
-      <p class="hint-line">Các phần nặng không đi kèm bản cài; bấm tải khi cần. Chúng được lưu trong thư mục <code>components</code> của app và được kiểm tra mã băm trước khi dùng.</p>
-      <table id="component-table" class="regions">
-        <thead><tr><th>Thành phần</th><th>Dung lượng</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="component-message" class="message" role="status"></p>
-    </section>
+      <section id="banner" class="banner" hidden>
+        <strong>Cần làm trước khi dùng:</strong>
+        <ol id="start-steps"></ol>
+      </section>
 
-    <section id="engines">
-      <h2>Engine dịch (API và máy chủ)</h2>
-      <p class="hint-line">Khóa API được lưu trong thư mục <code>data</code> của app, không gửi đi đâu khác. Chỉ engine đã cấu hình mới chọn được trong profile.</p>
-      <table id="engine-table" class="regions">
-        <thead><tr><th>Engine</th><th>Trạng thái</th><th>Khóa API</th><th>Model</th><th>Địa chỉ</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <div class="row">
-        <label class="field">Mặc định của app (chính)
-          <select id="default-primary"></select>
-        </label>
-        <label class="field">Dự phòng
-          <select id="default-fallback"></select>
-        </label>
-        <button id="default-save">Lưu mặc định</button>
-      </div>
-      <p id="engine-message" class="message" role="status"></p>
-    </section>
+      <main>
+        <div id="view-profile">
+          <div class="profile-head">
+            <h2 id="profile-title">Profile</h2>
+            <nav id="subnav">
+              <button data-sub="regions" aria-selected="true">Vùng đọc</button>
+              <button data-sub="glossary" aria-selected="false">Từ điển</button>
+              <button data-sub="advanced" aria-selected="false">Nâng cao</button>
+            </nav>
+            <span id="p-message" class="message" role="status"></span>
+          </div>
 
-    <section id="profile-settings">
-      <h2>Cài đặt của profile</h2>
-      <label class="field">Tên profile <input type="text" id="p-name" maxlength="40"></label>
-      <label class="field">Từ không bao giờ dịch (mỗi dòng một từ hoặc cụm từ)
-        <textarea id="p-never" rows="4" placeholder="Tên riêng, tên chiêu thức…"></textarea>
-      </label>
-      <label class="field">Từ luôn dịch thành một từ cố định (mỗi dòng: <code>English = Tiếng Việt</code>)
-        <textarea id="p-glossary" rows="4" placeholder="English term = Từ tiếng Việt"></textarea>
-      </label>
-      <div class="row">
-        <label class="field">Nhà cung cấp dịch
-          <select id="p-provider"></select>
-        </label>
-        <label class="field">Model <input type="text" id="p-model" placeholder="trống = mặc định"></label>
-      </div>
-      <div class="row">
-        <label class="field">Ngữ cảnh (số câu trước) <input type="number" id="p-context" min="0" max="10"></label>
-        <label class="field">Quét mỗi (ms) <input type="number" id="p-poll" min="100" max="2000" step="50"></label>
-        <label class="field">Chờ ổn định (ms) <input type="number" id="p-stable" min="100" max="3000" step="50"></label>
-      </div>
-      <button id="p-save">Lưu profile</button>
-      <p id="p-message" class="message" role="status"></p>
-    </section>
+          <section id="sub-regions">
+            <div class="row">
+              <select id="source-select" aria-label="Nguồn"></select>
+              <button id="source-refresh" title="Làm mới danh sách">↻</button>
+              <button id="capture-start" title="Chỉ xem trước để vẽ vùng, chưa đọc chữ">Xem trước</button>
+              <button id="capture-stop" disabled>Tắt xem trước</button>
+            </div>
+            <div id="preview-box" class="preview-box">
+              <img id="preview" alt="Xem trước nguồn" draggable="false">
+              <canvas id="overlay"></canvas>
+              <p id="preview-hint" class="hint">Chọn nguồn rồi bấm “Xem trước” (hoặc “Bắt đầu”). Kéo chuột trên ảnh để vẽ vùng chứa chữ; bấm vào vùng để chọn, kéo để di chuyển, kéo cạnh hoặc góc để đổi cỡ.</p>
+            </div>
+            <table id="regions" class="regions" hidden>
+              <thead><tr><th>Tên</th><th>Hành động</th><th>OCR</th><th></th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p id="regions-message" class="message" role="status"></p>
+          </section>
 
-    <section id="manual">
-      <textarea id="text" rows="3" placeholder="Dán một câu tiếng Anh để thử dịch và đọc…"></textarea>
-      <button id="send">Dịch và đọc</button>
-      <p id="message" class="message" role="status"></p>
-    </section>
+          <section id="sub-glossary" hidden>
+            <label class="field">Từ không bao giờ dịch (mỗi dòng một từ hoặc cụm từ)
+              <textarea id="p-never" rows="6" placeholder="Tên riêng, tên chiêu thức…"></textarea>
+            </label>
+            <label class="field">Từ luôn dịch thành một từ cố định (mỗi dòng: <code>English = Tiếng Việt</code>)
+              <textarea id="p-glossary" rows="6" placeholder="English term = Từ tiếng Việt"></textarea>
+            </label>
+            <button id="p-save" class="primary">Lưu</button>
+          </section>
 
-    <section id="history-section">
-      <h2>Lịch sử</h2>
-      <ol id="history"></ol>
-    </section>
-  </main>
+          <section id="sub-advanced" hidden>
+            <label class="field">Tên profile <input type="text" id="p-name" maxlength="40"></label>
+            <div class="row">
+              <label class="field">Nhà cung cấp dịch
+                <select id="p-provider"></select>
+              </label>
+              <label class="field">Model <input type="text" id="p-model" placeholder="trống = mặc định"></label>
+            </div>
+            <div class="row">
+              <label class="field">Ngữ cảnh (số câu trước) <input type="number" id="p-context" min="0" max="10"></label>
+              <label class="field">Quét mỗi (ms) <input type="number" id="p-poll" min="100" max="2000" step="50"></label>
+              <label class="field">Chờ ổn định (ms) <input type="number" id="p-stable" min="100" max="3000" step="50"></label>
+            </div>
+            <div class="row">
+              <button id="p-save-advanced" class="primary">Lưu</button>
+              <button id="profile-copy" title="Nhân bản profile đang chọn">Nhân bản</button>
+              <button id="profile-delete" title="Xóa profile đang chọn">Xóa profile</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="view-settings" hidden>
+          <h2>Thiết lập chung</h2>
+          <section id="voice" class="card">
+            <h3>Giọng đọc</h3>
+            <p class="hint-line">Nạp giọng một lần mỗi lần mở app. “CPU nhẹ” chạy ở mọi máy; “GPU” cần card NVIDIA và PyTorch.</p>
+            <div class="row">
+              <select id="engine-select" aria-label="Giọng đọc"></select>
+              <button id="engine-load" class="primary">Nạp giọng</button>
+              <span id="voice-state" class="badge"></span>
+            </div>
+            <p id="voice-message" class="message" role="status"></p>
+          </section>
+
+          <section id="ducking">
+            <h3>Giảm âm lượng máy khi đọc</h3>
+            <p class="hint-line">Khi Lumi đọc, âm lượng các ứng dụng khác giảm xuống rồi tăng lại từ từ khi đọc xong.</p>
+            <div class="row">
+              <label><input type="checkbox" id="duck-enabled"> Bật</label>
+              <label>Các app khác còn <output id="duck-value">25</output>%
+                <input type="range" id="duck-level" min="0" max="100" step="5" value="25"></label>
+              <span id="duck-message" class="message" role="status"></span>
+            </div>
+          </section>
+
+          <section id="components" hidden>
+            <h3>Thành phần tải thêm</h3>
+            <p class="hint-line">Các phần nặng không đi kèm bản cài; bấm tải khi cần. Chúng được lưu trong thư mục <code>components</code> của app và được kiểm tra mã băm trước khi dùng.</p>
+            <table id="component-table" class="regions">
+              <thead><tr><th>Thành phần</th><th>Dung lượng</th><th>Trạng thái</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p id="component-message" class="message" role="status"></p>
+          </section>
+
+          <section id="local-llm" class="card">
+            <h3>Dịch trên máy này (offline)</h3>
+            <p class="hint-line">Không cần khóa API, văn bản không rời khỏi máy. Chạy trên GPU nên dùng thêm VRAM của game. Tải mô hình ở mục “Thành phần tải thêm” phía trên.</p>
+            <div class="row">
+              <select id="local-model" aria-label="Mô hình dịch"></select>
+              <button id="local-toggle" class="primary">Bật</button>
+              <span id="local-state" class="badge">…</span>
+            </div>
+            <p id="local-message" class="message" role="status"></p>
+          </section>
+
+          <section id="engines">
+            <h3>Dịch bằng API hoặc máy chủ khác</h3>
+            <p class="hint-line">Khóa API được lưu trong thư mục <code>data</code> của app, không gửi đi đâu khác. Chỉ engine đã cấu hình mới chọn được trong profile.</p>
+            <table id="engine-table" class="regions">
+              <thead><tr><th>Engine</th><th>Trạng thái</th><th>Khóa API</th><th>Model</th><th>Địa chỉ</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <details id="engine-more">
+              <summary id="engine-more-title">Thêm engine</summary>
+              <label class="field">Engine <select id="engine-add"></select></label>
+              <table id="engine-table-more" class="regions">
+                <thead><tr><th>Engine</th><th>Trạng thái</th><th>Khóa API</th><th>Model</th><th>Địa chỉ</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </details>
+            <div class="row">
+              <label class="field">Mặc định của app (chính)
+                <select id="default-primary"></select>
+              </label>
+              <label class="field">Dự phòng
+                <select id="default-fallback"></select>
+              </label>
+              <button id="default-save">Lưu mặc định</button>
+            </div>
+            <p id="engine-message" class="message" role="status"></p>
+          </section>
+        </div>
+      </main>
+
+      <aside id="drawer" hidden>
+        <h3>Thử nhanh</h3>
+        <textarea id="text" rows="2" placeholder="Dán một câu tiếng Anh để thử dịch và đọc…"></textarea>
+        <button id="send">Dịch và đọc</button>
+        <p id="message" class="message" role="status"></p>
+        <h3>Lịch sử</h3>
+        <ol id="history"></ol>
+      </aside>
+
+      <footer id="dock" aria-live="polite">
+        <div class="dock-text">
+          <p id="vi" class="vi">Chưa có câu nào.</p>
+          <p id="en" class="en"></p>
+        </div>
+        <button id="drawer-toggle" title="Lịch sử và thử nhanh">Lịch sử ▴</button>
+      </footer>
+    </div>
+  </div>
   <script src="/static/app.js"></script>
   <script src="/static/capture.js"></script>
   <script src="/static/components.js"></script>
   <script src="/static/engines.js"></script>
   <script src="/static/profiles.js"></script>
+  <script src="/static/local.js"></script>
+  <script src="/static/nav.js"></script>
 </body>
 </html>

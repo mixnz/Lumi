@@ -22,10 +22,17 @@ PYTHON = "3.12"
 # What the packaged core already contains (see build.py): the components get everything else.
 CORE_REQUIREMENTS = [
     "numpy", "httpx", "fastapi", "uvicorn[standard]", "soundfile", "sounddevice", "pillow",
-    "opencv-python-headless", "pedalboard", "windows-capture", "winrt-runtime",
+    "windows-capture", "winrt-runtime",
     "winrt-Windows.Foundation", "winrt-Windows.Foundation.Collections", "winrt-Windows.Globalization",
     "winrt-Windows.Graphics.Imaging", "winrt-Windows.Media.Ocr", "winrt-Windows.Storage.Streams",
 ]
+
+# llama.cpp build with the Vulkan backend (runs on NVIDIA, AMD and Intel GPUs); the checksum is the one GitHub publishes.
+LLAMA_BUILD = "b13638"
+LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_BUILD}/llama-{LLAMA_BUILD}-bin-win-vulkan-x64.zip"
+LLAMA_SHA256 = "3fcf65cb3fcf67e4d8f5aef195891af0b5f789bd2da34deddda16f36cd773b05"
+LLAMA_SIZE = 31158109
+HF = "https://huggingface.co/tencent/{repo}/resolve/main/{name}"
 
 OCR_MODEL_URL = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
 OCR_MODEL_SHA256 = "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
@@ -33,18 +40,47 @@ OCR_MODEL_SHA256 = "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c1
 COMPONENTS = [
     {
         "id": "ocr",
-        "title": "RapidOCR (text recognition)",
-        "description": "Accurate reading of subtitles on any background, about 100 ms per line, one CPU thread.",
+        "title": "RapidOCR (đọc chữ chính xác)",
+        "description": "Đọc phụ đề trên mọi nền chính xác hơn OCR của Windows, khoảng 100 ms mỗi dòng, dùng 1 luồng CPU.",
         "requirements": ["onnxruntime"],
         "files": [{"name": "PP-OCRv6_rec_small.onnx", "url": OCR_MODEL_URL, "sha256": OCR_MODEL_SHA256, "target": "PP-OCRv6_rec_small.onnx"}],
     },
     {
+        "id": "llama-server",
+        "title": "Máy chủ dịch trên máy (llama.cpp)",
+        "description": "Chương trình chạy mô hình dịch trên GPU của bạn (Vulkan: NVIDIA, AMD, Intel). Tự tải cùng mô hình dịch.",
+        "requirements": [],
+        "files": [{"name": f"llama-{LLAMA_BUILD}-win-vulkan-x64.zip", "url": LLAMA_URL, "sha256": LLAMA_SHA256, "size": LLAMA_SIZE, "kind": "archive", "target": "server"}],
+    },
+    {
+        "id": "translate-hymt3-1.8b",
+        "title": "Dịch offline: Hy-MT3 1.8B (nhẹ)",
+        "description": "Mô hình dịch chạy trên máy, cần khoảng 2,3 GB VRAM, ~150 ms mỗi câu. Dịch đúng, hơi cứng; theo bảng từ cố định.",
+        "requirements": [],
+        "requires": ["llama-server"],
+        "files": [{"name": "Hy-MT3-1.8B-Q8_0.gguf", "url": HF.format(repo="Hy-MT3-1.8B-GGUF", name="Hy-MT3-1.8B-Q8_0.gguf"), "sha256": "03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8", "size": 1908528448, "target": "model.gguf"}],
+    },
+    {
+        "id": "translate-hymt3-7b",
+        "title": "Dịch offline: Hy-MT3 7B (chất lượng cao)",
+        "description": "Chất lượng dịch cục bộ tốt nhất, cần khoảng 5,5 GB VRAM, 0,25–0,6 s mỗi câu. Game cũng dùng VRAM nên cân nhắc.",
+        "requirements": [],
+        "requires": ["llama-server"],
+        "files": [{"name": "Hy-MT3-7B-Q4_K_M.gguf", "url": HF.format(repo="Hy-MT3-7B-GGUF", name="Hy-MT3-7B-Q4_K_M.gguf"), "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9", "size": 5145531232, "target": "model.gguf"}],
+    },
+    {
+        "id": "speed",
+        "title": "Đọc nhanh hơn (giữ nguyên cao độ)",
+        "description": "Tăng tốc giọng khi có nhiều câu đang chờ mà không đổi cao độ.",
+        "requirements": ["pedalboard"],
+    },
+    {
         "id": "speech-cpu",
-        "title": "Vietnamese speech on the CPU",
-        "description": "Text to speech for the cpu and cpu-light engines. The voice models are downloaded when an engine is first loaded.",
+        "title": "Giọng đọc tiếng Việt trên CPU",
+        "description": "Cần cho giọng “CPU nhẹ” và “CPU chất lượng cao”. Mô hình giọng (~400 MB) được tải khi nạp giọng lần đầu.",
         # vieneu itself asks for gradio (a web demo Lumi does not use), so it is installed without its dependencies
         "requirements": [
-            "sea-g2p", "onnxruntime", "soxr", "kaldi-native-fbank", "tokenizers", "huggingface_hub", "PyYAML", "librosa",
+            "sea-g2p", "onnxruntime", "soxr", "kaldi-native-fbank", "tokenizers<0.23", "huggingface_hub", "PyYAML", "librosa",
         ],
         "no_deps": ["vieneu"],
     },
@@ -91,6 +127,8 @@ def pick_wheel(name: str, version: str) -> dict:
 
 
 def file_part(item: dict) -> dict:
+    if "size" in item:  # large files: the checksum is published by the host, so nothing is downloaded here
+        return {"name": item["name"], "url": item["url"], "sha256": item["sha256"], "size": item["size"], "kind": item.get("kind", "file"), "target": item["target"]}
     digest, size = hashlib.sha256(), 0
     with urllib.request.urlopen(item["url"], timeout=120) as response:
         while chunk := response.read(1 << 20):
@@ -98,21 +136,23 @@ def file_part(item: dict) -> dict:
             size += len(chunk)
     if digest.hexdigest() != item["sha256"]:
         raise SystemExit(f"{item['name']}: the hosted file does not match the pinned checksum.")
-    return {"name": item["name"], "url": item["url"], "sha256": item["sha256"], "size": size, "kind": "file", "target": item["target"]}
+    return {"name": item["name"], "url": item["url"], "sha256": item["sha256"], "size": size, "kind": item.get("kind", "file"), "target": item["target"]}
 
 
 def main() -> None:
     core = set(compile_pins(CORE_REQUIREMENTS))
     manifest = []
     for component in COMPONENTS:
-        pins = compile_pins(CORE_REQUIREMENTS + component["requirements"])
+        pins = compile_pins(CORE_REQUIREMENTS + component["requirements"]) if component["requirements"] else {}
         names = sorted(name for name in pins if name not in core)
         parts = [pick_wheel(name, pins[name]) for name in names]
         for name in component.get("no_deps", []):
             version = compile_pins([name + "==" + _latest(name)]).get(name) or _latest(name)
             parts.append(pick_wheel(name, version))
         parts += [file_part(item) for item in component.get("files", [])]
-        manifest.append({"id": component["id"], "title": component["title"], "description": component["description"], "parts": parts})
+        manifest.append(
+            {"id": component["id"], "title": component["title"], "description": component["description"], "requires": component.get("requires", []), "parts": parts}
+        )
         print(f"{component['id']}: {len(parts)} parts, {sum(p['size'] for p in parts) / 2**20:.0f} MiB")
     OUT.write_text(json.dumps({"components": manifest}, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", OUT)

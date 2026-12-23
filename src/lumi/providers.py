@@ -28,6 +28,7 @@ PRESETS: dict[str, Preset] = {
     "ollama": Preset("http://127.0.0.1:11434/v1", needs_key=False),
     "lmstudio": Preset("http://127.0.0.1:1234/v1", needs_key=False),
     "llamacpp": Preset("http://127.0.0.1:8080/v1", needs_key=False),
+    "local": Preset("http://127.0.0.1:18780/v1", "local", needs_key=False),  # the model Lumi runs itself (local_llm.py)
     "custom": Preset("", needs_key=False),  # any other OpenAI-compatible server: set its address
 }
 

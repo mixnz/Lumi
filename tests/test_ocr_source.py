@@ -87,14 +87,24 @@ def test_the_same_text_after_a_redraw_is_skipped_but_new_text_is_not():
     assert [l[0] for l in lines] == ["Hello there.", "Something else entirely."]
 
 
-def test_the_same_line_can_return_after_the_region_was_blank():
+def test_the_same_line_can_return_after_the_region_was_blank_for_a_while():
     source, grabber, engine, lines = make()
     t = _settle(source, grabber, 120, 0.0)
     engine.text = ""
     t = _settle(source, grabber, 250, t)  # blank
     engine.text = "Hello there."
-    _settle(source, grabber, 120, t)
+    _settle(source, grabber, 120, t + 3.0)
     assert [l[0] for l in lines] == ["Hello there.", "Hello there."]
+
+
+def test_a_short_blank_read_does_not_make_the_same_line_new_again():
+    source, grabber, engine, lines = make()
+    t = _settle(source, grabber, 120, 0.0)
+    engine.text = ""
+    t = _settle(source, grabber, 250, t)  # one empty read, e.g. a flicker behind the text
+    engine.text = "Hello there."
+    _settle(source, grabber, 120, t)
+    assert [l[0] for l in lines] == ["Hello there."]
 
 
 def test_noise_text_with_almost_no_letters_is_ignored():

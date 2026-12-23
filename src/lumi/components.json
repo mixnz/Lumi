@@ -2,8 +2,9 @@
  "components": [
   {
    "id": "ocr",
-   "title": "RapidOCR (text recognition)",
-   "description": "Accurate reading of subtitles on any background, about 100 ms per line, one CPU thread.",
+   "title": "RapidOCR (\u0111\u1ecdc ch\u1eef ch\u00ednh x\u00e1c)",
+   "description": "\u0110\u1ecdc ph\u1ee5 \u0111\u1ec1 tr\u00ean m\u1ecdi n\u1ec1n ch\u00ednh x\u00e1c h\u01a1n OCR c\u1ee7a Windows, kho\u1ea3ng 100 ms m\u1ed7i d\u00f2ng, d\u00f9ng 1 lu\u1ed3ng CPU.",
+   "requires": [],
    "parts": [
     {
      "name": "flatbuffers-26.12.11-py3-none-any.whl",
@@ -48,9 +49,78 @@
    ]
   },
   {
+   "id": "llama-server",
+   "title": "M\u00e1y ch\u1ee7 d\u1ecbch tr\u00ean m\u00e1y (llama.cpp)",
+   "description": "Ch\u01b0\u01a1ng tr\u00ecnh ch\u1ea1y m\u00f4 h\u00ecnh d\u1ecbch tr\u00ean GPU c\u1ee7a b\u1ea1n (Vulkan: NVIDIA, AMD, Intel). T\u1ef1 t\u1ea3i c\u00f9ng m\u00f4 h\u00ecnh d\u1ecbch.",
+   "requires": [],
+   "parts": [
+    {
+     "name": "llama-b13638-win-vulkan-x64.zip",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13638/llama-b13638-bin-win-vulkan-x64.zip",
+     "sha256": "3fcf65cb3fcf67e4d8f5aef195891af0b5f789bd2da34deddda16f36cd773b05",
+     "size": 31158109,
+     "kind": "archive",
+     "target": "server"
+    }
+   ]
+  },
+  {
+   "id": "translate-hymt3-1.8b",
+   "title": "D\u1ecbch offline: Hy-MT3 1.8B (nh\u1eb9)",
+   "description": "M\u00f4 h\u00ecnh d\u1ecbch ch\u1ea1y tr\u00ean m\u00e1y, c\u1ea7n kho\u1ea3ng 2,3 GB VRAM, ~150 ms m\u1ed7i c\u00e2u. D\u1ecbch \u0111\u00fang, h\u01a1i c\u1ee9ng; theo b\u1ea3ng t\u1eeb c\u1ed1 \u0111\u1ecbnh.",
+   "requires": [
+    "llama-server"
+   ],
+   "parts": [
+    {
+     "name": "Hy-MT3-1.8B-Q8_0.gguf",
+     "url": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf",
+     "sha256": "03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8",
+     "size": 1908528448,
+     "kind": "file",
+     "target": "model.gguf"
+    }
+   ]
+  },
+  {
+   "id": "translate-hymt3-7b",
+   "title": "D\u1ecbch offline: Hy-MT3 7B (ch\u1ea5t l\u01b0\u1ee3ng cao)",
+   "description": "Ch\u1ea5t l\u01b0\u1ee3ng d\u1ecbch c\u1ee5c b\u1ed9 t\u1ed1t nh\u1ea5t, c\u1ea7n kho\u1ea3ng 5,5 GB VRAM, 0,25\u20130,6 s m\u1ed7i c\u00e2u. Game c\u0169ng d\u00f9ng VRAM n\u00ean c\u00e2n nh\u1eafc.",
+   "requires": [
+    "llama-server"
+   ],
+   "parts": [
+    {
+     "name": "Hy-MT3-7B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/main/Hy-MT3-7B-Q4_K_M.gguf",
+     "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9",
+     "size": 5145531232,
+     "kind": "file",
+     "target": "model.gguf"
+    }
+   ]
+  },
+  {
+   "id": "speed",
+   "title": "\u0110\u1ecdc nhanh h\u01a1n (gi\u1eef nguy\u00ean cao \u0111\u1ed9)",
+   "description": "T\u0103ng t\u1ed1c gi\u1ecdng khi c\u00f3 nhi\u1ec1u c\u00e2u \u0111ang ch\u1edd m\u00e0 kh\u00f4ng \u0111\u1ed5i cao \u0111\u1ed9.",
+   "requires": [],
+   "parts": [
+    {
+     "name": "pedalboard-0.9.26-cp312-cp312-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/dd/55/eb95ca568bec01ae73a16fe47c56369f3b84a0d94778981bb7efd1c5e440/pedalboard-0.9.26-cp312-cp312-win_amd64.whl",
+     "sha256": "816b7063d3befb00263bfee7656932ee5f51788c586d5184d4d61f7a85f61aea",
+     "size": 3691266,
+     "kind": "wheel",
+     "target": ""
+    }
+   ]
+  },
+  {
    "id": "speech-cpu",
-   "title": "Vietnamese speech on the CPU",
-   "description": "Text to speech for the cpu and cpu-light engines. The voice models are downloaded when an engine is first loaded.",
+   "title": "Gi\u1ecdng \u0111\u1ecdc ti\u1ebfng Vi\u1ec7t tr\u00ean CPU",
+   "description": "C\u1ea7n cho gi\u1ecdng \u201cCPU nh\u1eb9\u201d v\u00e0 \u201cCPU ch\u1ea5t l\u01b0\u1ee3ng cao\u201d. M\u00f4 h\u00ecnh gi\u1ecdng (~400 MB) \u0111\u01b0\u1ee3c t\u1ea3i khi n\u1ea1p gi\u1ecdng l\u1ea7n \u0111\u1ea7u.",
+   "requires": [],
    "parts": [
     {
      "name": "charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl",
@@ -117,26 +187,10 @@
      "target": ""
     },
     {
-     "name": "httpcore2-2.18.1-py3-none-any.whl",
-     "url": "https://files.pythonhosted.org/packages/3a/99/f09b0debe5548a1c72bda118309d664b281d463670d7afc54094e21784ab/httpcore2-2.18.1-py3-none-any.whl",
-     "sha256": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252",
-     "size": 87299,
-     "kind": "wheel",
-     "target": ""
-    },
-    {
-     "name": "httpx2-2.18.1-py3-none-any.whl",
-     "url": "https://files.pythonhosted.org/packages/ec/bc/be583006efe6a5bd50d64d3bbbea90d2bd42a5541868eda4d13359e17d18/httpx2-2.18.1-py3-none-any.whl",
-     "sha256": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372",
-     "size": 99428,
-     "kind": "wheel",
-     "target": ""
-    },
-    {
-     "name": "huggingface_hub-2.8.0-py3-none-any.whl",
-     "url": "https://files.pythonhosted.org/packages/3f/46/7eaf352186f0255785a32016ea418f1f8a835b660a91c2cf14af70474ed5/huggingface_hub-2.8.0-py3-none-any.whl",
-     "sha256": "e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6",
-     "size": 874943,
+     "name": "huggingface_hub-1.33.0-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl",
+     "sha256": "04e434b06e100eddbce9a6e817d72693a7884b10a79bd67ab48080d5c07eb899",
+     "size": 846435,
      "kind": "wheel",
      "target": ""
     },
@@ -293,10 +347,10 @@
      "target": ""
     },
     {
-     "name": "tokenizers-1.0.0-cp311-abi3-win_amd64.whl",
-     "url": "https://files.pythonhosted.org/packages/6e/57/ccaf8f3d26d9276f4eb653d2bb866f4252b070e90c2bc9059f928af70169/tokenizers-1.0.0-cp311-abi3-win_amd64.whl",
-     "sha256": "55cb7bf9e131b8436c3b22d2c0693cc6d3f596cabbbb46f11a1f8c44f3210662",
-     "size": 1838951,
+     "name": "tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/65/71/0670843133a43d43070abeb1949abfdef12a86d490bea9cd9e18e37c5ff7/tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+     "sha256": "c9ea31edff2968b44a88f97d784c2f16dc0729b8b143ed004699ebca91f05c48",
+     "size": 2747786,
      "kind": "wheel",
      "target": ""
     },
@@ -305,14 +359,6 @@
      "url": "https://files.pythonhosted.org/packages/62/3b/1be88874b4a3ba59026e1eb28bf3a1e9b56641162e86cbfd38baeb3282d9/tqdm-4.70.2-py3-none-any.whl",
      "sha256": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e",
      "size": 80326,
-     "kind": "wheel",
-     "target": ""
-    },
-    {
-     "name": "truststore-0.10.5-py3-none-any.whl",
-     "url": "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl",
-     "sha256": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
-     "size": 19017,
      "kind": "wheel",
      "target": ""
     },

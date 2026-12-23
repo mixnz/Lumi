@@ -14,6 +14,15 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
   (`LUMI_SPEED_STEP`, `LUMI_SPEED_CAP`, cap range 1.0-2.0).
 - A speed above 1.0 time-stretches the audio (`audio_speed.change_speed`, Rubber Band via
   optional `pedalboard`; without it audio is spoken at normal speed).
+- The player (`player.py`) follows each line with 0.25 s of silence so the sound device's buffer does
+  not cut the end. The synthesizer's own output ends quietly.
+- Ducking (`ducking.py`, `ducking_windows.py`): while a line plays, the volume of the other programs' audio
+  sessions (not Lumi's) falls to `level` of their own volume in 0.25 s and returns in 0.6 s; it is held
+  0.7 s after the last line so lines in a row do not pump. New sessions are picked up every 0.25 s; a
+  slider the user moves meanwhile becomes that program's new normal. Originals are saved to
+  `data/ducking_state.json` and put back at exit and at the next start (a killed Lumi cannot do it
+  itself). `Ducker` is an interface (`NullDucker` off Windows); settings in `data/audio.json`.
+  Programs using exclusive-mode audio are not affected.
 - A line whose synthesis or playback fails is reported through `on_skipped` and the queue
   continues. Status events: `speaking` (with waiting and speed) and `idle`.
 - No line is dropped by default. Skipping stale lines under heavy backlog is an open item.

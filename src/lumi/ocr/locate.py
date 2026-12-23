@@ -10,8 +10,9 @@ candidate boxes; the recognizer's confidence decides which one is right.
 The region should be drawn around the subtitle, not much larger than it.
 """
 
-import cv2
 import numpy as np
+
+from lumi.ocr.imaging import box_blur, gaussian_blur, max_filter, resize_area, sobel
 
 Box = tuple[int, int, int, int]
 
@@ -63,14 +64,14 @@ def _near_main(pieces: list[tuple[int, int, float]], max_gap: int) -> list[tuple
     return pieces[low : high + 1]
 
 
-def _edge_maps(rgb: np.ndarray) -> list[np.ndarray]:
-    gray = cv2.GaussianBlur(rgb.min(axis=2), (0, 0), 1.0).astype(np.float32)
-    magnitude = np.hypot(cv2.Sobel(gray, cv2.CV_32F, 1, 0), cv2.Sobel(gray, cv2.CV_32F, 0, 1))
+def _edge_maps(brightness: np.ndarray) -> list[np.ndarray]:
+    gray = gaussian_blur(brightness, 1.0)
+    magnitude = np.hypot(sobel(gray, 1), sobel(gray, 0))
     window = max(gray.shape[0] // 3, 9) | 1  # local brightness over about a line's height
-    contrast = magnitude / (cv2.blur(gray, (window, window)) + 40.0)
+    contrast = magnitude / (box_blur(gray, window) + 40.0)
     strict = contrast > max(float(np.percentile(contrast, STRICT_PERCENTILE)), MIN_CONTRAST)
     reach = max(gray.shape[0] // 2, 5) | 1
-    nearby = cv2.dilate(contrast, np.ones((reach, reach), np.uint8))
+    nearby = max_filter(contrast, reach)
     loose = contrast > np.maximum(LOOSE_SHARE * nearby, MIN_CONTRAST)
     return [strict.astype(np.float32), loose.astype(np.float32)]
 
@@ -157,10 +158,11 @@ def find_lines(rgb: np.ndarray) -> list[list[Box]]:
     if full_height < 8 or full_width < 8:
         return []
     factor = min(1.0, WORK_WIDTH / full_width)  # a 4K crop is located on a smaller copy: much faster
+    brightness = rgb.min(axis=2)
     if factor < 1.0:
-        rgb = cv2.resize(rgb, None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
+        brightness = resize_area(brightness, factor)
 
-    strict, loose = _edge_maps(rgb)
+    strict, loose = _edge_maps(brightness)
     merged = _lines_in(strict)
     for top, bottom, candidates in _lines_in(loose):
         for m_top, m_bottom, known in merged:

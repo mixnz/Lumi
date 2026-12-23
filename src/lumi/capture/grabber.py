@@ -1,8 +1,11 @@
 """Frame grabbers: keep the latest frame (content area, RGB) of a chosen source."""
 
+import importlib.util
 import logging
+import sys
 import threading
 import time
+import types
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -67,6 +70,17 @@ class ImageFileGrabber:
         return self._source_id
 
 
+def _stub_opencv_if_missing() -> None:
+    """``windows-capture`` imports OpenCV only to save images to disk, which Lumi never does.
+
+    The package ships without OpenCV (about 90 MB), so a stand-in module lets the import succeed.
+    """
+    if "cv2" in sys.modules:  # checked first: ``find_spec`` fails on a module that has no spec (our stand-in)
+        return
+    if importlib.util.find_spec("cv2") is None:
+        sys.modules["cv2"] = types.ModuleType("cv2")
+
+
 class WindowsGrabber:
     """Windows Graphics Capture through the ``windows-capture`` package.
 
@@ -85,6 +99,7 @@ class WindowsGrabber:
     def start(self, source_id: str) -> None:
         from lumi.capture import win32
 
+        _stub_opencv_if_missing()
         try:
             from windows_capture import WindowsCapture
         except ImportError as exc:

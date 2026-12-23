@@ -1,17 +1,11 @@
-import sys
-import types
-
 import numpy as np
 
-from lumi.player import SoundDevicePlayer
+from lumi.player import TAIL_SECONDS, with_tail
 
 
-def test_play_blocks_until_the_device_finishes(monkeypatch):
-    calls = []
-    fake = types.SimpleNamespace(
-        play=lambda audio, rate: calls.append(("play", audio.dtype, rate)),
-        wait=lambda: calls.append(("wait",)),
-    )
-    monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    SoundDevicePlayer().play(np.zeros(5, dtype=np.float64), 24000)
-    assert calls == [("play", np.dtype("float32"), 24000), ("wait",)]
+def test_silence_follows_the_audio_so_the_end_is_not_cut_off():
+    audio = np.full(100, 0.5, dtype=np.float32)
+    out = with_tail(audio, 1000)
+    tail = int(TAIL_SECONDS * 1000)
+    assert len(out) == 100 + tail and out.dtype == np.float32
+    assert np.array_equal(out[:100], audio) and not out[100:].any()

@@ -8,7 +8,7 @@ consensus, change detection and dedupe. Tests: `tests/test_ocr_*.py`.
 
 ## Engines
 - **`rapidocr` (default once installed).** The PP-OCRv6 small recognition model run directly on
-  ONNX Runtime, CPU, one thread (`ocr/recognizer.py`: NumPy + OpenCV + `onnxruntime`; the RapidOCR
+  ONNX Runtime, CPU, one thread (`ocr/recognizer.py`: NumPy + `onnxruntime`; the RapidOCR
   library itself is not used or shipped). Lumi finds the text lines itself (`ocr/locate.py`) and
   only the recognizer reads them. The library's detector was the cost: its default rescales a thin
   strip up to a 736 px short side (about 1.2 s, 12 CPU-seconds on 4 threads for one 4K crop).
@@ -35,7 +35,8 @@ Both stay behind `OcrEngine`; the region's `engine` field chooses (new regions: 
   taller than the text (text under ~1/8 of its height) is not located reliably.
 - `RapidOcr.recognize` reads every candidate of a line and keeps the one with the highest
   `len(text) * score` (a cut-off line reads confidently but short; noise reads long but doubtful).
-  A line scoring under 0.6 is dropped, so empty regions give `""`. Crops are not recoloured: the raw
+  A line scoring under 0.6 is dropped, as is a confident but implausible one (`ocr/plausible.py`: a word
+  over 24 characters, a long word mixing letters and digits, an underscore), so empty regions give `""`. Crops are not recoloured: the raw
   pixels read best.
 
 ## Measured (14 single-line 4K crops + 2 two-line 5K images, several region sizes)
@@ -43,7 +44,7 @@ Both stay behind `OcrEngine`; the region's `engine` field chooses (new regions: 
 |---|---|---|---|
 | RapidOCR library defaults (detector + recognizer) | 92 | 0 (some lines lost) | ~1.2 s, ~12 CPU-s |
 | recognizer only, whole strip | 78 | 54 | 34 ms |
-| **Lumi locator + recognizer (current)** | **99.5** | 94 (hard line) | **~125-220 ms** (locator 5 ms, ~2 reads per line at 50-100 ms, load-dependent) |
+| **Lumi locator + recognizer (current)** | **99.5** | 94 (hard line) | **~125-220 ms** (locator ~25 ms, ~2 reads per line at 50-100 ms, load-dependent) |
 | same, two-line images, tight to 50%-high regions | 99-100 | 99 | 220-320 ms |
 | Windows OCR, whiteness, medoid of 3 scales | 97.4 | 71 | ~60 ms |
 On a 62 s clip (4K, 30 fps, five subtitle lines fading in and out, a region 0.84-0.96 of the

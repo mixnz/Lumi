@@ -7,6 +7,7 @@ run ``python packaging/components.py`` first so that ``components.json`` is curr
 Needs the project installed with its extras and ``pyinstaller`` (``pip install .[build]``).
 """
 
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -18,19 +19,29 @@ sys.path.insert(0, str(ROOT / "src"))
 from lumi import __version__  # noqa: E402
 
 # Packages that carry data files or native libraries PyInstaller cannot see by itself.
-COLLECT_ALL = ["windows_capture", "sounddevice", "soundfile", "winrt"]
-HIDDEN = ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
+COLLECT_ALL = ["windows_capture", "sounddevice", "soundfile", "winrt", "pycaw", "comtypes"]
+HIDDEN = ["lumi.ducking_windows", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
 # Left out of the package: they are downloaded as components, or are not used at all.
 EXCLUDE = [
     "onnxruntime", "rapidocr", "vieneu", "sea_g2p", "soxr", "kaldi_native_fbank", "tokenizers", "huggingface_hub",
     "librosa", "numba", "llvmlite", "scipy", "sklearn", "pandas", "joblib", "shapely", "pyclipper",
     "torch", "torchaudio", "torchvision", "transformers", "triton",
-    "gradio", "gradio_client", "pytest", "tkinter", "matplotlib",
+    "gradio", "gradio_client", "pytest", "tkinter", "matplotlib", "cv2", "pedalboard",
 ]
+
+
+# What a user keeps beside the program. PyInstaller empties dist/Lumi, so a rebuild must put these back.
+USER_FOLDERS = ("data", "components", "models")
 
 
 def main() -> None:
     dist, work = ROOT / "dist", ROOT / "build"
+    keep = ROOT / "dist-keep"  # outside build/ and dist/, which PyInstaller cleans
+    shutil.rmtree(keep, ignore_errors=True)
+    for name in USER_FOLDERS:
+        if (dist / "Lumi" / name).is_dir():
+            keep.mkdir(exist_ok=True)
+            shutil.move(str(dist / "Lumi" / name), str(keep / name))
     args = [
         str(ROOT / "packaging" / "lumi_entry.py"),
         "--name", "Lumi",
@@ -51,8 +62,13 @@ def main() -> None:
     PyInstaller.__main__.run(args)
 
     target = dist / "Lumi"
-    for unused in target.rglob("opencv_videoio_ffmpeg*.dll"):  # video decoding is never used
-        unused.unlink()
+    for name in USER_FOLDERS:  # the user's profiles, downloaded components and models survive a rebuild
+        if (keep / name).is_dir():
+            shutil.move(str(keep / name), str(target / name))
+    shutil.rmtree(keep, ignore_errors=True)
+    for unused in ("_avif", "_imagingcms", "_imagingtk"):  # image codecs Lumi never loads
+        for path in target.rglob(f"PIL/{unused}.*.pyd"):
+            path.unlink()
     (target / "README.txt").write_text(
         (ROOT / "packaging" / "README.txt").read_text(encoding="utf-8").replace("{version}", __version__),
         encoding="utf-8",
@@ -61,7 +77,7 @@ def main() -> None:
     archive = dist / f"Lumi-{__version__}-win64.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for path in sorted(target.rglob("*")):
-            if path.is_file():
+            if path.is_file() and path.relative_to(target).parts[0] not in USER_FOLDERS:  # never ship the builder's own data
                 zf.write(path, Path("Lumi") / path.relative_to(target))
     print(f"Built {archive} ({archive.stat().st_size / 2**20:.0f} MiB)")
 

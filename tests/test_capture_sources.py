@@ -22,7 +22,7 @@ def test_parse_source_id_rejects_malformed_ids(bad):
 
 def test_source_info_to_dict():
     info = SourceInfo("monitor:1", "monitor", "Screen 1", 3840, 2160)
-    assert info.to_dict() == {"id": "monitor:1", "kind": "monitor", "title": "Screen 1", "width": 3840, "height": 2160}
+    assert info.to_dict() == {"id": "monitor:1", "kind": "monitor", "title": "Screen 1", "width": 3840, "height": 2160, "minimized": False}
 
 
 def test_image_file_grabber_serves_the_image_as_rgb(tmp_path):
@@ -55,3 +55,7 @@ def test_a_bad_frame_does_not_break_the_grabber():
     good = SimpleNamespace(frame_buffer=np.zeros((6, 8, 4), dtype=np.uint8))
     grabber._store("monitor", 1, good)
     assert grabber.latest().rgb.shape == (6, 8, 3)
+
+
+def test_minimized_flag_is_reported():
+    assert SourceInfo("window:5", "window", "App", 800, 600, True).to_dict()["minimized"] is True

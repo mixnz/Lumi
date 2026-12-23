@@ -1,0 +1,86 @@
+"use strict";
+// Layout: the sidebar picks a profile (a game or app) or the general settings; the profile view has
+// three sub-sections; the dock at the bottom always shows the current subtitle.
+// Uses `$` from app.js, `api` from capture.js and the profile helpers from profiles.js.
+
+const SUBS = ["regions", "glossary", "advanced"];
+
+function settingsOpen() {
+  return !$("view-settings").hidden;
+}
+
+function showSub(name) {
+  if (!SUBS.includes(name)) name = "regions";
+  for (const sub of SUBS) $("sub-" + sub).hidden = sub !== name;
+  for (const button of document.querySelectorAll("#subnav button")) {
+    button.setAttribute("aria-selected", String(button.dataset.sub === name));
+  }
+  if (name === "regions") drawOverlay();
+}
+
+function showProfileView() {
+  $("view-profile").hidden = false;
+  $("view-settings").hidden = true;
+  $("nav-settings").removeAttribute("aria-current");
+  renderProfileList();
+  drawOverlay();
+}
+
+function showSettingsView() {
+  $("view-profile").hidden = true;
+  $("view-settings").hidden = false;
+  $("nav-settings").setAttribute("aria-current", "true");
+  renderProfileList();
+}
+
+for (const button of document.querySelectorAll("#subnav button")) {
+  button.addEventListener("click", () => showSub(button.dataset.sub));
+}
+$("nav-settings").addEventListener("click", showSettingsView);
+$("engine-state").addEventListener("click", showSettingsView);
+$("translator-state").addEventListener("click", showSettingsView);
+$("drawer-toggle").addEventListener("click", () => {
+  const drawer = $("drawer");
+  drawer.hidden = !drawer.hidden;
+  $("drawer-toggle").textContent = drawer.hidden ? "Lịch sử ▴" : "Lịch sử ▾";
+});
+
+function stepItem(done, text, action, actionText) {
+  const item = document.createElement("li");
+  item.className = done ? "done" : "todo";
+  item.append(document.createTextNode((done ? "✓ " : "") + text));
+  if (!done && action) {
+    const go = document.createElement("button");
+    go.textContent = actionText;
+    go.addEventListener("click", action);
+    item.append(" ", go);
+  }
+  return item;
+}
+
+async function refreshStatus() {
+  let status, components;
+  try {
+    status = await (await api("/api/status")).json();
+    components = (await (await api("/api/components")).json()).components;
+  } catch (error) {
+    return;
+  }
+  const translators = (engineInfo && engineInfo.translators) || [];
+  const hasTranslator = translators.some((t) => t.configured && t.name !== "local") || (engineInfo.default_provider || "").length > 0;
+  const speechInstalled = !components.some((c) => c.id === "speech-cpu" && c.state !== "ready");
+  setBadge($("translator-state"), hasTranslator ? "Dịch: " + (engineInfo.default_provider || "đã cấu hình") : "Chưa có engine dịch", hasTranslator ? "ok" : "bad");
+  const steps = [
+    stepItem(status.engine.state === "ready", speechInstalled ? "Nạp giọng đọc." : "Tải thành phần giọng đọc, rồi nạp giọng.", showSettingsView, "Mở Thiết lập"),
+    stepItem(hasTranslator, "Chọn engine dịch (khóa API hoặc dịch trên máy này).", showSettingsView, "Mở Thiết lập"),
+    stepItem(regions.length > 0, "Chọn nguồn, bấm “Xem trước” và kéo chuột để vẽ vùng chứa chữ.", settingsOpen() ? () => { showProfileView(); showSub("regions"); } : null, "Mở profile"),
+  ];
+  $("start-steps").replaceChildren(...steps);
+  $("banner").hidden = steps.every((s) => s.className === "done");
+}
+
+showSub("regions");
+showProfileView();
+initProfiles();
+refreshStatus();
+setInterval(refreshStatus, 2000);

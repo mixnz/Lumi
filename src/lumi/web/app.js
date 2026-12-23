@@ -35,15 +35,17 @@ function span(text, className) {
   return s;
 }
 
+const VOICE_LABELS = { "cpu-light": "CPU nhẹ (khuyên dùng)", cpu: "CPU chất lượng cao", gpu: "GPU (NVIDIA)" };
 const ENGINE_TEXT = { none: "Chưa nạp giọng", loading: "Đang nạp giọng…", ready: "Giọng sẵn sàng", failed: "Nạp giọng lỗi" };
 
 function showEngine(status) {
   const kind = status.state === "ready" ? "ok" : status.state === "failed" ? "bad" : "";
   let text = ENGINE_TEXT[status.state] || status.state;
-  if (status.profile && status.state !== "none") text += " (" + status.profile + ")";
+  if (status.profile && status.state !== "none") text += " (" + (VOICE_LABELS[status.profile] || status.profile) + ")";
   setBadge($("engine-state"), text, kind);
+  setBadge($("voice-state"), text, kind);
   $("engine-load").disabled = status.state === "loading";
-  if (status.error) $("message").textContent = "Lỗi giọng đọc: " + status.error;
+  $("voice-message").textContent = status.error ? "Lỗi giọng đọc: " + status.error : "";
 }
 
 function showSpeech(status) {
@@ -93,22 +95,20 @@ async function send() {
 }
 
 async function loadEngine() {
-  $("message").textContent = "";
+  $("voice-message").textContent = "";
   const response = await fetch("/api/engine", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ profile: $("engine-select").value }),
   });
-  if (!response.ok) $("message").textContent = (await response.json()).detail || "Nạp giọng lỗi.";
+  if (!response.ok) $("voice-message").textContent = (await response.json()).detail || "Nạp giọng lỗi.";
 }
 
 async function init() {
   const status = await (await fetch("/api/status")).json();
   const select = $("engine-select");
-  for (const profile of status.profiles) select.add(new Option(profile, profile));
-  if (!status.translator.configured) {
-    $("message").textContent = "Chưa cấu hình mô hình dịch (LUMI_TRANSLATOR_MODEL).";
-  }
+  for (const profile of status.profiles) select.add(new Option(VOICE_LABELS[profile] || profile, profile));
+  if (status.profiles.includes("cpu-light")) select.value = "cpu-light";  // runs on every PC
   showEngine(status.engine);
   showSpeech({ state: "idle" });
   connect();

@@ -36,6 +36,24 @@ function profileMessage(text, kind) {
 }
 
 let activeProfile = null;
+let profileList = [];
+let activeProfileId = "";
+
+function renderProfileList() {
+  const watching = $("run-toggle").classList.contains("running");
+  $("profile-list").replaceChildren(...profileList.map((p) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.textContent = p.name;
+    button.title = p.name;
+    const current = p.id === activeProfileId && !settingsOpen();
+    if (current) button.setAttribute("aria-current", "true");
+    if (p.id === activeProfileId && watching) button.className = "running";
+    button.addEventListener("click", () => { showProfileView(); if (p.id !== activeProfileId) switchProfile(p.id); });
+    item.append(button);
+    return item;
+  }));
+}
 
 function showProfile(profile) {
   activeProfile = profile;
@@ -47,16 +65,20 @@ function showProfile(profile) {
   $("p-context").value = profile.context_lines;
   $("p-poll").value = profile.poll_ms;
   $("p-stable").value = profile.stable_ms;
+  $("profile-title").textContent = profile.name;
   profileMessage("");
 }
 
 async function loadProfiles() {
   const data = await (await api("/api/profiles")).json();
-  const select = $("profile-select");
-  select.replaceChildren(...data.profiles.map((p) => new Option(p.name, p.id)));
-  select.value = data.active;
-  showProfile(await (await api("/api/profile")).json());
+  profileList = data.profiles;
+  activeProfileId = data.active;
+  renderProfileList();
+  const profile = await (await api("/api/profile")).json();
+  showProfile(profile);
   await loadRegions();
+  await loadSources();
+  if (!capturing) selectSavedSource(profile.source);
   await showWatch();
   const status = await (await api("/api/status")).json();
   if (status.profile.startup_error) {
@@ -64,7 +86,19 @@ async function loadProfiles() {
   }
 }
 
+// The source belongs to the profile (one profile per game or app). Fetch the profile again first:
+// the regions are saved by their own route, so the copy in `activeProfile` may be stale.
+async function saveProfileSource(source) {
+  const fresh = await (await api("/api/profile")).json();
+  if (fresh.source === source) return;
+  const body = { ...fresh, source };
+  delete body.id;
+  const response = await api("/api/profiles/" + fresh.id, { method: "PUT", body });
+  if (response.ok) activeProfile = await response.json();
+}
+
 async function switchProfile(id) {
+  await stopRun();  // another game or app: its own source is chosen below
   const response = await api("/api/profiles/" + id + "/activate", { method: "POST", body: {} });
   if (!response.ok) profileMessage(await errorText(response, "Không chuyển được profile."));
   await loadProfiles();
@@ -118,26 +152,50 @@ async function showWatch() {
   const badge = $("watch-status");
   badge.textContent = status.error ? "Lỗi OCR: " + status.error : status.watching ? "Đang đọc màn hình" : "Không đọc";
   badge.className = "badge" + (status.error ? " bad" : status.watching ? " ok" : "");
-  $("watch-toggle").textContent = status.watching ? "Dừng đọc màn hình" : "Bắt đầu đọc màn hình";
+  const button = $("run-toggle");
+  button.textContent = status.watching ? "■ Dừng" : "▶ Bắt đầu";
+  button.classList.toggle("running", status.watching);
+  renderProfileList();
   return status;
 }
 
-async function toggleWatch() {
+async function stopRun() {
   const status = await (await api("/api/watch")).json();
-  await api("/api/watch", { method: status.watching ? "DELETE" : "POST" });
+  if (status.watching) await api("/api/watch", { method: "DELETE" });
+  if (capturing) await stopCapture();
+  await showWatch();
+}
+
+// One button: capture the profile's source, then read it. Stopping ends both.
+async function runToggle() {
+  const status = await (await api("/api/watch")).json();
+  if (status.watching) return stopRun();
+  showProfileView();
+  if (!capturing) {
+    await startCapture();
+    for (let i = 0; i < 20 && capturing; i++) {  // wait for the first frame (up to 4 s)
+      const state = await (await api("/api/capture")).json();
+      if (state.frame) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+  if (!capturing) return;
+  if (regions.length === 0) return regionsMessage("Kéo chuột trên ảnh để vẽ ít nhất một vùng chứa chữ, rồi bấm Bắt đầu.");
+  const response = await api("/api/watch", { method: "POST" });
+  if (!response.ok) regionsMessage(await errorText(response, "Không bắt đầu đọc được."));
   await showWatch();
 }
 
 async function initProfiles() {
-  $("profile-select").addEventListener("change", (e) => switchProfile(e.target.value));
-  $("profile-new").addEventListener("click", () => createProfile(false));
+  $("profile-add").addEventListener("click", () => createProfile(false));
   $("profile-copy").addEventListener("click", () => createProfile(true));
   $("profile-delete").addEventListener("click", deleteProfile);
   $("p-save").addEventListener("click", saveProfile);
-  $("watch-toggle").addEventListener("click", toggleWatch);
+  $("p-save-advanced").addEventListener("click", saveProfile);
+  $("run-toggle").addEventListener("click", runToggle);
   await loadEngines();
   await loadProfiles();
   setInterval(showWatch, 3000);
 }
 
-initProfiles();
+

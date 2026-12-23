@@ -1,4 +1,4 @@
-"""Profiles: one saved setup (regions, glossary, never-translate words, translator, OCR timing)."""
+"""Profiles: one saved setup for a game or app (source, regions, glossary, never-translate words, translator, OCR timing)."""
 
 import json
 import os
@@ -13,6 +13,7 @@ from lumi.providers import PRESETS
 from lumi.regions import Region, RegionError, regions_from_data
 
 MAX_NAME_CHARS = 40
+MAX_SOURCE_CHARS = 300
 MAX_TERMS = 200
 MAX_TERM_CHARS = 60
 DEFAULT_NAME = "Default"
@@ -27,6 +28,7 @@ class ProfileError(ValueError):
 class Profile:
     id: str
     name: str
+    source: str = ""  # what to capture: "monitor:<n>" or "window:<title>" ("" = not chosen yet)
     regions: list[Region] = field(default_factory=list)
     glossary: dict[str, str] = field(default_factory=dict)
     never_translate: list[str] = field(default_factory=list)  # kept exactly as in the source
@@ -76,6 +78,15 @@ def _provider(value: object) -> str:
     return ",".join(names)
 
 
+def _source(value: object) -> str:
+    if not isinstance(value, str) or len(value) > MAX_SOURCE_CHARS:
+        raise ProfileError(f"source must be text of at most {MAX_SOURCE_CHARS} characters.")
+    value = value.strip()
+    if value and not value.startswith(("monitor:", "window:")):
+        raise ProfileError("source must start with monitor: or window:.")
+    return value
+
+
 def profile_from_data(data: object, profile_id: str) -> Profile:
     """Validate parsed JSON into a profile; missing keys take their defaults."""
     if not isinstance(data, dict):
@@ -95,6 +106,7 @@ def profile_from_data(data: object, profile_id: str) -> Profile:
     return Profile(
         id=profile_id,
         name=name,
+        source=_source(data.get("source", "")),
         regions=regions,
         glossary=glossary,
         never_translate=_terms(data.get("never_translate", [])),
