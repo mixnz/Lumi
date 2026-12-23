@@ -22,10 +22,10 @@ _LETTER = re.compile(r"[^\W\d_]")
 
 
 class _Watched:
-    def __init__(self, region: Region, stable_s: float) -> None:
+    def __init__(self, region: Region, stable_s: float, quality: Callable[[str], float]) -> None:
         self.region = region
         self.tracker = RegionTracker(stable_s=stable_s)
-        self.deduper = Deduper(threshold=0.9, memory=5)
+        self.deduper = Deduper(threshold=0.9, memory=5, quality=quality)
         self.blank_since: float | None = None
         self.manual = region.mode == "manual"
         self.last_noise = ""
@@ -64,9 +64,12 @@ class OcrSource:
             self._keep = list(keep)
             self._poll_s = poll_ms / 1000
             self._fast_poll_s = min(fast_poll_ms, poll_ms) / 1000
-            self._watched = [_Watched(r, stable_ms / 1000) for r in regions]
+            self._watched = [_Watched(r, stable_ms / 1000, self._quality) for r in regions]
             self._error = None
             self._scan = None
+
+    def _quality(self, text: str) -> float:
+        return self._language.quality(text, self._keep)
 
     def scan(self, region_name: str, seconds: float, now: float | None = None) -> bool:
         """Read the manual region ``region_name`` for ``seconds`` (the other regions rest meanwhile).
@@ -123,7 +126,8 @@ class OcrSource:
     def _read(self, item: _Watched, rgb, box, now: float) -> int:
         engine = self._engines.get(item.region.engine, self._language.code)
         text = self._language.clean(
-            collapse_repeats(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))), self._keep
+            collapse_repeats(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1), self._quality), self._quality),
+            self._keep,
         )
         self._error = None
         if text and not self._language.is_real(text, self._keep):

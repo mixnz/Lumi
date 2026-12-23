@@ -26,6 +26,21 @@ def _tokens(text: str) -> list[str]:
     return [t.replace("’", "'").casefold() for t in _TOKEN.findall(text)]
 
 
+def known_letter_share(text: str, words: frozenset[str], extra: Iterable[str] = ()) -> float:
+    """0..1: the share of the letters of ``text`` that belong to known words (or to ``extra``).
+
+    Weighted by letters, so one long invented "word" outweighs the short real ones around it.
+    Only meant for comparing two readings of the same text: a proper name counts against both alike.
+    """
+    own = {w for term in extra for w in _tokens(term)}
+    total = known = 0
+    for token in _tokens(text):
+        total += len(token)
+        if token in words or token in own:
+            known += len(token)
+    return known / total if total else 0.0
+
+
 def has_real_word(text: str, words: frozenset[str], extra: Iterable[str] = ()) -> bool:
     """True when ``text`` holds a word of ``words`` (or of ``extra``: the profile's own terms).
 

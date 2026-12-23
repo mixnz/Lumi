@@ -244,3 +244,14 @@ def test_each_paragraph_is_submitted_on_its_own_in_order_and_read_once():
     assert all(line[1:] == (True, "Subtitle") for line in lines)
     _settle(source, grabber, 120, 1.0)
     assert len(lines) == 3  # the same screen is not submitted again
+
+
+def test_a_line_that_the_engine_reads_in_changing_shapes_is_submitted_once():
+    good = "A war from which no lord arose."
+    doubled = f"A war from whidtnalordaose {good}"
+    source, grabber, engine, lines = make(text=doubled)
+    t = _settle(source, grabber, 120, 0.0)
+    for text, value in ((good, 160), (doubled, 200), ("A war from whidtnalordaose", 80), (good, 240)):
+        engine.text = text
+        t = _settle(source, grabber, value, t + 1.0)
+    assert [l[0] for l in lines] == [good]

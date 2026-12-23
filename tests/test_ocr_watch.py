@@ -105,3 +105,13 @@ def test_jittered_crops_stay_inside_the_frame():
 
     read_region(Spy(), _img(0, (50, 100, 3)), (0, 0, 100, 50), readings=3)
     assert all(h > 0 and w > 0 and h <= 50 and w <= 100 for h, w, _ in seen)
+
+
+def test_read_region_cuts_a_doubled_reading_down_to_the_good_copy():
+    from lumi.languages import get_language
+
+    quality = lambda text: get_language("en").quality(text, [])
+    good = "A war from which no lord arose."
+    doubled = f"A war from whidtnalordaose {good}"
+    engine = Engine([doubled, good, doubled])
+    assert read_region(engine, _img(0, (100, 400, 3)), (50, 20, 350, 60), readings=3, quality=quality) == good

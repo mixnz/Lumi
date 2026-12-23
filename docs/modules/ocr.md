@@ -85,6 +85,8 @@ similarity; ties go to the longer text). `read_region` takes up to 3 readings of
 region with crops shifted by a few pixels (Windows OCR only; RapidOCR reads once), ends at once on
 a blank first reading and early when two readings agree at >= 0.95. Windows OCR: 1 reading mean
 94.9 (worst 49), 3 readings 96.9 (worst 75).
+Each reading is first cut down to one copy of its sentence (`collapse_repeats`), then readings clearly worse by
+`Language.quality` (`best_reading(readings, quality)`) are left out before the medoid is taken.
 
 ## Languages (`languages.py`)
 The profile's `source_language` (`en` default, `vi`) chooses:
@@ -103,14 +105,22 @@ tidy step, a reading is kept only when it holds a real word (`Language.is_real`;
 one known word of 3+ letters, or most of a short line known, or a lone interjection ("No.", "Oh!").
 Words of the profile's never-translate list and glossary always count. A dropped reading is treated
 as an empty one (it does not count as text on screen) and logged once per different text.
-A sentence read twice in a row ("A b c. A b c.") is collapsed to one (`consensus.collapse_repeats`).
+A sentence read twice in a row ("A b c. A b c.") is collapsed to one (`consensus.collapse_repeats`). So is a
+line that starts with its own first three words again and holds a clearly worse copy ("A war from whidtnalordaose
+A war from which no lord arose", a shadow or outline read as a second line): the better copy is kept. Copies that
+are both read well and not near identical are left alone (a sentence can be said twice on purpose).
 Vietnamese has no word list yet, so nothing is dropped there.
 
 ## Cleanup and dedupe
 - Join wrapped lines, collapse spaces. Text with fewer than 2 letters is noise and is ignored.
-- Per region, `Deduper(threshold=0.9, memory=5)`: a line is ignored when, normalized (lowercase,
-  punctuation and spacing dropped), it is at least 0.9 similar to one of the last 5 accepted
-  lines. A blank read clears that memory, so a line can come back after the region emptied.
+- Per region, `Deduper(threshold=0.9, memory=5, quality)`: a line is ignored when, normalized (lowercase,
+  punctuation and spacing dropped), it is a copy of one of the last 5 accepted lines: at least 0.9 similar;
+  or a part of it (>= 12 letters, 90% inside it: a cut-off reading); or it said twice or more in a row; or at
+  least 0.8 similar but clearly worse by `Language.quality`. A line that only grew ("Welcome" then "Welcome back,
+  traveler") is new. A better reading that follows a worse accepted one is also new (known limit).
+  A blank read clears that memory, so a line can come back after the region emptied.
+- `Language.quality(text, keep)`: 0..1, the share of letters in known words (English: `known_letter_share` with the
+  word list; other languages: always 1, so nothing is called worse there). It only compares readings of one text.
 
 ## Tests
 Table tests for cleanup, dedupe, the preprocessing function and the locator (synthetic subtitles:

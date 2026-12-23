@@ -12,7 +12,7 @@ def test_texture_noise_has_no_real_word(noise):
 
 @pytest.mark.parametrize(
     "line",
-    ["Arise now, ye Tarnished.", "Thank you.", "Yes", "No.", "Oh!", "I am here.", "You can't go.", "Go on, I'll wait."],
+    ["Arise now, ye Zorvath.", "Thank you.", "Yes", "No.", "Oh!", "I am here.", "You can't go.", "Go on, I'll wait."],
 )
 def test_real_lines_pass(line):
     assert has_real_word(line, WORDS)
@@ -30,6 +30,15 @@ def test_the_ocr_source_drops_noise_and_still_reads_the_real_line_afterwards():
     source, grabber, engine, lines = make(text="MIXXADNX")
     t = _settle(source, grabber, 120, 0.0)
     assert lines == [] and source._interval() == source._poll_s  # noise is not "text on screen"
-    engine.text = "Arise now, ye Tarnished."
+    engine.text = "Arise now, ye Zorvath."
     _settle(source, grabber, 200, t)
-    assert [l[0] for l in lines] == ["Arise now, ye Tarnished."]
+    assert [l[0] for l in lines] == ["Arise now, ye Zorvath."]
+
+
+def test_known_letter_share_weighs_a_long_invented_word_heavily():
+    from lumi.ocr.vocabulary import known_letter_share
+
+    assert known_letter_share("A war from which no lord arose.", WORDS) == 1.0
+    assert known_letter_share("A war from whidtnalordaose", WORDS) < 0.5
+    assert known_letter_share("Zorvath", WORDS) == 0.0 and known_letter_share("Zorvath", WORDS, ["zorvath"]) == 1.0
+    assert known_letter_share("1234 !!", WORDS) == 0.0

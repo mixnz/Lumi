@@ -62,6 +62,16 @@ def real_english(text: str, keep: Iterable[str] = ()) -> bool:
     return has_real_word(text, english_words(), keep)
 
 
+def english_quality(text: str, keep: Iterable[str] = ()) -> float:
+    from lumi.ocr.vocabulary import english_words, known_letter_share
+
+    return known_letter_share(text, english_words(), keep)
+
+
+def full_quality(text: str, keep: Iterable[str] = ()) -> float:
+    return 1.0  # no word list for this language: every reading is as good as another
+
+
 def any_text(text: str, keep: Iterable[str] = ()) -> bool:
     return True  # no word list for this language yet
 
@@ -74,10 +84,11 @@ class Language:
     translate: bool
     clean: Callable[[str, Iterable[str]], str]
     is_real: Callable[[str, Iterable[str]], bool]  # does the text hold a real word (else it is noise)
+    quality: Callable[[str, Iterable[str]], float] = full_quality  # 0..1, to tell a good reading from a garbled one
 
 
 LANGUAGES: dict[str, Language] = {
-    "en": Language("en", "English", "en-US", True, clean_english, real_english),
+    "en": Language("en", "English", "en-US", True, clean_english, real_english, english_quality),
     "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_plain, any_text),
 }
 
