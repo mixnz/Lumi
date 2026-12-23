@@ -1,7 +1,7 @@
 # Speech server
 
 Status: design approved 2026-12-23. Phases 1-3 implemented (server, client, pairing, mDNS discovery, settings page,
-Windows package); not built: Linux package, periodic health check, phase 4. Code: `speech_server.py`, `speech_server_cli.py`,
+Windows package); not built: Linux binary, periodic health check, phase 4. Code: `speech_server.py`, `speech_server_cli.py`,
 `speech_pairing.py`, `speech_wav.py`, `speech_discovery.py`, `remote_speech.py`, `api.py` (`/api/speech-server*`, engine `remote`),
 `web/speech_server.js`, `packaging/build.py speech`.
 
@@ -69,8 +69,8 @@ the entry "Máy chủ giọng nói (máy khác)" (engine `remote`). Names from t
 speech runtime. On first start it asks, then downloads the `speech-cpu` component (the same one the game PC
 offers) and the model; `--yes` skips the questions. The GPU engine is not in this package (the menu says so).
 Checked: the built exe downloaded both, loaded CPU-light, was found by name, paired and spoke over the LAN.
-Ubuntu: run from source with `uv` (`python -X utf8 -m lumi.speech_server_cli`), later a Linux build made on
-Linux (the packager cannot cross-build); the speech component needs Linux wheels of the runtime.
+Ubuntu: run from source with `deploy/linux/install.sh` (`ops/speech-server-linux.md`, checked on x86_64). No Linux
+binary: `components.json` is Windows-only, so one would have to bundle the runtime.
 
 ## Tests
 `tests/test_speech_server.py` (WAV, pairing and lock-out, server routes, client, address parsing, fallback rules, terminal

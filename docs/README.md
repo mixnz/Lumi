@@ -20,5 +20,6 @@ Read this file first. Open only what the task needs.
   - `modules/overlay.md` — subtitle drawn over the game, near the scanned region
   - `modules/speech.md` — TTS code to bring in, speech queue, speed-up rule
 - `ops/setup.md` — environment setup, run, tests
+- `ops/speech-server-linux.md` — install and run the speech server on Ubuntu (from source, systemd, firewall)
 - `ops/build.md` — portable package, port rule, release/update and server-mode notes
 - `plan/README.md` — roadmap and open items

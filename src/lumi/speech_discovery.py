@@ -33,11 +33,35 @@ class Announcer(Protocol):
     def stop(self) -> None: ...
 
 
-def preferred_address(addresses: list[str]) -> str:
-    """The address most likely to work from this network: a home/office LAN one before VPN or link-local ones."""
+def local_networks() -> list:
+    """The IPv4 networks this machine is attached to (empty when they cannot be listed)."""
+    import ipaddress
+
+    import ifaddr
+
+    networks = []
+    try:
+        for adapter in ifaddr.get_adapters():
+            for ip in adapter.ips:
+                if ip.is_IPv4 and isinstance(ip.ip, str):
+                    networks.append(ipaddress.ip_network(f"{ip.ip}/{ip.network_prefix}", strict=False))
+    except (OSError, ValueError):
+        pass
+    return networks
+
+
+def preferred_address(addresses: list[str], networks: list | None = None) -> str:
+    """The address most likely to work from here: one on a network this machine is on, then a home/office LAN
+    one, then VPN ones, link-local last."""
+    import ipaddress
 
     def rank(address: str) -> int:
         parts = address.split(".")
+        try:
+            if any(ipaddress.ip_address(address) in network for network in networks or []):
+                return -1
+        except ValueError:
+            pass
         if address.startswith(("192.168.", "10.")) or (address.startswith("172.") and parts[1].isdigit() and 16 <= int(parts[1]) <= 31):
             return 0
         return 2 if address.startswith("169.254.") else 1
@@ -68,6 +92,7 @@ class ZeroconfDiscovery:
                 names.discard(name)
 
         found: list[FoundServer] = []
+        networks = local_networks()
         zc = Zeroconf()
         try:
             browser = ServiceBrowser(zc, SERVICE_TYPE, Listener())
@@ -78,7 +103,7 @@ class ZeroconfDiscovery:
                 if info is None or not info.parsed_addresses():
                     continue
                 properties = info.properties
-                host = preferred_address(info.parsed_addresses())
+                host = preferred_address(info.parsed_addresses(), networks)
                 found.append(
                     FoundServer(
                         name=_text(properties.get(b"name")) or service.split(".")[0],

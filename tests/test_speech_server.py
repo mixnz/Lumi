@@ -359,3 +359,32 @@ def test_the_engine_tells_when_it_is_done_loading_or_failing():
 
     time.sleep(0.2)
     assert sorted(done) == ["failed", "ok"]
+
+
+def test_addresses_come_from_the_adapters_without_loopback_or_container_ones(monkeypatch):
+    import ifaddr
+
+    from lumi.speech_server_cli import lan_addresses
+
+    def adapter(name, *addresses):
+        ips = [type("Ip", (), {"ip": a, "is_IPv4": isinstance(a, str)})() for a in addresses]
+        return type("Adapter", (), {"nice_name": name, "ips": ips})()
+
+    monkeypatch.setattr(
+        ifaddr, "get_adapters",
+        lambda: [
+            adapter("lo", "127.0.0.1"), adapter("docker0", "172.17.0.1"), adapter("tailscale0", "100.100.1.1"),
+            adapter("Local Area Connection", "10.0.0.5", ("fe80::1", 0, 0)), adapter("eth1", "169.254.1.1"),
+        ],
+    )
+    assert lan_addresses() == ["10.0.0.5", "100.100.1.1"]
+
+
+def test_an_address_on_a_network_this_machine_is_on_wins():
+    import ipaddress
+
+    from lumi.speech_discovery import preferred_address
+
+    here = [ipaddress.ip_network("192.168.50.0/24")]
+    assert preferred_address(["10.77.0.1", "192.168.50.9", "100.1.1.1"], here) == "192.168.50.9"
+    assert preferred_address(["10.77.0.1", "192.168.1.9"], here) == "10.77.0.1"  # none shared: the usual order

@@ -54,17 +54,36 @@ def confirm_download(profile: str, ask: Callable[[str], str], assume_yes: bool) 
     return ask(f"The {profile} model is not downloaded. Download it now? [Y/n]: ").strip().lower() in ("", "y", "yes")
 
 
+VIRTUAL_ADAPTERS = ("docker", "br-", "veth", "virbr")  # container adapters are not reachable from the game PC
+
+
 def lan_addresses() -> list[str]:
-    """Addresses of this machine on the networks it is attached to (best effort)."""
+    """IPv4 addresses of this machine's network adapters, home/office LAN ones first.
+
+    Asked from the adapters, not from the host name: on Ubuntu the host name maps to 127.0.1.1.
+    """
+    import ifaddr
+
+    from lumi.speech_discovery import preferred_address
+
     found: list[str] = []
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            address = info[4][0]
-            if not address.startswith("127.") and address not in found:
-                found.append(address)
+        adapters = ifaddr.get_adapters()
     except OSError:
-        pass
-    return found
+        return found
+    for adapter in adapters:
+        if adapter.nice_name.lower().startswith(VIRTUAL_ADAPTERS):
+            continue
+        for ip in adapter.ips:
+            address = ip.ip
+            if ip.is_IPv4 and isinstance(address, str) and not address.startswith(("127.", "169.254.")) and address not in found:
+                found.append(address)
+    ordered: list[str] = []
+    while found:
+        best = preferred_address(found)
+        ordered.append(best)
+        found.remove(best)
+    return ordered
 
 
 SPEECH_COMPONENT = "speech-cpu"
