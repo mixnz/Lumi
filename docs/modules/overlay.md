@@ -1,0 +1,43 @@
+# Overlay
+
+Status: implemented (`overlay_model.py`, `overlay_render.py`, `overlay_window.py`, `overlay.py`, `overlay_config.py`).
+
+The in-game subtitle: each new Vietnamese line is drawn in a transparent, click-through window that
+stays on top, near the region it was read from. Works with a game in windowed or borderless mode;
+exclusive fullscreen hides it. Off by default.
+
+## Behaviour
+- Only the Vietnamese text. Lines with an error are not shown. Regions with the "subtitle" action
+  show too (they are not spoken).
+- Per region a stack of lines, the newest at the bottom. A new line fades in while rising a few
+  pixels and pushes the older ones up (slide 0.25 s). At most `lines` (2-5, default 2) stay; the
+  oldest beyond that is pushed up and fades out (0.45 s).
+- Each line hides on its own after `2.5 s + 0.06 s per character` (at most 12 s), so the older line
+  goes first and the last one stays alone. If a newer line ends first, the older one slides down.
+- Placement: just above the scanned region (older lines rise away from it, never over it); below
+  it when there is no room above; centred on the region, at least 40% of the captured area wide,
+  kept inside the area. A line wraps to at most two rows (cut with "…").
+- Region boxes become screen pixels from the capture source: a monitor is the whole monitor, a
+  window is its content area, read again for every frame so a moved window is followed.
+
+## Parts
+- `overlay_model.OverlayModel`: stacks, timing and animation as pure arithmetic (time is passed in).
+  `frame(now)` gives the rows to draw; `busy(now)` and `next_deadline(now)` say when to draw again.
+- `overlay_render.LineRenderer`: Pillow draws each line (rounded dark box, white text with outline,
+  Segoe UI for the Vietnamese letters); `place_box` and `box_width` do the placement.
+- `overlay_window.LayeredWindow`: ctypes window (`WS_EX_LAYERED|TRANSPARENT|TOPMOST|NOACTIVATE`)
+  fed with a premultiplied bitmap through `UpdateLayeredWindow`. Used from one thread only.
+- `overlay.SubtitleOverlay`: the worker thread; `show(region, text)` from any thread. It draws about
+  30 frames a second only while something moves and sleeps until the next hide time otherwise.
+  The window is created lazily; a failure is logged once and the overlay stays off.
+- `CaptureService.screen_boxes(region_name)` returns the region and area boxes in screen pixels.
+- `api.py` shows each `SubtitleEvent` through the overlay as well as the page.
+
+## Settings (`data/overlay.json`, `GET/PUT /api/overlay`)
+`enabled` (false), `lines` 2-5 (2), `font_size` 14-72 (28), `background` 0-100 percent (70); changes
+apply to the next line. Per machine, not per profile.
+
+## Tests
+`tests/test_overlay_model.py` (timing, push-up, eviction, independent hiding, slide down);
+`tests/test_overlay.py` (settings, service with a fake window, wrapping, placement, API, screen
+boxes). The real window is checked by hand: it shows over other windows and fades as described.

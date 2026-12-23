@@ -6,9 +6,7 @@
 const LOCAL_STATE_TEXT = { stopped: "Đang tắt", starting: "Đang nạp…", running: "Đang chạy", failed: "Lỗi" };
 
 function engineMessage(text, kind) {
-  const el = $("engine-message");
-  el.textContent = text || "";
-  el.className = "message" + (kind ? " " + kind : "");
+  showMessage($("engine-message"), text, kind);
 }
 
 function input(type, value, placeholder, label) {

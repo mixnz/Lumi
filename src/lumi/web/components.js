@@ -5,9 +5,7 @@
 let componentTimer = null;
 
 function componentMessage(text, kind) {
-  const el = $("component-message");
-  el.textContent = text || "";
-  el.className = "message" + (kind ? " " + kind : "");
+  showMessage($("component-message"), text, kind);
 }
 
 const COMPONENT_STATE = { missing: "Chưa cài", installing: "Đang tải…", ready: "Đã cài", failed: "Lỗi" };

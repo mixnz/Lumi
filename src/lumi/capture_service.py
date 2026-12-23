@@ -2,6 +2,7 @@
 
 import io
 import time
+from collections.abc import Callable
 
 from PIL import Image
 
@@ -76,6 +77,26 @@ class CaptureService:
 
     def regions(self) -> list[Region]:
         return list(self._regions)
+
+    def screen_boxes(
+        self, region_name: str, area_of: Callable[[str], tuple[int, int, int, int] | None] | None = None
+    ) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]] | None:
+        """``(region box, captured area box)`` in screen pixels for the region called ``region_name``.
+
+        ``None`` when there is no such region, nothing is captured, or the source cannot be placed.
+        """
+        region = next((r for r in self._regions if r.name == region_name), None)
+        source = self._grabber.source_id
+        if region is None or source is None:
+            return None
+        if area_of is None:
+            from lumi.capture.win32 import source_screen_area as area_of
+        area = area_of(source)
+        if area is None:
+            return None
+        left, top, right, bottom = area
+        box = crop_box(region, right - left, bottom - top)
+        return (left + box[0], top + box[1], left + box[2], top + box[3]), area
 
     def set_language(self, language: str) -> None:
         self._language = language

@@ -123,6 +123,19 @@
             </div>
           </section>
 
+          <section id="overlay-settings">
+            <h3>Phụ đề đè lên màn hình</h3>
+            <p class="hint-line">Hiện bản dịch tiếng Việt ngay phía trên ô quét (nằm dưới ô nếu hết chỗ), câu mới đẩy câu cũ lên và câu cũ tự mờ dần. Dùng được với game ở chế độ cửa sổ hoặc Borderless, không dùng được với Fullscreen độc quyền.</p>
+            <div class="row">
+              <label><input type="checkbox" id="overlay-enabled"> Bật</label>
+              <label>Số câu <input type="number" id="overlay-lines" min="2" max="5" step="1"></label>
+              <label>Cỡ chữ <input type="number" id="overlay-font" min="14" max="72" step="2"></label>
+              <label>Độ đậm nền (%) <input type="number" id="overlay-background" min="0" max="100" step="5"></label>
+              <button id="overlay-save">Lưu</button>
+              <span id="overlay-message" class="message" role="status"></span>
+            </div>
+          </section>
+
           <section id="cache">
             <h3>Bộ nhớ đệm bản dịch</h3>
             <p class="hint-line">Câu đã dịch được nhớ lại, câu lặp lại dùng ngay bản dịch cũ, nhanh và đỡ tốn API. Dòng nào được nhớ do ô “Cache” của dòng đó trong bảng mô hình dịch. Bản dịch nhớ không phụ thuộc các câu đứng trước nó.</p>

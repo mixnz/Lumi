@@ -19,7 +19,8 @@ textarea { width: 100%; resize: vertical; }
 .badge.ok { color: var(--ok); }
 .badge.bad { color: var(--bad); }
 .message { min-height: 1.4em; margin: .4rem 0; color: var(--bad); }
-.message.ok { color: var(--ok); }
+.message.ok { color: var(--ok); animation: flash .5s ease-out; }
+@keyframes flash { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 .hint-line { color: var(--muted); font-size: .85rem; margin: .25rem 0 .75rem; }
 .grow { flex: 1; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }

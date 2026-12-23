@@ -30,9 +30,7 @@ function fillProviderSelect(current) {
 }
 
 function profileMessage(text, kind) {
-  const el = $("p-message");
-  el.textContent = text || "";
-  el.className = "message" + (kind ? " " + kind : "");
+  showMessage($("p-message"), text, kind);
 }
 
 let activeProfile = null;

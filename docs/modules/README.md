@@ -8,4 +8,5 @@ Data flow: capture -> stabilize -> OCR -> clean/dedupe -> translate -> subtitle 
 - `ocr.md` — OCR engines, line locator, recognizer, preprocessing, cleanup and dedupe
 - `translation.md` — translator backends, providers, fixed words (never-translate, glossary)
 - `profiles.md` — saved setups: regions, glossary, never-translate words, translator, OCR timing
+- `overlay.md` — the subtitle drawn over the game, near the scanned region
 - `speech.md` — which TTS files to bring in, the speech queue and speed-up rule

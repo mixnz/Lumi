@@ -59,4 +59,4 @@ at a low rate so the user can see what is captured.
   provider and model, context lines, scan interval, settle time (`web/profiles.js`).
 - "Start reading the screen" turns on the OCR source for the captured source; a badge shows
   whether it runs and any OCR error.
-- The in-game overlay is a later, separate transparent window; not in phase 1.
+- The in-game subtitle is a separate transparent window (`modules/overlay.md`), switched on in Settings ("Phụ đề đè lên màn hình").

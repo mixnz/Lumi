@@ -20,8 +20,7 @@ async function saveDucking() {
     method: "PUT",
     body: { enabled: $("duck-enabled").checked, level: Number($("duck-level").value) },
   });
-  message.textContent = response.ok ? "Đã lưu." : await errorText(response, "Không lưu được.");
-  message.className = "message" + (response.ok ? " ok" : "");
+  showMessage(message, response.ok ? "Đã lưu." : await errorText(response, "Không lưu được."), response.ok ? "ok" : "");
   $("duck-level").disabled = !$("duck-enabled").checked;
 }
 
@@ -42,7 +41,39 @@ async function loadCache() {
 $("cache-clear").addEventListener("click", async () => {
   await api("/api/cache", { method: "DELETE" });
   await loadCache();
-  $("cache-message").textContent = "Đã xóa.";
+  showMessage($("cache-message"), "Đã xóa.", "ok");
 });
 $("nav-settings").addEventListener("click", loadCache);
 loadCache();
+
+/* ---------- subtitle drawn over the game ---------- */
+
+async function loadOverlay() {
+  const response = await api("/api/overlay");
+  if (!response.ok) return;
+  const data = await response.json();
+  $("overlay-enabled").checked = data.enabled;
+  $("overlay-lines").value = data.lines;
+  $("overlay-font").value = data.font_size;
+  $("overlay-background").value = data.background;
+}
+
+async function saveOverlay() {
+  const message = $("overlay-message");
+  const body = { enabled: $("overlay-enabled").checked };
+  try {
+    for (const [key, id, label] of [["lines", "overlay-lines", "Số câu"], ["font_size", "overlay-font", "Cỡ chữ"], ["background", "overlay-background", "Độ đậm nền"]]) {
+      body[key] = wholeNumber(id, label);
+    }
+  } catch (error) {
+    showMessage(message, error.message, "");
+    return;
+  }
+  const response = await api("/api/overlay", { method: "PUT", body });
+  showMessage(message, response.ok ? "Đã lưu." : await errorText(response, "Không lưu được."), response.ok ? "ok" : "");
+}
+
+$("overlay-save").addEventListener("click", saveOverlay);
+$("overlay-enabled").addEventListener("change", saveOverlay);
+$("nav-settings").addEventListener("click", loadOverlay);
+loadOverlay();

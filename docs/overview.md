@@ -22,7 +22,6 @@ Personal use first, one machine (hardware details in `AGENTS.local.md`).
 
 ## Non-goals (phase 1)
 - Audio capture and speech-to-text.
-- In-game subtitle overlay (subtitle shows in the app window only).
 - Browser or other-platform clients, accounts, public internet exposure.
 - Exclusive-fullscreen capture guarantees (use windowed or borderless).
 

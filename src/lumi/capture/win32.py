@@ -132,3 +132,24 @@ def list_windows() -> list[tuple[int, str, tuple[int, int], bool]]:
 
     user32.EnumWindows(callback_type(callback), 0)
     return found
+
+
+def source_screen_area(source_id: str) -> tuple[int, int, int, int] | None:
+    """Where the captured picture lies on screen, as ``(left, top, right, bottom)`` pixels.
+
+    A monitor is the whole monitor; a window is its content area. ``None`` if it is gone.
+    """
+    from lumi.capture.sources import parse_source_id
+
+    kind, number = parse_source_id(source_id)
+    if kind == "monitor":
+        monitors = list_monitors()
+        if not 1 <= number <= len(monitors):
+            return None
+        m = monitors[number - 1]
+        return m.left, m.top, m.left + m.width, m.top + m.height
+    geometry = window_geometry(number)
+    if geometry is None:
+        return None
+    (left, top), (width, height) = geometry.client_origin, geometry.client_size
+    return left, top, left + width, top + height

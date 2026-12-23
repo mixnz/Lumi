@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -28,10 +29,12 @@ from lumi.config import ENGINE_CHOICES, ConfigError, Settings
 from lumi.ducking import Ducker
 from lumi.engine_config import EngineConfigError, EngineConfigStore
 from lumi.engine_host import EngineBusyError, EngineHost
-from lumi.events import SkippedEvent
+from lumi.events import SkippedEvent, SubtitleEvent
 from lumi.hub import EventHub
 from lumi.local_llm import LocalLlm, LocalLlmError
 from lumi.languages import LANGUAGES, get_language
+from lumi.overlay import SubtitleOverlay
+from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
 from lumi.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
@@ -78,9 +81,24 @@ class EntryPatch(BaseModel):
     cache: bool | None = None
 
 
+def _real_overlay_window():
+    from lumi.capture.win32 import ensure_dpi_aware
+    from lumi.overlay_window import LayeredWindow
+
+    ensure_dpi_aware()
+    return LayeredWindow()
+
+
 class DuckingIn(BaseModel):
     enabled: bool
     level: int
+
+
+class OverlayIn(BaseModel):
+    enabled: bool
+    lines: int
+    font_size: int
+    background: int
 
 
 class ProfileCreate(BaseModel):
@@ -133,6 +151,7 @@ def create_app(
     local_llm: LocalLlm | None = None,
     ducker: Ducker | None = None,
     duck_config: DuckConfig | None = None,
+    overlay_window_factory: Callable[[], Any] | None = None,
 ) -> FastAPI:
     """``translator`` is the default translator; None builds it from the engine settings.
     ``translator_factory(provider, model)`` builds the translator a profile asks for; without
@@ -187,7 +206,15 @@ def create_app(
         capture = CaptureService(WindowsGrabber(), WindowsSourceLister(), EngineRegistry.default())
     hub = EventHub()
     router = SpeechRouter(hub.publish)
-    pipeline = Pipeline(default_holder["translator"], router, hub.publish, glossary={}, context_lines=3)
+    overlay_config = OverlayConfig(settings.data_dir / "overlay.json")
+    overlay = SubtitleOverlay(overlay_config, capture.screen_boxes, overlay_window_factory or _real_overlay_window)
+
+    def publish(event: object) -> None:
+        hub.publish(event)
+        if isinstance(event, SubtitleEvent) and not event.error and event.source:
+            overlay.show(event.source, event.vietnamese)
+
+    pipeline = Pipeline(default_holder["translator"], router, publish, glossary={}, context_lines=3)
     ocr_source = OcrSource(capture.grabber, capture.engines, pipeline.submit)
     translators: dict[tuple[str, str], Translator] = {}
 
@@ -319,11 +346,13 @@ def create_app(
     async def lifespan(app: FastAPI):
         hub.bind_loop(asyncio.get_running_loop())
         pipeline.start()
+        overlay.start()
         engine = settings.engine or voice_choice.get()
         if engine:
             host.load(engine)
         yield
         ocr_source.stop()
+        overlay.stop()
         pipeline.stop()
         router.detach()
         translation_cache.close()
@@ -489,6 +518,18 @@ def create_app(
             raise HTTPException(409, str(exc)) from None
 
     duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
+
+    @app.get("/api/overlay", dependencies=local_only)
+    def get_overlay() -> dict:
+        return asdict(overlay_config.get())
+
+    @app.put("/api/overlay", dependencies=local_only)
+    def put_overlay(body: OverlayIn) -> dict:
+        try:
+            overlay_config.save(OverlaySettings(body.enabled, body.lines, body.font_size, body.background))
+        except OverlayConfigError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return get_overlay()
 
     @app.get("/api/ducking", dependencies=local_only)
     def get_ducking() -> dict:
