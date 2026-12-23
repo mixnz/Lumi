@@ -22,8 +22,14 @@ components, translators).
   open (`lumi:sub-changed`) and when the active profile changed (`lumi:profile-changed`); it asks the page to
   reload after a save (`lumi:profile-saved`) and to copy or delete the profile (`lumi:profile-copy`,
   `lumi:profile-delete`; the page asks for the name or confirms).
-- Still plain JS: top bar, the profile list, regions editor and capture. Migrate next: the profile list and top
-  bar, the region canvas last.
+- The sidebar (profile list, settings entry), the top bar (Start/Stop and the six badges) and the start checklist
+  are React parts (`features/shell/`). They read the API themselves (watch status every 3 s, translators and
+  checklist facts every 2 s) and ask the page to act with events (`lumi:open-settings`, `lumi:open-profile`,
+  `lumi:profile-add`, `lumi:run-toggle`). What only the page knows is kept in `window.lumiPage` (`view`,
+  `capture`; `lib/pageState.ts`) and announced with `lumi:view-changed`, `lumi:capture-changed`,
+  `lumi:watch-changed`, so a part that mounts late still starts right.
+- Still plain JS: the regions editor and capture (preview, canvas, source list), the dock and its history, the
+  profile title and tab buttons. The region canvas goes last.
 
 ## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that

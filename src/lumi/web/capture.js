@@ -69,12 +69,11 @@ async function loadSources() {
 
 function showCaptureStatus(status, keepBadge = false) {
   capturing = status.running;
-  const badge = $("capture-status");
   // The badge belongs to the Start button: it only says whether the source is being captured to be read.
   if (!keepBadge) {
-    if (!status.running) setBadge(badge, "Chưa chụp", "");
-    else if (!status.frame) setBadge(badge, "Đang chờ khung hình… (mở lại cửa sổ nếu đang thu nhỏ)", "");
-    else setBadge(badge, "Đang chụp " + status.frame.width + "×" + status.frame.height, "ok");
+    const frame = status.frame ? { width: status.frame.width, height: status.frame.height } : null;
+    window.lumiPage = { ...window.lumiPage, capture: { running: status.running, frame } };
+    window.dispatchEvent(new CustomEvent("lumi:capture-changed"));
   }
   $("source-select").disabled = status.running;
   $("preview-box").classList.toggle("live", !!status.frame);

@@ -18,11 +18,6 @@ function showMessage(el, text, kind) {
   if (text && kind === "ok") messageTimers.set(el, setTimeout(() => { el.textContent = ""; el.className = "message"; }, 3500));
 }
 
-function setBadge(el, text, kind) {
-  el.textContent = text;
-  el.className = "badge" + (kind ? " " + kind : "");
-}
-
 function showSubtitle(event) {
   const vi = $("vi");
   if (event.error) {
@@ -50,32 +45,12 @@ function span(text, className) {
   return s;
 }
 
-const VOICE_LABELS = { "cpu-light": "CPU nhẹ (khuyên dùng)", cpu: "CPU chất lượng cao", gpu: "GPU (NVIDIA)", remote: "Máy chủ giọng nói (máy khác)" };
-const ENGINE_TEXT = { none: "Chưa nạp giọng", loading: "Đang nạp giọng…", ready: "Giọng sẵn sàng", failed: "Nạp giọng lỗi" };
-
-function showEngine(status) {
-  const kind = status.state === "ready" ? "ok" : status.state === "failed" ? "bad" : "";
-  let text = ENGINE_TEXT[status.state] || status.state;
-  if (status.profile && status.state !== "none") text += " (" + (VOICE_LABELS[status.profile] || status.profile) + ")";
-  setBadge($("engine-state"), text, kind);
-}
-
-function showSpeech(status) {
-  if (status.state === "speaking") {
-    setBadge($("speech-state"), "Đang đọc · chờ " + status.waiting + " · ×" + status.speed.toFixed(1), "ok");
-  } else {
-    setBadge($("speech-state"), "Rảnh", "");
-  }
-}
-
 function handle(event) {
   switch (event.type) {
     case "subtitle":
       showSubtitle(event);
       addHistory([span(event.english), span(event.error ? "— " + event.error : event.english === event.vietnamese ? "" : event.vietnamese, event.error ? "skipped" : "vi-line")]);
       break;
-    case "engine": showEngine(event); break;
-    case "speech": showSpeech(event); break;
     case "skipped":
       addHistory([span("Không đọc được: " + event.text, "skipped"), span(event.error, "skipped")]);
       break;
@@ -85,10 +60,8 @@ function handle(event) {
 let socket;
 function connect() {
   socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  socket.onopen = () => setBadge($("connection"), "Đã kết nối", "ok");
   socket.onmessage = (m) => handle(JSON.parse(m.data));
   socket.onclose = () => {
-    setBadge($("connection"), "Mất kết nối", "bad");
     setTimeout(connect, 1500);
   };
 }
@@ -107,9 +80,6 @@ async function send() {
 }
 
 async function init() {
-  const status = await (await fetch("/api/status")).json();
-  showEngine(status.engine);
-  showSpeech({ state: "idle" });
   connect();
 }
 

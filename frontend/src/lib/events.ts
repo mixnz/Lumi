@@ -13,6 +13,8 @@ export class EventStream {
   private handlers = new Map<string, Set<Handler>>();
   private reconnects = new Set<() => void>();
   private opened = false;
+  private statusHandlers = new Set<(connected: boolean) => void>();
+  connected = false;
 
   constructor(
     private readonly open: () => SocketLike,
@@ -35,11 +37,25 @@ export class EventStream {
     return () => this.reconnects.delete(handler);
   }
 
+  /** Calls ``handler`` with true when the connection opens and false when it is lost; also once now. */
+  onStatus(handler: (connected: boolean) => void): () => void {
+    this.connect();
+    this.statusHandlers.add(handler);
+    handler(this.connected);
+    return () => this.statusHandlers.delete(handler);
+  }
+
+  private setConnected(connected: boolean): void {
+    this.connected = connected;
+    this.statusHandlers.forEach((handler) => handler(connected));
+  }
+
   private connect(): void {
     if (this.socket) return;
     const socket = this.open();
     this.socket = socket;
     socket.onopen = () => {
+      this.setConnected(true);
       if (this.opened) this.reconnects.forEach((handler) => handler());
       this.opened = true;
     };
@@ -54,6 +70,7 @@ export class EventStream {
     };
     socket.onclose = () => {
       this.socket = null;
+      this.setConnected(false);
       setTimeout(() => this.connect(), this.retryMs);
     };
   }

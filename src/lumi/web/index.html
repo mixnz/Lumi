@@ -9,31 +9,12 @@
 </head>
 <body>
   <div id="app">
-    <aside id="sidebar">
-      <h1>Lumi</h1>
-      <div class="side-title">Game / App</div>
-      <ul id="profile-list"></ul>
-      <button id="profile-add" class="side-add">+ Thêm</button>
-      <div class="spacer"></div>
-      <button id="nav-settings" class="side-item">⚙ Thiết lập</button>
-    </aside>
+    <div data-island="sidebar"></div>
 
     <div id="content">
-      <header id="topbar">
-        <button id="run-toggle" class="primary big">▶ Bắt đầu</button>
-        <span id="watch-status" class="badge">Không đọc</span>
-        <span id="capture-status" class="badge">Chưa chụp</span>
-        <span class="grow"></span>
-        <span id="engine-state" class="badge" title="Giọng đọc">…</span>
-        <span id="translator-state" class="badge" title="Engine dịch">…</span>
-        <span id="speech-state" class="badge">…</span>
-        <span id="connection" class="badge">…</span>
-      </header>
+      <div data-island="topbar"></div>
 
-      <section id="banner" class="banner" hidden>
-        <strong>Cần làm trước khi dùng:</strong>
-        <ol id="start-steps"></ol>
-      </section>
+      <div data-island="banner"></div>
 
       <main>
         <div id="view-profile">

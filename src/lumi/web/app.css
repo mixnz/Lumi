@@ -120,3 +120,6 @@ summary { cursor: pointer; color: var(--accent); padding: .3rem 0; }
 .hotkey-input.recording { outline: 2px solid var(--ok); }
 .region-line select.mode { flex: 0 0 7.5rem; }
 
+
+/* A React part adds no box of its own: the element it renders is the one the layout styles. */
+[data-island] { display: contents; }

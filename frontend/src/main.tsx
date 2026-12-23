@@ -9,6 +9,9 @@ import { EnginesCard } from "./features/engines/EnginesCard";
 import { HotkeysCard } from "./features/hotkeys/HotkeysCard";
 import { OverlayCard } from "./features/overlay/OverlayCard";
 import { ProfileSettings } from "./features/profile/ProfileSettings";
+import { Sidebar } from "./features/shell/Sidebar";
+import { StartBanner } from "./features/shell/StartBanner";
+import { TopBar } from "./features/shell/TopBar";
 import { SpeechServerCard } from "./features/speechServer/SpeechServerCard";
 import { VoiceCard } from "./features/voice/VoiceCard";
 
@@ -23,6 +26,9 @@ const ISLANDS: Record<string, ComponentType> = {
   components: ComponentsCard,
   engines: EnginesCard,
   "profile-settings": ProfileSettings,
+  sidebar: Sidebar,
+  topbar: TopBar,
+  banner: StartBanner,
 };
 
 document.querySelectorAll<HTMLElement>("[data-island]").forEach((element) => {

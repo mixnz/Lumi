@@ -2,18 +2,16 @@
 // Profiles (separate settings per setup) and the screen-reading switch.
 // Uses `$` from app.js and `api`, `errorText`, `loadRegions` from capture.js.
 
-let engineInfo = { translators: [], entries: [], ocr: {} };
-
-// The translators list is edited by the React part; this page only needs it for the top-bar count, and reloads it when that part says it changed.
-async function loadEngines() {
-  const response = await api("/api/engines");
-  if (!response.ok) return;
-  engineInfo = await response.json();
-}
-
-window.addEventListener("lumi:engines-changed", loadEngines);
 window.addEventListener("lumi:components-changed", () => loadSources()); // the OCR engine list may have changed
 window.addEventListener("lumi:profile-saved", loadProfiles);
+window.addEventListener("lumi:profile-add", () => createProfile(false));
+window.addEventListener("lumi:run-toggle", runToggle);
+window.addEventListener("lumi:open-profile", (event) => {
+  const { id, regions: openRegions } = event.detail || {};
+  showProfileView();
+  if (openRegions) showSub("regions");
+  if (id && id !== activeProfileId) switchProfile(id);
+});
 window.addEventListener("lumi:profile-copy", () => createProfile(true));
 window.addEventListener("lumi:profile-delete", deleteProfile);
 
@@ -25,22 +23,6 @@ let activeProfile = null;
 let profileList = [];
 let activeProfileId = "";
 
-function renderProfileList() {
-  const watching = $("run-toggle").classList.contains("running");
-  $("profile-list").replaceChildren(...profileList.map((p) => {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.textContent = p.name;
-    button.title = p.name;
-    const current = p.id === activeProfileId && !settingsOpen();
-    if (current) button.setAttribute("aria-current", "true");
-    if (p.id === activeProfileId && watching) button.className = "running";
-    button.addEventListener("click", () => { showProfileView(); if (p.id !== activeProfileId) switchProfile(p.id); });
-    item.append(button);
-    return item;
-  }));
-}
-
 function showProfile(profile) {
   activeProfile = profile;
   $("profile-title").textContent = profile.name;
@@ -51,7 +33,6 @@ async function loadProfiles() {
   const data = await (await api("/api/profiles")).json();
   profileList = data.profiles;
   activeProfileId = data.active;
-  renderProfileList();
   const profile = await (await api("/api/profile")).json();
   showProfile(profile);
   window.dispatchEvent(new CustomEvent("lumi:profile-changed"));  // the React forms read the profile again
@@ -106,17 +87,10 @@ async function deleteProfile() {
   await loadProfiles();
 }
 
+// The badge and the Start button are drawn by the React part; it is told to look again.
 async function showWatch() {
   refreshCaptureStatus();
-  const status = await (await api("/api/watch")).json();
-  const badge = $("watch-status");
-  badge.textContent = status.error ? "Lỗi OCR: " + status.error : status.watching ? "Đang đọc màn hình" : "Không đọc";
-  badge.className = "badge" + (status.error ? " bad" : status.watching ? " ok" : "");
-  const button = $("run-toggle");
-  button.textContent = status.watching ? "■ Dừng" : "▶ Bắt đầu";
-  button.classList.toggle("running", status.watching);
-  renderProfileList();
-  return status;
+  window.dispatchEvent(new CustomEvent("lumi:watch-changed"));
 }
 
 async function stopRun() {
@@ -155,9 +129,6 @@ async function runToggle() {
 }
 
 async function initProfiles() {
-  $("profile-add").addEventListener("click", () => createProfile(false));
-  $("run-toggle").addEventListener("click", runToggle);
-  await loadEngines();
   await loadProfiles();
   setInterval(showWatch, 3000);
 }
