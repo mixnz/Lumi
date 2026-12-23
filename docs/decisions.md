@@ -100,3 +100,4 @@ decided by (owner / author).
 - A profile is one game or app: it holds the capture source and the regions, so each has its own subtitle area. Owner decided.
 - UI is a sidebar of profiles (one per game or app) with one Start button and an always-visible subtitle dock; general settings are one page; regions are edited in place (move, resize). Owner decided.
 - Regions can be `manual`: read only for N seconds after a hotkey (default `Ctrl+Alt+[` cycles, `Ctrl+Alt+]` scans, user can rebind); auto regions rest during a scan. Reason: help boxes appear between dialogue lines and need no constant reading. Owner decided.
+- Speech server: a separate terminal program (CPU-light first, GPU/CPU selectable, Ubuntu later), paired by a 6-digit code, found by mDNS with manual address as fallback; the game PC never loads a speech model because of it, and uses an already loaded local engine only as a fallback. Owner decided Design approved 2026-12-23.

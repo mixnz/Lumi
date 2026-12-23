@@ -1,0 +1,127 @@
+"""Finding speech servers on the local network (mDNS / DNS-SD, service ``_lumi-speech._tcp.local.``).
+
+The server announces itself; the game PC browses for a few seconds when the user asks. Both sides sit
+behind small interfaces so tests use fakes. ``zeroconf`` is imported only when it is used.
+"""
+
+import logging
+import socket
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+logger = logging.getLogger(__name__)
+
+SERVICE_TYPE = "_lumi-speech._tcp.local."
+BROWSE_SECONDS = 3.0
+
+
+@dataclass(frozen=True)
+class FoundServer:
+    name: str
+    address: str  # host:port, ready for ``normalize_address``
+    profile: str
+
+
+class Discovery(Protocol):
+    def browse(self, seconds: float = BROWSE_SECONDS) -> list[FoundServer]: ...
+
+
+class Announcer(Protocol):
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+def preferred_address(addresses: list[str]) -> str:
+    """The address most likely to work from this network: a home/office LAN one before VPN or link-local ones."""
+
+    def rank(address: str) -> int:
+        parts = address.split(".")
+        if address.startswith(("192.168.", "10.")) or (address.startswith("172.") and parts[1].isdigit() and 16 <= int(parts[1]) <= 31):
+            return 0
+        return 2 if address.startswith("169.254.") else 1
+
+    return min(addresses, key=rank)
+
+
+def _text(value: bytes | str | None) -> str:
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else (value or "")
+
+
+class ZeroconfDiscovery:
+    """Browses the network for ``seconds`` and returns the servers that answered."""
+
+    def browse(self, seconds: float = BROWSE_SECONDS) -> list[FoundServer]:
+        from zeroconf import ServiceBrowser, Zeroconf
+
+        names: set[str] = set()
+
+        class Listener:
+            def add_service(self, zc, type_, name):
+                names.add(name)
+
+            def update_service(self, zc, type_, name):
+                names.add(name)
+
+            def remove_service(self, zc, type_, name):
+                names.discard(name)
+
+        found: list[FoundServer] = []
+        zc = Zeroconf()
+        try:
+            browser = ServiceBrowser(zc, SERVICE_TYPE, Listener())
+            time.sleep(seconds)
+            browser.cancel()
+            for service in sorted(names):
+                info = zc.get_service_info(SERVICE_TYPE, service, timeout=1000)
+                if info is None or not info.parsed_addresses():
+                    continue
+                properties = info.properties
+                host = preferred_address(info.parsed_addresses())
+                found.append(
+                    FoundServer(
+                        name=_text(properties.get(b"name")) or service.split(".")[0],
+                        address=f"{host}:{info.port}",
+                        profile=_text(properties.get(b"profile")),
+                    )
+                )
+        finally:
+            zc.close()
+        return found
+
+
+class ZeroconfAnnouncer:
+    """Announces the server on the network until ``stop()``. Failing to announce never stops the server."""
+
+    def __init__(self, name: str, port: int, profile: str, addresses: list[str]) -> None:
+        self._name, self._port, self._profile, self._addresses = name, port, profile, addresses
+        self._zc = None
+        self._info = None
+
+    def start(self) -> None:
+        try:
+            from zeroconf import ServiceInfo, Zeroconf
+
+            label = "".join(ch for ch in self._name if ch.isalnum() or ch in "-_ ") or "lumi-speech"
+            self._info = ServiceInfo(
+                SERVICE_TYPE,
+                f"{label}.{SERVICE_TYPE}",
+                addresses=[socket.inet_aton(address) for address in self._addresses],
+                port=self._port,
+                properties={"name": self._name, "profile": self._profile},
+            )
+            self._zc = Zeroconf()
+            self._zc.register_service(self._info)
+        except Exception as exc:  # noqa: BLE001 - a network without multicast must not stop the server
+            logger.warning("Could not announce the server on the network (%s); use its address by hand", exc)
+            self._zc = None
+
+    def stop(self) -> None:
+        if self._zc is None:
+            return
+        try:
+            self._zc.unregister_service(self._info)
+        finally:
+            self._zc.close()
+            self._zc = None

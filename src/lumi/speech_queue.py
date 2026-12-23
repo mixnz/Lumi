@@ -113,14 +113,14 @@ class SpeechQueue:
                 logger.warning("Speech synthesis failed", exc_info=True)
                 self._skip(text, str(exc))
                 continue
-            self._ready.put((text, audio))
+            self._ready.put((text, audio, int(self._synth.sample_rate)))  # read now: a fallback engine may change it
 
     def _play_loop(self) -> None:
         while True:
             item = self._ready.get()
             if item is None:
                 return
-            text, audio = item
+            text, audio, rate = item
             with self._lock:
                 self._pending -= 1
                 waiting = self._pending
@@ -128,15 +128,15 @@ class SpeechQueue:
             speed = speed_for_waiting(waiting, self._step, self._cap)
             if speed > 1.0:
                 try:
-                    audio = self._stretch(audio, self._synth.sample_rate, speed)
+                    audio = self._stretch(audio, rate, speed)
                 except Exception:
                     logger.warning("Speed change failed, speaking at normal speed", exc_info=True)
                     speed = 1.0
             self._on_status(SpeechStatus("speaking", waiting, round(speed, 3)))
             self._ducker.engage()  # the other programs fade down while the line starts
-            self._on_line(text, "started", len(audio) / self._synth.sample_rate)
+            self._on_line(text, "started", len(audio) / rate)
             try:
-                self._player.play(audio, self._synth.sample_rate)
+                self._player.play(audio, rate)
                 self._on_line(text, "finished", 0.0)
             except Exception as exc:
                 logger.warning("Audio playback failed", exc_info=True)

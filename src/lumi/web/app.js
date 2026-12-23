@@ -50,7 +50,7 @@ function span(text, className) {
   return s;
 }
 
-const VOICE_LABELS = { "cpu-light": "CPU nhẹ (khuyên dùng)", cpu: "CPU chất lượng cao", gpu: "GPU (NVIDIA)" };
+const VOICE_LABELS = { "cpu-light": "CPU nhẹ (khuyên dùng)", cpu: "CPU chất lượng cao", gpu: "GPU (NVIDIA)", remote: "Máy chủ giọng nói (máy khác)" };
 const ENGINE_TEXT = { none: "Chưa nạp giọng", loading: "Đang nạp giọng…", ready: "Giọng sẵn sàng", failed: "Nạp giọng lỗi" };
 
 function showEngine(status) {
@@ -124,7 +124,7 @@ async function loadEngine() {
 async function init() {
   const status = await (await fetch("/api/status")).json();
   const select = $("engine-select");
-  for (const profile of status.profiles) select.add(new Option(VOICE_LABELS[profile] || profile, profile));
+  for (const profile of [...status.profiles, "remote"]) select.add(new Option(VOICE_LABELS[profile] || profile, profile));
   if (status.profiles.includes("cpu-light")) select.value = "cpu-light";  // runs on every PC
   showEngine(status.engine);
   showSpeech({ state: "idle" });

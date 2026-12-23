@@ -44,6 +44,10 @@ from lumi.pipeline import Pipeline
 from lumi.providers import UnconfiguredTranslator, build_translator, provider_status
 from lumi.profiles import Profile, ProfileError, ProfileManager, ProfileStore
 from lumi.regions import RegionError, regions_from_data
+from lumi.remote_speech import (
+    FallbackSynthesizer, RemoteConfigStore, RemoteSpeechError, RemoteSynthesizer, fetch_info, pair_with,
+)
+from lumi.speech_discovery import Discovery, ZeroconfDiscovery
 from lumi.voice_choice import VoiceChoice
 from lumi.speech_queue import AudioPlayer, SpeechQueue
 from lumi.translator import TranslationError, Translator
@@ -61,6 +65,14 @@ class TextIn(BaseModel):
 
 class SpeechEngineIn(BaseModel):
     profile: str
+
+
+class SpeechPairIn(BaseModel):
+    address: str
+    code: str
+
+
+REMOTE_ENGINE = "remote"  # the speech engine of a paired speech server instead of one on this PC
 
 
 class SourceIn(BaseModel):
@@ -168,6 +180,10 @@ def create_app(
     duck_config: DuckConfig | None = None,
     overlay_window_factory: Callable[[], Any] | None = None,
     hotkeys_factory: Callable[[Callable[[str], None]], Any] | None = None,
+    remote_synth_factory: Callable[[Any], Any] | None = None,
+    pair_func: Callable[[str, str], Any] | None = None,
+    discovery: Discovery | None = None,
+    info_func: Callable[[str], dict] | None = None,
 ) -> FastAPI:
     """``translator`` is the default translator; None builds it from the engine settings.
     ``translator_factory(provider, model)`` builds the translator a profile asks for; without
@@ -337,7 +353,22 @@ def create_app(
         except ProfileError as exc:
             raise HTTPException(404 if str(exc) == "Unknown profile." else 400, str(exc)) from exc
 
-    voice_choice = VoiceChoice(settings.data_dir / "voice.json", tuple(ENGINE_CHOICES))
+    voice_choice = VoiceChoice(settings.data_dir / "voice.json", (*ENGINE_CHOICES, REMOTE_ENGINE))
+    remote_store = RemoteConfigStore(settings.data_dir / "speech_remote.json")
+    loaded_local: dict[str, object | None] = {"engine": None}  # a local engine that is loaded stays the fallback of the server
+
+    def build_engine(profile: str):
+        if profile != REMOTE_ENGINE:
+            loaded_local["engine"] = None  # the previous local engine is dropped, not kept beside the new one
+            loaded_local["engine"] = engine_factory(profile)
+            return loaded_local["engine"]
+        config = remote_store.get()
+        if config is None:
+            raise RuntimeError("No speech server is paired. Pair one in the settings first.")
+        remote = (remote_synth_factory or RemoteSynthesizer)(config)
+        synthesizer = FallbackSynthesizer(remote, lambda: loaded_local["engine"])  # never loads a model itself
+        synthesizer.list_preset_voices()  # checks the token and that the server is ready
+        return synthesizer
 
     def on_ready(synthesizer, profile: str) -> None:
         voice_choice.set(profile)  # loaded again at the next start
@@ -357,7 +388,7 @@ def create_app(
         router.attach(queue)
 
     host = EngineHost(
-        engine_factory,
+        build_engine,
         on_ready=on_ready,
         on_unload=router.detach,
         on_change=lambda status: hub.publish({"type": "engine", **status}),
@@ -434,13 +465,70 @@ def create_app(
 
     @app.post("/api/engine", status_code=202, dependencies=local_only)
     def post_engine(body: SpeechEngineIn) -> dict:
-        if body.profile not in ENGINE_CHOICES:
+        if body.profile not in (*ENGINE_CHOICES, REMOTE_ENGINE):
             raise HTTPException(400, f"Unknown engine {body.profile!r}.")
         try:
             host.load(body.profile)
         except EngineBusyError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"loading": body.profile}
+
+    def speech_server_view() -> dict:
+        config = remote_store.get()
+        return {
+            "paired": config is not None,
+            "name": config.name if config else None,
+            "url": config.url if config else None,
+            "active": host.status()["profile"] == REMOTE_ENGINE,
+        }
+
+    @app.get("/api/speech-server", dependencies=local_only)
+    def get_speech_server() -> dict:
+        return speech_server_view()
+
+    @app.post("/api/speech-server/pair", dependencies=local_only)
+    def post_speech_server_pair(body: SpeechPairIn) -> dict:
+        try:
+            config = (pair_func or pair_with)(body.address, body.code)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except RemoteSpeechError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        remote_store.save(config)
+        return speech_server_view()
+
+    @app.get("/api/speech-server/discover", dependencies=local_only)
+    def get_speech_server_discover() -> list[dict]:
+        """Speech servers announcing themselves on this network (listens for a few seconds)."""
+        try:
+            found = (discovery or ZeroconfDiscovery()).browse()
+        except Exception as exc:  # noqa: BLE001 - no network or no multicast: the user types the address instead
+            logger.warning("Looking for speech servers failed: %s", exc)
+            found = []
+        return [{"name": item.name, "address": item.address, "profile": item.profile} for item in found]
+
+    @app.get("/api/speech-server/status", dependencies=local_only)
+    def get_speech_server_status(address: str = "") -> dict:
+        """Whether a server answers and what it is doing; no ``address`` means the paired one."""
+        config = remote_store.get()
+        target = address or (config.url if config else "")
+        if not target:
+            raise HTTPException(400, "No server address.")
+        try:
+            info = (info_func or fetch_info)(target)
+        except (RemoteSpeechError, ValueError) as exc:
+            return {"reachable": False, "error": str(exc)}
+        return {
+            "reachable": True, "name": info.get("name"), "profile": info.get("profile"),
+            "state": info.get("state"), "error": info.get("error"),
+        }
+
+    @app.delete("/api/speech-server", dependencies=local_only)
+    def delete_speech_server() -> dict:
+        if host.status()["profile"] == REMOTE_ENGINE:
+            router.detach()  # lines are reported as skipped until another engine is chosen
+        remote_store.clear()
+        return speech_server_view()
 
     @app.get("/api/glossary")
     def get_glossary() -> dict:

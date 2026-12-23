@@ -13,6 +13,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "soundfile",
+    "zeroconf",
     "sounddevice",
     "pillow",
     "pycaw; sys_platform == 'win32'",

@@ -1,6 +1,8 @@
 """Build the portable Windows package: ``python packaging/build.py``.
 
 Output: ``dist/Lumi/`` (run ``Lumi.exe``) and ``dist/Lumi-<version>-win64.zip``.
+``python packaging/build.py speech`` builds the speech server for another PC instead:
+``dist/LumiSpeech/`` (run ``LumiSpeech.exe``) and ``dist/LumiSpeech-<version>-win64.zip``.
 One small package: Lumi without the speech runtime and the text-recognition model. Those are
 optional components that Lumi downloads when the user asks (``src/lumi/components.py``);
 run ``python packaging/components.py`` first so that ``components.json`` is current.
@@ -34,7 +36,57 @@ EXCLUDE = [
 USER_FOLDERS = ("data", "components", "models")
 
 
+SPEECH_EXCLUDE = [
+    name for name in EXCLUDE if name not in ("huggingface_hub", "tokenizers")
+] + ["PIL", "sounddevice", "windows_capture", "winrt", "pycaw", "comtypes"]
+SPEECH_COLLECT_ALL = ["soundfile", "zeroconf"]
+SPEECH_HIDDEN = [name for name in HIDDEN if name != "lumi.ducking_windows"]
+
+
+def build_speech() -> None:
+    """The speech server: a small console program; its engine is downloaded on first start."""
+    dist, work = ROOT / "dist", ROOT / "build"
+    keep = ROOT / "dist-keep"
+    shutil.rmtree(keep, ignore_errors=True)
+    for name in USER_FOLDERS:
+        if (dist / "LumiSpeech" / name).is_dir():
+            keep.mkdir(exist_ok=True)
+            shutil.move(str(dist / "LumiSpeech" / name), str(keep / name))
+    args = [
+        str(ROOT / "packaging" / "speech_entry.py"),
+        "--name", "LumiSpeech", "--distpath", str(dist), "--workpath", str(work / "speech"), "--specpath", str(work),
+        "--noconfirm", "--clean", "--paths", str(ROOT / "src"),
+        "--add-data", f"{ROOT / 'src' / 'lumi' / 'components.json'};lumi",
+    ]
+    for name in SPEECH_COLLECT_ALL:
+        args += ["--collect-all", name]
+    for name in SPEECH_HIDDEN:
+        args += ["--hidden-import", name]
+    for name in SPEECH_EXCLUDE:
+        args += ["--exclude-module", name]
+    PyInstaller.__main__.run(args)
+    target = dist / "LumiSpeech"
+    for name in USER_FOLDERS:
+        if (keep / name).is_dir():
+            shutil.move(str(keep / name), str(target / name))
+    shutil.rmtree(keep, ignore_errors=True)
+    (target / "README.txt").write_text(
+        (ROOT / "packaging" / "README-speech.txt").read_text(encoding="utf-8").replace("{version}", __version__),
+        encoding="utf-8",
+        newline="\n",
+    )
+    archive = dist / f"LumiSpeech-{__version__}-win64.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for path in sorted(target.rglob("*")):
+            if path.is_file() and path.relative_to(target).parts[0] not in USER_FOLDERS:
+                zf.write(path, Path("LumiSpeech") / path.relative_to(target))
+    print(f"Built {archive} ({archive.stat().st_size / 2**20:.0f} MiB)")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["speech"]:
+        build_speech()
+        return
     dist, work = ROOT / "dist", ROOT / "build"
     keep = ROOT / "dist-keep"  # outside build/ and dist/, which PyInstaller cleans
     shutil.rmtree(keep, ignore_errors=True)

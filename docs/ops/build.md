@@ -1,7 +1,8 @@
 # Build and run the package
 
 Status: portable Windows package and optional components implemented (`packaging/`,
-`src/lumi/components.py`). Updater and server package are noted below, not built.
+`src/lumi/components.py`). The speech server package (`python packaging/build.py speech`, see `modules/speech-server.md`) is built;
+the updater is noted below, not built.
 
 ## What the user gets
 One small zip with one folder. No installer: unzip anywhere and run `Lumi.exe`.
