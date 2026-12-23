@@ -52,6 +52,7 @@ def main() -> None:
         "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'lumi' / 'web'};lumi/web",
         "--add-data", f"{ROOT / 'src' / 'lumi' / 'components.json'};lumi",
+        "--add-data", f"{ROOT / 'src' / 'lumi' / 'ocr' / 'words_en.txt'};lumi/ocr",
     ]
     for name in COLLECT_ALL:
         args += ["--collect-all", name]

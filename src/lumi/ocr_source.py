@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 
 from lumi.languages import DEFAULT_LANGUAGE, get_language
-from lumi.ocr.consensus import Deduper
+from lumi.ocr.consensus import Deduper, collapse_repeats
 from lumi.ocr.engines import OcrUnavailableError
 from lumi.ocr.reader import read_region
 from lumi.ocr.tracker import RegionTracker
@@ -27,6 +27,7 @@ class _Watched:
         self.tracker = RegionTracker(stable_s=stable_s)
         self.deduper = Deduper(threshold=0.9, memory=5)
         self.blank_since: float | None = None
+        self.last_noise = ""
         self.has_text = False  # the last read found real text: look at the screen faster
 
 
@@ -85,8 +86,13 @@ class OcrSource:
 
     def _read(self, item: _Watched, rgb, box, now: float) -> int:
         engine = self._engines.get(item.region.engine, self._language.code)
-        text = self._language.clean(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1)), self._keep)
+        text = self._language.clean(
+            collapse_repeats(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))), self._keep
+        )
         self._error = None
+        if text and not self._language.is_real(text, self._keep):
+            self._note_noise(item, text)
+            text = ""
         if not text:
             item.has_text = False
             # A single empty read is often a flicker of the picture behind the text, not the end of
@@ -102,6 +108,12 @@ class OcrSource:
             return 0
         self._submit(text, item.region.action == "speak", item.region.name)
         return 1
+
+    @staticmethod
+    def _note_noise(item: _Watched, text: str) -> None:
+        if text != item.last_noise:  # say it once per different text, not at every poll
+            logger.info("Dropped %r in %s: no real word", text, item.region.name)
+        item.last_noise = text
 
     def _report(self, exc: Exception) -> None:
         message = str(exc) or type(exc).__name__

@@ -58,3 +58,21 @@ class Deduper:
 
     def clear(self) -> None:
         self._recent.clear()
+
+
+MIN_REPEAT_WORDS = 3  # "No, no." can be said twice on purpose; a whole sentence twice is a misread
+
+
+def collapse_repeats(text: str) -> str:
+    """``"A b c. A b c."`` -> ``"A b c."``: a text that is one run of words said twice or more in a row.
+
+    Words are compared ignoring case and punctuation, so a second copy read slightly differently still counts.
+    """
+    words = text.split()
+    keys = [re.sub(r"\W+", "", word).casefold() for word in words]
+    count = len(words)
+    for size in range(MIN_REPEAT_WORDS, count // 2 + 1):
+        if count % size == 0 and all(keys[i] == keys[i % size] for i in range(count)):
+            return " ".join(words[:size])
+    return text
+

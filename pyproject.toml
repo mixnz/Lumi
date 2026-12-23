@@ -47,4 +47,4 @@ version = {attr = "lumi.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-lumi = ["web/*", "components.json"]
+lumi = ["web/*", "components.json", "ocr/words_en.txt"]

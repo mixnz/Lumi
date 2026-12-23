@@ -96,6 +96,16 @@ The profile's `source_language` (`en` default, `vi`) chooses:
   stay as read. Vietnamese: no change;
 - whether the line is translated: `vi` is read-only, shown and spoken as read, no translator.
 
+## Noise filter (`ocr/vocabulary.py`)
+Grass, rocks and edges make an engine invent letters ("MIXXADNX", "AMN", "WA"). After the language
+tidy step, a reading is kept only when it holds a real word (`Language.is_real`; English: about
+43,000 common words in `ocr/words_en.txt`, from the SCOWL database, licence in the file header):
+one known word of 3+ letters, or most of a short line known, or a lone interjection ("No.", "Oh!").
+Words of the profile's never-translate list and glossary always count. A dropped reading is treated
+as an empty one (it does not count as text on screen) and logged once per different text.
+A sentence read twice in a row ("A b c. A b c.") is collapsed to one (`consensus.collapse_repeats`).
+Vietnamese has no word list yet, so nothing is dropped there.
+
 ## Cleanup and dedupe
 - Join wrapped lines, collapse spaces. Text with fewer than 2 letters is noise and is ignored.
 - Per region, `Deduper(threshold=0.9, memory=5)`: a line is ignored when, normalized (lowercase,

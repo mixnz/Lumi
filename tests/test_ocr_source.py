@@ -187,3 +187,17 @@ def test_the_fast_interval_is_validated_and_never_slower_than_the_normal_one():
         source.configure([SUB], poll_ms=250, stable_ms=100, fast_poll_ms=0)
     source.configure([SUB], poll_ms=100, stable_ms=100, fast_poll_ms=500)
     assert source._fast_poll_s == 0.1
+
+
+def test_a_sentence_read_twice_in_a_row_is_one_line_and_does_not_come_back():
+    from lumi.ocr.consensus import collapse_repeats
+
+    assert collapse_repeats("Arise now, ye Tarnished. Arise now, ye Tarnished.") == "Arise now, ye Tarnished."
+    assert collapse_repeats("Arise now ye Tarnished Arise now, ye tarnished. Arise now, ye Tarnished.") == "Arise now ye Tarnished"
+    assert collapse_repeats("No, no.") == "No, no."
+    assert collapse_repeats("Go home. Go away.") == "Go home. Go away."
+    source, grabber, engine, lines = make(text="Arise now, ye Tarnished. Arise now, ye Tarnished.")
+    t = _settle(source, grabber, 120, 0.0)
+    engine.text = "Arise now, ye Tarnished."
+    _settle(source, grabber, 200, t)
+    assert [l[0] for l in lines] == ["Arise now, ye Tarnished."]

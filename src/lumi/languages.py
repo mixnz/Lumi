@@ -56,6 +56,16 @@ def clean_plain(text: str, keep: Iterable[str] = ()) -> str:
     return text
 
 
+def real_english(text: str, keep: Iterable[str] = ()) -> bool:
+    from lumi.ocr.vocabulary import english_words, has_real_word
+
+    return has_real_word(text, english_words(), keep)
+
+
+def any_text(text: str, keep: Iterable[str] = ()) -> bool:
+    return True  # no word list for this language yet
+
+
 @dataclass(frozen=True)
 class Language:
     code: str
@@ -63,11 +73,12 @@ class Language:
     windows_tag: str  # the Windows OCR language pack
     translate: bool
     clean: Callable[[str, Iterable[str]], str]
+    is_real: Callable[[str, Iterable[str]], bool]  # does the text hold a real word (else it is noise)
 
 
 LANGUAGES: dict[str, Language] = {
-    "en": Language("en", "English", "en-US", True, clean_english),
-    "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_plain),
+    "en": Language("en", "English", "en-US", True, clean_english, real_english),
+    "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_plain, any_text),
 }
 
 

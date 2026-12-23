@@ -26,3 +26,4 @@ Status: design approved 2026-12-23; M1-M3 done. Task checklists are kept outside
 - Provider failover is set by environment only; the profile page takes a provider list as text.
 - Run M1 end to end with a real translator model (M1 was verified with a stub server).
 - Under heavy backlog, skip stale lines or keep speeding up? (owner, after M1 testing)
+- Word lists for the noise filter (`modules/ocr.md`): the FrequencyWords repo (OpenSubtitles counts, CC-BY-SA 4.0 content, MIT code) is a candidate for a Vietnamese list and for dialogue words the English list lacks ("ye", "thou"). Not used yet; its short entries ("wa", "av") are noise, so cap at the first ~20,000 words and ignore short ones.
