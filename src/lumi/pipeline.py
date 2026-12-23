@@ -31,7 +31,9 @@ class Pipeline:
         glossary: dict[str, str],
         context_lines: int,
         never_translate: list[str] | None = None,
+        translate: bool = True,
     ) -> None:
+        self._translate = translate
         self._translator = translator
         self._speech = speech
         self._publish = publish
@@ -53,17 +55,24 @@ class Pipeline:
         glossary: dict[str, str],
         never_translate: list[str],
         context_lines: int,
+        translate: bool = True,
     ) -> None:
         """Switch to another setup (a profile): earlier lines are no longer context."""
         self._translator = translator
         self._glossary = dict(glossary)
         self._never_translate = list(never_translate)
         self._recent = deque(maxlen=context_lines)
+        self._translate = translate
 
     def process(self, text: str, speak: bool = True, source: str | None = None) -> None:
         """Translate ``text`` now (blocking), publish the subtitle, then queue the speech."""
         english = text.strip()
         if not english:
+            return
+        if not self._translate:  # already Vietnamese: show and speak it as read
+            self._publish(SubtitleEvent(english, english, spoken=speak, error=None, source=source))
+            if speak:
+                self._speech.enqueue(english)
             return
         try:
             vietnamese = translate_keeping(

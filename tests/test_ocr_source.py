@@ -29,7 +29,7 @@ class Registry:
     def __init__(self, engines):
         self.engines = engines
 
-    def get(self, name):
+    def get(self, name, language="en"):
         engine = self.engines[name]
         if isinstance(engine, Exception):
             raise engine

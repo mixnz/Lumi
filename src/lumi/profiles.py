@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from lumi.glossary import GlossaryError, validate_glossary
+from lumi.languages import DEFAULT_LANGUAGE, LANGUAGES
 from lumi.providers import PRESETS
 from lumi.regions import Region, RegionError, regions_from_data
 
@@ -34,6 +35,7 @@ class Profile:
     never_translate: list[str] = field(default_factory=list)  # kept exactly as in the source
     translator_provider: str = ""  # "" = the application default; else preset name(s)
     translator_model: str = ""
+    source_language: str = "en"  # what is read from the screen (languages.LANGUAGES)
     context_lines: int = 3
     poll_ms: int = 250  # how often the OCR source looks at the screen
     stable_ms: int = 500  # how long a region must stay unchanged before it is read
@@ -44,6 +46,12 @@ class Profile:
         data.pop("id")
         data["regions"] = [r.to_dict() for r in self.regions]
         return data
+
+
+def _language(value: object) -> str:
+    if not isinstance(value, str) or value not in LANGUAGES:
+        raise ProfileError("source_language must be one of: " + ", ".join(LANGUAGES) + ".")
+    return value
 
 
 def _number(data: dict, key: str, default: int, low: int, high: int) -> int:
@@ -113,6 +121,7 @@ def profile_from_data(data: object, profile_id: str) -> Profile:
         never_translate=_terms(data.get("never_translate", [])),
         translator_provider=_provider(data.get("translator_provider", "")),
         translator_model=model.strip(),
+        source_language=_language(data.get("source_language", DEFAULT_LANGUAGE)),
         context_lines=_number(data, "context_lines", 3, 0, 10),
         poll_ms=_number(data, "poll_ms", 250, 100, 2000),
         stable_ms=_number(data, "stable_ms", 500, 100, 3000),

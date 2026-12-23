@@ -68,7 +68,7 @@ def env(tmp_path):
     image = tmp_path / "s.png"
     Image.fromarray(np.full((200, 400, 3), 120, np.uint8)).save(image)
     engine, translator, built = Engine(), Echo(), []
-    registry = EngineRegistry({"windows": lambda: engine}, availability={"windows": lambda: True})
+    registry = EngineRegistry({"windows": lambda language="en": engine}, availability={"windows": lambda: True})
     service = CaptureService(ImageFileGrabber({"monitor:1": image}), Lister(), registry)
 
     def factory(provider, model):
@@ -191,3 +191,16 @@ def test_watching_reads_the_screen_and_translates_new_lines_once(env):
     time.sleep(0.5)  # the same text on screen must not be translated again
     assert len(translator.texts) == 1
     assert client.delete("/api/watch").json()["watching"] is False
+
+
+def test_a_vietnamese_profile_is_read_without_translating(env):
+    client, translator, engine, _ = env
+    assert [l["code"] for l in client.get("/api/profiles").json()["languages"]] == ["en", "vi"]
+    region = {"name": "Sub", "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.2, "action": "subtitle", "engine": "windows"}
+    client.put("/api/regions", json=[region])
+    active = client.get("/api/profile").json()
+    saved = client.put(f"/api/profiles/{active['id']}", json={**active, "source_language": "vi", "poll_ms": 100, "stable_ms": 100})
+    assert saved.json()["source_language"] == "vi"
+    client.post("/api/capture", json={"source_id": "monitor:1"})
+    (event,) = subtitles(client, 1, lambda: client.post("/api/watch"))
+    assert event["vietnamese"] == event["english"] and not translator.texts

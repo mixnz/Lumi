@@ -86,6 +86,16 @@ region with crops shifted by a few pixels (Windows OCR only; RapidOCR reads once
 a blank first reading and early when two readings agree at >= 0.95. Windows OCR: 1 reading mean
 94.9 (worst 49), 3 readings 96.9 (worst 75).
 
+## Languages (`languages.py`)
+The profile's `source_language` (`en` default, `vi`) chooses:
+- the Windows OCR language pack (`en-US`, `vi`); RapidOCR reads English only and reports itself
+  unavailable for other languages; the registry keeps one engine per (name, language);
+- a tidy step run on every reading before the plausibility and dedupe checks. English: an accent
+  on a Latin letter is dropped ("Thé" -> "The"), a lone `|` or `l` becomes `I`, a 0 or 1 between
+  lowercase letters becomes `o` or `l`. Words of the profile's never-translate list and glossary
+  stay as read. Vietnamese: no change;
+- whether the line is translated: `vi` is read-only, shown and spoken as read, no translator.
+
 ## Cleanup and dedupe
 - Join wrapped lines, collapse spaces. Text with fewer than 2 letters is noise and is ignored.
 - Per region, `Deduper(threshold=0.9, memory=5)`: a line is ignored when, normalized (lowercase,

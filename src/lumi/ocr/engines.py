@@ -1,6 +1,6 @@
 """OCR engines behind one interface.
 
-``windows``: the OCR built into Windows (fast, no model; needs the English language pack).
+``windows``: the OCR built into Windows (fast, no model; needs the language pack of the source language).
 ``rapidocr``: PaddleOCR recognition on ONNX Runtime (CPU, ~50 ms per line, portable); it reads
 the lines found by ``locate.find_lines``. The Windows engine applies ``preprocess.soft_whiteness``.
 """
@@ -14,6 +14,7 @@ from typing import Protocol
 
 import numpy as np
 
+from lumi.languages import DEFAULT_LANGUAGE, get_language
 from lumi.ocr.plausible import looks_like_text
 from lumi.ocr.locate import find_lines
 from lumi.ocr.preprocess import soft_whiteness
@@ -39,15 +40,16 @@ class WindowsOcr:
     name = "windows"
     GAMMA = 2.0
 
-    def __init__(self) -> None:
+    def __init__(self, language: str = DEFAULT_LANGUAGE) -> None:
         try:
             from winrt.windows.globalization import Language
             from winrt.windows.media.ocr import OcrEngine as WinRtOcrEngine
         except ImportError as exc:
             raise OcrUnavailableError("The Windows OCR packages (winrt-*) are not installed.") from exc
-        engine = WinRtOcrEngine.try_create_from_language(Language("en-US"))
+        chosen = get_language(language)
+        engine = WinRtOcrEngine.try_create_from_language(Language(chosen.windows_tag))
         if engine is None:
-            raise OcrUnavailableError("The English OCR language pack is not installed in Windows.")
+            raise OcrUnavailableError(f"The OCR language pack for {chosen.title} is not installed in Windows.")
         self._engine = engine
         self._lock = threading.Lock()
 
@@ -84,7 +86,9 @@ class RapidOcr:
     THREADS = 1  # one thread keeps the CPU free for the game; more only saves a few ms
     MIN_SCORE = 0.6   # below this the "text" is background noise and is dropped
 
-    def __init__(self, recognizer=None) -> None:
+    def __init__(self, recognizer=None, language: str = DEFAULT_LANGUAGE) -> None:
+        if language != DEFAULT_LANGUAGE:
+            raise OcrUnavailableError(f"The RapidOCR model reads English only; use the Windows engine for {get_language(language).title}.")
         if recognizer is None:
             from lumi.components import ocr_model_path
             from lumi.ocr.recognizer import LineRecognizer
@@ -140,7 +144,7 @@ class EngineRegistry:
     ) -> None:
         self._factories = factories
         self._availability = availability or {}
-        self._engines: dict[str, OcrEngine] = {}
+        self._engines: dict[tuple[str, str], OcrEngine] = {}
         self._lock = threading.Lock()
 
     @classmethod
@@ -153,12 +157,17 @@ class EngineRegistry:
             },
         )
 
-    def get(self, name: str) -> OcrEngine:
-        """Return the engine; raises ``KeyError`` (unknown) or ``OcrUnavailableError``."""
+    def get(self, name: str, language: str = DEFAULT_LANGUAGE) -> OcrEngine:
+        """Return the engine for ``language``; raises ``KeyError`` (unknown) or ``OcrUnavailableError``.
+
+        A factory is called without arguments for the default language and with the language code otherwise.
+        """
         with self._lock:
-            if name not in self._engines:
-                self._engines[name] = self._factories[name]()
-            return self._engines[name]
+            key = (name, language)
+            if key not in self._engines:
+                factory = self._factories[name]
+                self._engines[key] = factory() if language == DEFAULT_LANGUAGE else factory(language)
+            return self._engines[key]
 
     def available(self) -> dict[str, bool]:
         """Whether each engine's packages are installed (does not load anything)."""

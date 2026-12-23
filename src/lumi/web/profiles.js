@@ -66,6 +66,7 @@ function showProfile(profile) {
   $("p-poll").value = profile.poll_ms;
   $("p-stable").value = profile.stable_ms;
   $("p-fast-poll").value = profile.fast_poll_ms;
+  $("p-language").value = profile.source_language;
   $("profile-title").textContent = profile.name;
   profileMessage("");
 }
@@ -73,6 +74,9 @@ function showProfile(profile) {
 async function loadProfiles() {
   const data = await (await api("/api/profiles")).json();
   profileList = data.profiles;
+  const chosen = $("p-language").value;
+  $("p-language").replaceChildren(...data.languages.map((l) => new Option(l.title, l.code)));
+  if (data.languages.some((l) => l.code === chosen)) $("p-language").value = chosen;
   activeProfileId = data.active;
   renderProfileList();
   const profile = await (await api("/api/profile")).json();
@@ -157,6 +161,7 @@ async function saveProfile() {
     glossary,
     translator_provider: $("p-provider").value.trim(),
     translator_model: $("p-model").value.trim(),
+    source_language: $("p-language").value,
     context_lines: context,
     poll_ms: poll,
     stable_ms: stable,

@@ -31,6 +31,7 @@ from lumi.engine_host import EngineBusyError, EngineHost
 from lumi.events import SkippedEvent
 from lumi.hub import EventHub
 from lumi.local_llm import LocalLlm, LocalLlmError
+from lumi.languages import LANGUAGES, get_language
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
 from lumi.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
@@ -209,10 +210,16 @@ def create_app(
         return translators[key]
 
     def apply_profile(profile: Profile) -> None:
-        chosen = translator_for(profile)  # may raise: nothing is changed then
-        pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines)
+        language = get_language(profile.source_language)
+        # a read-only language needs no translator, so a missing one must not block the profile
+        chosen = translator_for(profile) if language.translate else default_holder["translator"]  # may raise: nothing is changed then
+        pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines, language.translate)
         capture.set_regions(profile.regions)
-        ocr_source.configure(profile.regions, profile.poll_ms, profile.stable_ms, profile.fast_poll_ms)
+        capture.set_language(language.code)
+        keep = [*profile.never_translate, *profile.glossary]
+        ocr_source.configure(
+            profile.regions, profile.poll_ms, profile.stable_ms, profile.fast_poll_ms, language.code, keep
+        )
 
     profiles = ProfileManager(ProfileStore(settings.data_dir), apply_profile)
 
@@ -391,7 +398,11 @@ def create_app(
 
     @app.get("/api/profiles")
     def get_profiles() -> dict:
-        return {"active": profiles.active().id, "profiles": [{"id": p.id, "name": p.name} for p in profiles.list()]}
+        return {
+            "active": profiles.active().id,
+            "profiles": [{"id": p.id, "name": p.name} for p in profiles.list()],
+            "languages": [{"code": l.code, "title": l.title} for l in LANGUAGES.values()],
+        }
 
     @app.get("/api/profile")
     def get_active_profile() -> dict:

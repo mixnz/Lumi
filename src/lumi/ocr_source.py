@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from lumi.languages import DEFAULT_LANGUAGE, get_language
 from lumi.ocr.consensus import Deduper
 from lumi.ocr.engines import OcrUnavailableError
 from lumi.ocr.reader import read_region
@@ -40,11 +41,14 @@ class OcrSource:
         self._watched: list[_Watched] = []
         self._poll_s = 0.25
         self._fast_poll_s = 0.1
+        self._language = get_language(DEFAULT_LANGUAGE)
+        self._keep: list[str] = []
         self._error: str | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def configure(self, regions: list[Region], poll_ms: int, stable_ms: int, fast_poll_ms: int | None = None) -> None:
+    def configure(self, regions: list[Region], poll_ms: int, stable_ms: int, fast_poll_ms: int | None = None,
+                  language: str = DEFAULT_LANGUAGE, keep: list[str] = ()) -> None:
         """Watch ``regions`` from now on (forgets everything seen before).
 
         ``poll_ms`` is the normal look interval; ``fast_poll_ms`` is used while a region holds real text.
@@ -53,6 +57,8 @@ class OcrSource:
         if poll_ms < 1 or stable_ms < 1 or fast_poll_ms < 1:
             raise ValueError("poll_ms, stable_ms and fast_poll_ms must be positive.")
         with self._lock:
+            self._language = get_language(language)
+            self._keep = list(keep)
             self._poll_s = poll_ms / 1000
             self._fast_poll_s = min(fast_poll_ms, poll_ms) / 1000
             self._watched = [_Watched(r, stable_ms / 1000) for r in regions]
@@ -78,8 +84,8 @@ class OcrSource:
             return found
 
     def _read(self, item: _Watched, rgb, box, now: float) -> int:
-        engine = self._engines.get(item.region.engine)
-        text = read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))
+        engine = self._engines.get(item.region.engine, self._language.code)
+        text = self._language.clean(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1)), self._keep)
         self._error = None
         if not text:
             item.has_text = False

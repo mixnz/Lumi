@@ -17,7 +17,7 @@ function showSubtitle(event) {
     vi.textContent = event.vietnamese;
     vi.className = "vi";
   }
-  $("en").textContent = event.english;
+  $("en").textContent = event.error || event.english !== event.vietnamese ? event.english : ""; // read-only language: one line
 }
 
 function addHistory(html) {
@@ -62,7 +62,7 @@ function handle(event) {
   switch (event.type) {
     case "subtitle":
       showSubtitle(event);
-      addHistory([span(event.english), span(event.error ? "— " + event.error : event.vietnamese, event.error ? "skipped" : "vi-line")]);
+      addHistory([span(event.english), span(event.error ? "— " + event.error : event.english === event.vietnamese ? "" : event.vietnamese, event.error ? "skipped" : "vi-line")]);
       break;
     case "engine": showEngine(event); break;
     case "speech": showSpeech(event); break;

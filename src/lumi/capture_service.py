@@ -26,6 +26,7 @@ class CaptureService:
         self._lister = lister
         self._engines = engines
         self._regions: list[Region] = []
+        self._language = "en"
 
     @property
     def grabber(self) -> FrameGrabber:
@@ -76,6 +77,9 @@ class CaptureService:
     def regions(self) -> list[Region]:
         return list(self._regions)
 
+    def set_language(self, language: str) -> None:
+        self._language = language
+
     def set_regions(self, regions: list[Region]) -> list[Region]:
         self._regions = validate_regions(regions)
         return self.regions()
@@ -86,7 +90,7 @@ class CaptureService:
         frame = self._frame()
         height, width = frame.rgb.shape[:2]
         left, top, right, bottom = crop_box(region, width, height)
-        engine = self._engines.get(region.engine)
+        engine = self._engines.get(region.engine, self._language)
         started = time.perf_counter()
         text = engine.recognize(frame.rgb[top:bottom, left:right])
         return {"text": text, "ms": round((time.perf_counter() - started) * 1000), "box": [left, top, right, bottom]}

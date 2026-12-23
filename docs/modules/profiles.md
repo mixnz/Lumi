@@ -14,6 +14,7 @@ earlier lines is dropped.
   (`modules/translation.md`)
 - `translator_provider` (a configured preset name or comma list, empty = application default) and
   `translator_model` (empty = default); API keys are never in a profile (environment only)
+- `source_language` `en` (default) or `vi`: what is on the screen (`modules/ocr.md`, Languages)
 - `context_lines` 0-10 (3), `poll_ms` 100-2000 (250), `stable_ms` 100-3000 (500),
   `fast_poll_ms` 50-1000 (100)
 

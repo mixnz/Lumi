@@ -1,0 +1,76 @@
+"""Source languages: what Lumi reads from the screen, and how raw OCR text is tidied first.
+
+``translate=False`` means the text is already in the target language: it is shown and spoken
+as read, with no translation step.
+"""
+
+import re
+import unicodedata
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+DEFAULT_LANGUAGE = "en"
+_WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
+_LONE_BAR = re.compile(r"(?<![\w|])\|(?![\w|])")
+_LONE_L = re.compile(r"(?<![\w'’])l(?![\w'’])")
+_DIGIT_IN_WORD = re.compile(r"(?<=[a-z])([01])(?=[a-z])")
+
+
+def _plain(char: str) -> str:
+    """``char`` without its accent mark ("é" -> "e"); other characters are unchanged."""
+    if not char.isalpha() or not unicodedata.name(char, "").startswith("LATIN"):
+        return char
+    base = unicodedata.normalize("NFD", char)[0]
+    return base if base.isascii() else char
+
+
+def _protected(terms: Iterable[str]) -> set[str]:
+    words: set[str] = set()
+    for term in terms:
+        words.update(w.casefold() for w in _WORD.findall(term))
+    return words
+
+
+def clean_english(text: str, keep: Iterable[str] = ()) -> str:
+    """Fix the mistakes OCR makes on English text, only where the fix is near certain.
+
+    English has no accented letters, so an accent on a Latin letter ("Thé") is a misread; a lone
+    "|" or "l" is a capital "I"; a 0 or 1 between lowercase letters is an "o" or an "l".
+    Words of ``keep`` (never-translate terms, glossary words) are left exactly as read.
+    """
+    protected = _protected(keep)
+
+    def fix_word(match: re.Match) -> str:
+        word = match.group(0)
+        if word.casefold() in protected:
+            return word
+        word = "".join(_plain(c) for c in word)
+        return _DIGIT_IN_WORD.sub(lambda m: "o" if m.group(1) == "0" else "l", word)
+
+    text = _WORD.sub(fix_word, text)
+    text = _LONE_BAR.sub("I", text)
+    return _LONE_L.sub("I", text)
+
+
+def clean_plain(text: str, keep: Iterable[str] = ()) -> str:
+    return text
+
+
+@dataclass(frozen=True)
+class Language:
+    code: str
+    title: str
+    windows_tag: str  # the Windows OCR language pack
+    translate: bool
+    clean: Callable[[str, Iterable[str]], str]
+
+
+LANGUAGES: dict[str, Language] = {
+    "en": Language("en", "English", "en-US", True, clean_english),
+    "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_plain),
+}
+
+
+def get_language(code: str) -> Language:
+    """The language for ``code``; raises ``KeyError`` for an unknown one."""
+    return LANGUAGES[code]
