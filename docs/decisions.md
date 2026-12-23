@@ -1,0 +1,88 @@
+# Decisions log
+
+Only current decisions are kept, always: a decision that is superseded or no longer needed
+for the code is deleted, not kept as history (git history keeps the past). Format: decision, reason,
+decided by (owner / author).
+
+- Phase 1 = text in -> translate -> subtitle + speech. Audio capture and STT come later
+  as another input into the same pipeline. Owner.
+- Phase 1 input is OCR of a screen region; a manual text input (paste/API) exists only for
+  testing the core. Owner (OCR first), author (manual input for tests).
+- Not game-specific: the source is any monitor or any app window; game specifics are
+  profiles. Owner.
+- Region is stored as ratios of the content (client) area, not of the window with borders,
+  so windowed and borderless both work. Owner (ratios), author (client area).
+- OCR only when the region changes and the text has stopped changing; same text twice in a
+  row is ignored. Reason: dialogue fades/types in. Author.
+- Speech never cuts a sentence in progress. New sentences queue; a longer queue raises the
+  speaking speed up to a cap (default 1.5x, configurable). The subtitle shows as soon as the
+  translation is ready. Owner.
+- Translator backend is one OpenAI-compatible HTTP client. The same protocol covers a local
+  LLM server, another machine, and cloud. A small offline MT model is a fallback
+  backend, added later. Reason: three deployment modes, one code path. Author.
+- Per-game glossary (names, terms) is passed to the translator. Reason: fantasy proper nouns.
+  Author.
+- Stack: Python backend (FastAPI) + plain HTML/JS web UI, same style as the earlier TTS prototype. Not Qt,
+  not Electron/Tauri. Reason: owner worries about UI effort; web UI is simple here, reuses
+  the TTS app's patterns and keeps the browser client path open. Author, owner agreed.
+- Subtitle is shown inside the app window first; the in-game overlay is a later phase.
+  Owner.
+- Stages are Python Protocols, in-process in phase 1; remote variants are HTTP clients
+  implementing the same Protocol. Capture always runs on the machine with the screen.
+  Author.
+- No game, app or machine-specific names or paths in tracked files; those go in the
+  git-ignored `AGENTS.local.md`. Spikes live in the git-ignored `spikes/` and are never
+  committed. Only the needed TTS files are brought in from the prototype, one by one. Owner.
+- Several regions per setup: the frame is captured once and cropped per region; each region has
+  a name, an action (subtitle + speech, or subtitle only) and an OCR engine. Reason: story text
+  and help boxes need different handling. Owner agreed, author designed.
+- The preview is a JPEG polled over HTTP, not a WebSocket stream. M2 keeps one global region
+  list. Regions now live in profiles (below). Author.
+- Routes that expose the screen or load engines are limited to the local computer, even when the
+  server listens on the network; a setting lifts the limit. Reason: the preview is a live view
+  of the owner's screen. Author.
+- Git: repo initialised, nothing committed until the owner asks. Owner.
+- App name: Lumi (package `lumi`, env prefix `LUMI_`). Owner.
+- M1: lines are translated one at a time in arrival order on one worker thread (translation
+  uses previous lines as context). On translator failure the subtitle event carries the error
+  and the line is not spoken. Engine loads in the background and can be switched from the page
+  or set with `LUMI_ENGINE`. Voice cloning and hardware detection are not brought in yet. Author.
+- One small package; heavy parts (RapidOCR model + ONNX Runtime, CPU speech runtime) are optional components
+  the user downloads from the page, verified by pinned checksums. RapidOCR is optional; Windows OCR is
+  the default until it is installed. Reason: the package should be as light as possible. Owner.
+- Default OCR is RapidOCR (recognizer only) on text lines located by Lumi's own locator, one CPU
+  thread: ~125-220 ms, mean 99.5 on 14 hard lines, two-line subtitles read, empty regions give "".
+  Windows OCR stays as an option (60 ms, 97.4 mean, loses words on pale text over bright
+  backgrounds). Reason: the library's detector cost 1.2 s and 12 CPU-seconds per 4K crop; skipping
+  it is faster and more accurate; see `modules/ocr.md`. Owner (default), author (method).
+- Capture uses `windows-capture` (Windows Graphics Capture: works for windowed and borderless
+  windows, even covered ones). The window frame includes the
+  title bar and borders, so the region ratios apply to the client-area crop, and the process
+  must be per-monitor DPI aware. Reason: verified on a real window. Author.
+- Offline MT (`opus-mt-en-vi`) is not good enough for story text (mangles proper nouns), so the
+  LLM + glossary backend is the default; a small offline model stays a possible fallback.
+  Author.
+- Translators are chosen by provider preset (`LUMI_TRANSLATOR_PROVIDER`, comma list =
+  failover chain); API keys only from the environment, never in the repo. Local default:
+  Hy-MT3 (1.8B or 7B) through llama.cpp; cloud: `deepseek-flash`. Reason: measured, see
+  `modules/translation.md`. Author.
+- OCR uses up to 3 readings per line with a medoid pick, then dedupe against the last 5
+  lines. Reason: +2 mean / +26 worst score for ~75 ms. Author.
+- Profiles (`modules/profiles.md`): several saved setups, one active, switched at once; they
+  hold regions, glossary, never-translate words, translator choice and OCR timing, but never
+  API keys. Owner asked, author designed.
+- Never-translate words and glossary terms are guaranteed by tagging, checking and a piecewise
+  fallback, not left to the prompt (`modules/translation.md`). Reason: a prompt hint is not
+  reliable; verified with a real cloud model. Owner asked, author designed.
+- The OCR source polls at 4 Hz and reads a region only after it settled (300 ms); a region
+  that never settles is read every 1.5 s. Author.
+- Packaging: no installer; a PyInstaller folder zipped, run by `lumi.exe` (terminal + browser).
+  Settings and keys live in `data/` beside the program; speech models in `models/`. Two
+  editions: `lite` without PyTorch, `full` with it. Owner asked, author designed.
+- Default port 18765, tried first, then the next 100, then a system-chosen one. Reason: outside
+  the dynamic ranges and the ports of common tools. Author.
+- API keys are saved in `data/engines.json` (plain JSON, local only, never returned by the
+  API). Reason: a portable app needs them in its folder; the OS credential store would not
+  travel with the folder. Open: encrypt with the OS user key if requested. Owner asked.
+- Later, not built: update from GitHub releases; the same package as a server on another
+  machine (`ops/build.md`). Owner.

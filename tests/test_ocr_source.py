@@ -1,0 +1,152 @@
+import numpy as np
+import pytest
+
+from lumi.capture.grabber import Frame
+from lumi.ocr.consensus import Deduper
+from lumi.ocr.engines import OcrUnavailableError
+from lumi.ocr_source import OcrSource
+from lumi.regions import Region
+
+
+class Grabber:
+    def __init__(self):
+        self.frame = None
+
+    def latest(self):
+        return self.frame
+
+
+class Engine:
+    def __init__(self, text=""):
+        self.text, self.calls = text, 0
+
+    def recognize(self, rgb):
+        self.calls += 1
+        return self.text
+
+
+class Registry:
+    def __init__(self, engines):
+        self.engines = engines
+
+    def get(self, name):
+        engine = self.engines[name]
+        if isinstance(engine, Exception):
+            raise engine
+        return engine
+
+
+def _frame(value=0, shape=(200, 400, 3)):
+    return Frame(np.full(shape, value, np.uint8), 0.0)
+
+
+SUB = Region("Subtitle", 0.1, 0.7, 0.8, 0.2)
+NOTE = Region("Notes", 0.1, 0.1, 0.3, 0.2, action="subtitle")
+
+
+def make(regions=(SUB,), text="Hello there."):
+    grabber, engine, lines = Grabber(), Engine(text), []
+    source = OcrSource(grabber, Registry({"windows": engine, "rapidocr": engine}), lambda *a: lines.append(a))
+    source.configure(list(regions), poll_ms=100, stable_ms=200)
+    return source, grabber, engine, lines
+
+
+def _settle(source, grabber, value, start, steps=4):
+    grabber.frame = _frame(value)
+    for i in range(steps):
+        source.tick(start + i * 0.1)
+    return start + steps * 0.1
+
+
+def test_nothing_happens_without_a_frame():
+    source, grabber, engine, lines = make()
+    assert source.tick(0.0) == 0 and lines == [] and engine.calls == 0
+
+
+def test_a_settled_region_is_read_once_and_submitted_with_its_action_and_name():
+    source, grabber, engine, lines = make()
+    _settle(source, grabber, 120, 0.0)
+    assert lines == [("Hello there.", True, "Subtitle")]
+    _settle(source, grabber, 120, 1.0)  # nothing changed: no new read
+    assert len(lines) == 1
+
+
+def test_subtitle_action_is_not_spoken():
+    source, grabber, engine, lines = make(regions=(NOTE,))
+    _settle(source, grabber, 120, 0.0)
+    assert lines == [("Hello there.", False, "Notes")]
+
+
+def test_the_same_text_after_a_redraw_is_skipped_but_new_text_is_not():
+    source, grabber, engine, lines = make()
+    t = _settle(source, grabber, 120, 0.0)
+    t = _settle(source, grabber, 220, t)  # redraw with identical text
+    assert len(lines) == 1
+    engine.text = "Something else entirely."
+    _settle(source, grabber, 30, t)
+    assert [l[0] for l in lines] == ["Hello there.", "Something else entirely."]
+
+
+def test_the_same_line_can_return_after_the_region_was_blank():
+    source, grabber, engine, lines = make()
+    t = _settle(source, grabber, 120, 0.0)
+    engine.text = ""
+    t = _settle(source, grabber, 250, t)  # blank
+    engine.text = "Hello there."
+    _settle(source, grabber, 120, t)
+    assert [l[0] for l in lines] == ["Hello there.", "Hello there."]
+
+
+def test_noise_text_with_almost_no_letters_is_ignored():
+    source, grabber, engine, lines = make(text="| .")
+    _settle(source, grabber, 120, 0.0)
+    assert lines == []
+
+
+def test_each_region_is_tracked_separately():
+    source, grabber, engine, lines = make(regions=(SUB, NOTE))
+    _settle(source, grabber, 120, 0.0)
+    # identical text in two regions is deduplicated per region, not globally
+    assert sorted(l[2] for l in lines) == ["Notes", "Subtitle"]
+
+
+def test_an_unavailable_engine_is_reported_and_does_not_stop_the_source():
+    grabber = Grabber()
+    source = OcrSource(grabber, Registry({"rapidocr": OcrUnavailableError("no engine")}), lambda *a: None)
+    source.configure([SUB], poll_ms=100, stable_ms=200)
+    grabber.frame = _frame(120)
+    for i in range(4):
+        source.tick(i * 0.1)
+    assert "no engine" in source.status()["error"]
+
+
+def test_configure_resets_what_was_seen():
+    source, grabber, engine, lines = make()
+    t = _settle(source, grabber, 120, 0.0)
+    source.configure([SUB], poll_ms=100, stable_ms=200)
+    _settle(source, grabber, 120, t)
+    assert len(lines) == 2
+
+
+def test_start_and_stop_run_a_thread():
+    source, grabber, engine, lines = make()
+    assert source.status()["watching"] is False
+    source.start()
+    try:
+        assert source.status()["watching"] is True
+    finally:
+        source.stop()
+    assert source.status()["watching"] is False
+
+
+def test_deduper_clear_forgets_lines():
+    d = Deduper()
+    assert d.accept("one line here")
+    d.clear()
+    assert d.accept("one line here")
+
+
+def test_poll_ms_is_validated():
+    source, *_ = make()
+    with pytest.raises(ValueError):
+        source.configure([SUB], poll_ms=0, stable_ms=100)

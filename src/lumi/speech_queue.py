@@ -1,0 +1,146 @@
+"""Speak Vietnamese lines one after another, never cutting a line that is playing.
+
+When lines pile up, the next lines are spoken faster (up to a cap) so the speech catches up.
+One thread synthesizes the next line while another plays the current one (one line of
+lookahead), so there is no gap between lines.
+"""
+
+import logging
+import queue
+import threading
+from collections.abc import Callable
+from typing import Protocol
+
+import numpy as np
+
+from lumi.audio_speed import change_speed
+from lumi.events import SpeechStatus
+
+logger = logging.getLogger(__name__)
+
+
+class Synthesizer(Protocol):
+    sample_rate: int
+
+    def synthesize(self, text: str, voice_key: str) -> np.ndarray:
+        """Return mono float audio at ``sample_rate``; raise on failure."""
+        ...
+
+
+class AudioPlayer(Protocol):
+    def play(self, audio: np.ndarray, sample_rate: int) -> None:
+        """Play ``audio`` and return when it has finished."""
+        ...
+
+
+def speed_for_waiting(waiting: int, step: float, cap: float) -> float:
+    """Speed for a line that starts while ``waiting`` more lines are queued behind it.
+
+    0 or 1 waiting: normal speed. Each further waiting line adds ``step``, up to ``cap``.
+    """
+    return min(cap, 1.0 + step * max(0, waiting - 1))
+
+
+class SpeechQueue:
+    def __init__(
+        self,
+        synthesizer: Synthesizer,
+        player: AudioPlayer,
+        voice_key: str,
+        speed_step: float,
+        speed_cap: float,
+        stretch: Callable[[np.ndarray, int, float], np.ndarray] = change_speed,
+        on_status: Callable[[SpeechStatus], None] = lambda status: None,
+        on_skipped: Callable[[str, str], None] = lambda text, error: None,
+    ) -> None:
+        self._synth = synthesizer
+        self._player = player
+        self.voice_key = voice_key
+        self._step = speed_step
+        self._cap = speed_cap
+        self._stretch = stretch
+        self._on_status = on_status
+        self._on_skipped = on_skipped
+        self._lines: queue.Queue[str | None] = queue.Queue()
+        self._ready: queue.Queue[tuple[str, np.ndarray] | None] = queue.Queue(maxsize=1)
+        self._lock = threading.Lock()
+        self._pending = 0  # lines enqueued whose playback has not started yet
+        self._playing = False
+        self._threads: list[threading.Thread] = []
+
+    def start(self) -> None:
+        self._threads = [
+            threading.Thread(target=self._synth_loop, name="lumi-speech-synth", daemon=True),
+            threading.Thread(target=self._play_loop, name="lumi-speech-play", daemon=True),
+        ]
+        for thread in self._threads:
+            thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        """Finish the line being played, drop nothing already synthesized, then stop."""
+        self._lines.put(None)
+        for thread in self._threads:
+            thread.join(timeout)
+
+    def enqueue(self, text: str) -> None:
+        with self._lock:
+            self._pending += 1
+        self._lines.put(text)
+
+    @property
+    def waiting(self) -> int:
+        with self._lock:
+            return self._pending
+
+    def _synth_loop(self) -> None:
+        while True:
+            text = self._lines.get()
+            if text is None:
+                self._ready.put(None)
+                return
+            try:
+                audio = self._synth.synthesize(text, self.voice_key)
+                if audio is None or len(audio) == 0:
+                    raise RuntimeError("The speech engine returned no audio.")
+            except Exception as exc:  # a failed line must not stop the queue
+                logger.warning("Speech synthesis failed", exc_info=True)
+                self._skip(text, str(exc))
+                continue
+            self._ready.put((text, audio))
+
+    def _play_loop(self) -> None:
+        while True:
+            item = self._ready.get()
+            if item is None:
+                return
+            text, audio = item
+            with self._lock:
+                self._pending -= 1
+                waiting = self._pending
+                self._playing = True
+            speed = speed_for_waiting(waiting, self._step, self._cap)
+            if speed > 1.0:
+                try:
+                    audio = self._stretch(audio, self._synth.sample_rate, speed)
+                except Exception:
+                    logger.warning("Speed change failed, speaking at normal speed", exc_info=True)
+                    speed = 1.0
+            self._on_status(SpeechStatus("speaking", waiting, round(speed, 3)))
+            try:
+                self._player.play(audio, self._synth.sample_rate)
+            except Exception as exc:
+                logger.warning("Audio playback failed", exc_info=True)
+                self._on_skipped(text, f"Playback failed: {exc}")
+            with self._lock:
+                self._playing = False
+                idle = self._pending == 0
+            if idle:
+                self._on_status(SpeechStatus("idle", 0, 1.0))
+
+    def _skip(self, text: str, error: str) -> None:
+        with self._lock:
+            self._pending -= 1
+            idle = self._pending == 0 and not self._playing
+        self._on_skipped(text, error)
+        if idle:
+            self._on_status(SpeechStatus("idle", 0, 1.0))

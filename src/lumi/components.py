@@ -1,0 +1,266 @@
+"""Optional components that are downloaded after Lumi is installed (keeps the package small).
+
+A component is a list of parts. A *wheel* part is a Python wheel from PyPI, unpacked into
+``<root>/<id>/lib`` and put on ``sys.path``; a *file* part is saved as ``<root>/<id>/files/<target>``.
+Every download is checked against a SHA-256 pinned in the manifest (``components.json``, made by
+``packaging/components.py``). A component is installed in a temporary folder and renamed only when
+all parts are verified, so a stopped download never leaves a half-installed component.
+"""
+
+import hashlib
+import importlib
+import json
+import logging
+import os
+import shutil
+import sys
+import threading
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+MANIFEST = Path(__file__).with_name("components.json")
+CHUNK = 1 << 20
+
+
+class ComponentError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Part:
+    name: str
+    url: str
+    sha256: str
+    size: int
+    kind: str  # "wheel" or "file"
+    target: str = ""  # file parts: path under files/
+
+
+@dataclass(frozen=True)
+class ComponentSpec:
+    id: str
+    title: str
+    description: str
+    parts: tuple[Part, ...]
+
+    @property
+    def size(self) -> int:
+        return sum(part.size for part in self.parts)
+
+
+def load_manifest(path: Path = MANIFEST) -> list[ComponentSpec]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        ComponentSpec(
+            item["id"],
+            item["title"],
+            item["description"],
+            tuple(Part(**part) for part in item["parts"]),
+        )
+        for item in data["components"]
+    ]
+
+
+def download(url: str, destination: Path, progress: Callable[[int], None]) -> None:
+    """Stream ``url`` into ``destination``; ``progress`` gets the bytes written so far."""
+    import httpx
+
+    with httpx.stream("GET", url, follow_redirects=True, timeout=httpx.Timeout(30.0, read=60.0)) as response:
+        response.raise_for_status()
+        written = 0
+        with destination.open("wb") as out:
+            for chunk in response.iter_bytes(CHUNK):
+                out.write(chunk)
+                written += len(chunk)
+                progress(written)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _unpack_wheel(wheel: Path, lib: Path) -> None:
+    lib = lib.resolve()
+    with zipfile.ZipFile(wheel) as archive:
+        for member in archive.infolist():
+            target = (lib / member.filename).resolve()
+            if lib != target and lib not in target.parents:
+                raise ComponentError(f"{wheel.name} contains a path outside its folder: {member.filename}")
+        archive.extractall(lib)
+
+
+class ComponentManager:
+    """Installs, removes and activates components under ``root``."""
+
+    def __init__(self, root: Path, specs: list[ComponentSpec], fetch: Callable = download) -> None:
+        self.root = root
+        self._specs = {spec.id: spec for spec in specs}
+        self._fetch = fetch
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict] = {}
+        self._activated: set[str] = set()
+
+    # ------------------------------------------------------------------ queries
+    def path(self, component_id: str) -> Path | None:
+        """The installed component's folder, or ``None`` when it is not (completely) installed."""
+        folder = self.root / component_id
+        return folder if (folder / ".complete").exists() else None
+
+    def files_dir(self, component_id: str) -> Path | None:
+        folder = self.path(component_id)
+        return folder / "files" if folder else None
+
+    def list(self) -> list[dict]:
+        with self._lock:
+            result = []
+            for spec in self._specs.values():
+                job = self._jobs.get(spec.id, {})
+                installed = self.path(spec.id) is not None
+                state = job.get("state") if job.get("state") in ("installing", "failed") else ("ready" if installed else "missing")
+                result.append(
+                    {
+                        "id": spec.id,
+                        "title": spec.title,
+                        "description": spec.description,
+                        "size_mb": round(spec.size / 2**20),
+                        "state": state,
+                        "progress": job.get("progress", 1.0 if installed else 0.0),
+                        "error": job.get("error", ""),
+                    }
+                )
+            return result
+
+    # ----------------------------------------------------------------- activation
+    def activate(self, component_id: str) -> bool:
+        """Make an installed component's Python packages importable. Returns whether it is installed."""
+        folder = self.path(component_id)
+        if folder is None:
+            return False
+        lib = folder / "lib"
+        if component_id not in self._activated and lib.exists():
+            sys.path.insert(0, str(lib))
+            for dll_dir in {path.parent for path in lib.rglob("*.dll")}:
+                if hasattr(os, "add_dll_directory"):
+                    os.add_dll_directory(str(dll_dir))
+            self._activated.add(component_id)
+            importlib.invalidate_caches()  # a package added after start-up must be found
+        return True
+
+    def activate_all(self) -> None:
+        for component_id in self._specs:
+            self.activate(component_id)
+
+    # ----------------------------------------------------------------- installing
+    def install(self, component_id: str, wait: bool = False) -> None:
+        spec = self._specs.get(component_id)
+        if spec is None:
+            raise KeyError(component_id)
+        with self._lock:
+            if self._jobs.get(component_id, {}).get("state") == "installing":
+                return
+            if self.path(component_id) is not None:
+                return
+            self._jobs[component_id] = {"state": "installing", "progress": 0.0, "error": ""}
+        thread = threading.Thread(target=self._run, args=(spec,), name=f"install-{component_id}", daemon=True)
+        thread.start()
+        if wait:
+            thread.join()
+
+    def _set(self, component_id: str, **values) -> None:
+        with self._lock:
+            self._jobs[component_id].update(values)
+
+    def _run(self, spec: ComponentSpec) -> None:
+        staging = self.root / f"{spec.id}.partial"
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            shutil.rmtree(staging, ignore_errors=True)
+            (staging / "lib").mkdir(parents=True)
+            (staging / "files").mkdir()
+            total = max(spec.size, 1)
+            done = 0
+            for part in spec.parts:
+                temporary = staging / f"{part.name}.download"
+
+                def progress(written: int, base: int = done) -> None:
+                    self._set(spec.id, progress=min((base + written) / total, 0.99))
+
+                self._fetch(part.url, temporary, progress)
+                if _sha256(temporary) != part.sha256:
+                    raise ComponentError(f"{part.name}: the download does not match its checksum.")
+                if part.kind == "wheel":
+                    _unpack_wheel(temporary, staging / "lib")
+                else:
+                    destination = (staging / "files" / part.target).resolve()
+                    if staging.resolve() not in destination.parents:
+                        raise ComponentError(f"{part.name}: bad target path.")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(temporary), destination)
+                temporary.unlink(missing_ok=True)
+                done += part.size
+            (staging / ".complete").write_text(json.dumps({"id": spec.id}), encoding="utf-8")
+            final = self.root / spec.id
+            shutil.rmtree(final, ignore_errors=True)
+            staging.rename(final)
+            self.activate(spec.id)
+            self._set(spec.id, state="ready", progress=1.0)
+            logger.info("Component %s installed", spec.id)
+        except Exception as exc:  # noqa: BLE001 - any failure leaves the component not installed
+            shutil.rmtree(staging, ignore_errors=True)
+            logger.warning("Component %s failed: %s", spec.id, exc)
+            self._set(spec.id, state="failed", error=str(exc) or type(exc).__name__)
+
+    def remove(self, component_id: str) -> None:
+        if component_id not in self._specs:
+            raise KeyError(component_id)
+        with self._lock:
+            if self._jobs.get(component_id, {}).get("state") == "installing":
+                raise ComponentError("The component is being installed.")
+            self._jobs.pop(component_id, None)
+        shutil.rmtree(self.root / component_id, ignore_errors=True)
+        # packages already imported stay loaded until Lumi restarts
+
+
+# ------------------------------------------------------------------------- module level
+_manager: ComponentManager | None = None
+
+
+def configure(manager: ComponentManager | None) -> None:
+    global _manager
+    _manager = manager
+
+
+def get_manager() -> ComponentManager | None:
+    return _manager
+
+
+OCR_COMPONENT = "ocr"
+OCR_MODEL = "PP-OCRv6_rec_small.onnx"
+
+
+def ocr_model_path() -> Path | None:
+    """The text-recognition model, when the OCR component is installed (``None`` otherwise).
+
+    ``LUMI_OCR_MODEL`` names a model file directly (development and tests).
+    """
+    override = os.environ.get("LUMI_OCR_MODEL")
+    if override:
+        return Path(override) if Path(override).exists() else None
+    if _manager is None:
+        return None
+    files = _manager.files_dir(OCR_COMPONENT)
+    if files is None:
+        return None
+    _manager.activate(OCR_COMPONENT)
+    model = files / OCR_MODEL
+    return model if model.exists() else None

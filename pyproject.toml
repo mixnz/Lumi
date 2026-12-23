@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumi"
+dynamic = ["version"]
+description = "Reads English text from the screen, translates it to Vietnamese, shows and speaks it."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "httpx",
+    "fastapi",
+    "uvicorn[standard]",
+    "soundfile",
+    "sounddevice",
+    "pillow",
+    "opencv-python-headless",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+build = ["pyinstaller"]
+speed = ["pedalboard"]
+capture = ["windows-capture; sys_platform == 'win32'"]
+ocr-windows = [
+    "winrt-runtime; sys_platform == 'win32'",
+    "winrt-Windows.Foundation; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections; sys_platform == 'win32'",
+    "winrt-Windows.Globalization; sys_platform == 'win32'",
+    "winrt-Windows.Graphics.Imaging; sys_platform == 'win32'",
+    "winrt-Windows.Media.Ocr; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams; sys_platform == 'win32'",
+]
+ocr-rapidocr = ["onnxruntime"]  # development; the packaged app downloads it (components)
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-m 'not slow' -p no:cacheprovider"
+markers = ["slow: loads the real TTS model"]
+
+[tool.setuptools.dynamic]
+version = {attr = "lumi.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lumi = ["web/*", "components.json"]

@@ -1,0 +1,122 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const HISTORY_LIMIT = 50;
+
+function setBadge(el, text, kind) {
+  el.textContent = text;
+  el.className = "badge" + (kind ? " " + kind : "");
+}
+
+function showSubtitle(event) {
+  const vi = $("vi");
+  if (event.error) {
+    vi.textContent = "Không dịch được: " + event.error;
+    vi.className = "vi error";
+  } else {
+    vi.textContent = event.vietnamese;
+    vi.className = "vi";
+  }
+  $("en").textContent = event.english;
+}
+
+function addHistory(html) {
+  const li = document.createElement("li");
+  li.append(...html);
+  const list = $("history");
+  list.prepend(li);
+  while (list.children.length > HISTORY_LIMIT) list.lastChild.remove();
+}
+
+function span(text, className) {
+  const s = document.createElement("div");
+  s.textContent = text;
+  if (className) s.className = className;
+  return s;
+}
+
+const ENGINE_TEXT = { none: "Chưa nạp giọng", loading: "Đang nạp giọng…", ready: "Giọng sẵn sàng", failed: "Nạp giọng lỗi" };
+
+function showEngine(status) {
+  const kind = status.state === "ready" ? "ok" : status.state === "failed" ? "bad" : "";
+  let text = ENGINE_TEXT[status.state] || status.state;
+  if (status.profile && status.state !== "none") text += " (" + status.profile + ")";
+  setBadge($("engine-state"), text, kind);
+  $("engine-load").disabled = status.state === "loading";
+  if (status.error) $("message").textContent = "Lỗi giọng đọc: " + status.error;
+}
+
+function showSpeech(status) {
+  if (status.state === "speaking") {
+    setBadge($("speech-state"), "Đang đọc · chờ " + status.waiting + " · ×" + status.speed.toFixed(1), "ok");
+  } else {
+    setBadge($("speech-state"), "Rảnh", "");
+  }
+}
+
+function handle(event) {
+  switch (event.type) {
+    case "subtitle":
+      showSubtitle(event);
+      addHistory([span(event.english), span(event.error ? "— " + event.error : event.vietnamese, event.error ? "skipped" : "vi-line")]);
+      break;
+    case "engine": showEngine(event); break;
+    case "speech": showSpeech(event); break;
+    case "skipped":
+      addHistory([span("Không đọc được: " + event.text, "skipped"), span(event.error, "skipped")]);
+      break;
+  }
+}
+
+let socket;
+function connect() {
+  socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  socket.onopen = () => setBadge($("connection"), "Đã kết nối", "ok");
+  socket.onmessage = (m) => handle(JSON.parse(m.data));
+  socket.onclose = () => {
+    setBadge($("connection"), "Mất kết nối", "bad");
+    setTimeout(connect, 1500);
+  };
+}
+
+async function send() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("message").textContent = "";
+  const response = await fetch("/api/text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (response.ok) $("text").value = "";
+  else $("message").textContent = (await response.json()).detail || "Gửi lỗi.";
+}
+
+async function loadEngine() {
+  $("message").textContent = "";
+  const response = await fetch("/api/engine", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: $("engine-select").value }),
+  });
+  if (!response.ok) $("message").textContent = (await response.json()).detail || "Nạp giọng lỗi.";
+}
+
+async function init() {
+  const status = await (await fetch("/api/status")).json();
+  const select = $("engine-select");
+  for (const profile of status.profiles) select.add(new Option(profile, profile));
+  if (!status.translator.configured) {
+    $("message").textContent = "Chưa cấu hình mô hình dịch (LUMI_TRANSLATOR_MODEL).";
+  }
+  showEngine(status.engine);
+  showSpeech({ state: "idle" });
+  connect();
+}
+
+$("send").addEventListener("click", send);
+$("engine-load").addEventListener("click", loadEngine);
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+});
+init();

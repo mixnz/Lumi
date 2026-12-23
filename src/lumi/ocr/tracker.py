@@ -1,0 +1,66 @@
+"""Change detection for an OCR region: read only after the content has settled."""
+
+import numpy as np
+from PIL import Image
+
+SIGNATURE_SIZE = (128, 32)  # width, height of the fingerprint
+CELL_DELTA = 24  # brightness change (0-255) that counts for one cell
+CHANGED_CELLS = 4  # cells that must change for the region to count as changed
+
+
+def signature(rgb: np.ndarray) -> np.ndarray:
+    """A small fingerprint of a crop: brightness of the whitest channel per cell.
+
+    Subtitle text is light, so the minimum over R, G and B keeps text and drops coloured
+    scenery; averaging cells makes the fingerprint independent of the crop size.
+    """
+    whitest = rgb.min(axis=2)
+    small = Image.fromarray(whitest).resize(SIGNATURE_SIZE, Image.BOX)
+    return np.asarray(small, dtype=np.int16)
+
+
+def _differs(a: np.ndarray, b: np.ndarray) -> bool:
+    return int((np.abs(a - b) > CELL_DELTA).sum()) >= CHANGED_CELLS
+
+
+class RegionTracker:
+    """Tells when a region should be read: its content changed, then stayed the same for
+    ``stable_s`` (text that is still being typed out is not read half way). Scenery that never
+    settles is read anyway every ``max_wait_s``; the dedupe step drops repeats."""
+
+    def __init__(self, stable_s: float = 0.3, max_wait_s: float = 1.5) -> None:
+        self.stable_s = stable_s
+        self.max_wait_s = max_wait_s
+        self._last: np.ndarray | None = None
+        self._read: np.ndarray | None = None
+        self._changed_at = 0.0
+        self._busy_since: float | None = None
+
+    def update(self, crop: np.ndarray, now: float) -> bool:
+        """Feed the latest crop; True means "read it now"."""
+        sig = signature(crop)
+        if self._last is None:
+            self._last, self._changed_at = sig, now
+            return False
+        moved = _differs(sig, self._last)
+        self._last = sig
+        if moved:
+            self._changed_at = now
+            if self._busy_since is None:
+                self._busy_since = now
+            if now - self._busy_since >= self.max_wait_s and self._is_new(sig):
+                return self._mark_read(sig)
+            return False
+        if now - self._changed_at < self.stable_s:
+            return False
+        if not self._is_new(sig):
+            self._busy_since = None
+            return False
+        return self._mark_read(sig)
+
+    def _is_new(self, sig: np.ndarray) -> bool:
+        return self._read is None or _differs(sig, self._read)
+
+    def _mark_read(self, sig: np.ndarray) -> bool:
+        self._read, self._busy_since = sig, None
+        return True

@@ -1,0 +1,105 @@
+"""Text in -> translate -> subtitle event -> speech queue.
+
+Lines are processed one at a time, in arrival order, on one worker thread, because the
+translation of a line uses the previous lines as context.
+"""
+
+import logging
+import queue
+import threading
+from collections import deque
+from collections.abc import Callable
+from typing import Protocol
+
+from lumi.events import SkippedEvent, SubtitleEvent
+from lumi.protect import translate_keeping
+from lumi.translator import TranslationError, Translator
+
+logger = logging.getLogger(__name__)
+
+
+class SpeechSink(Protocol):
+    def enqueue(self, text: str) -> None: ...
+
+
+class Pipeline:
+    def __init__(
+        self,
+        translator: Translator,
+        speech: SpeechSink,
+        publish: Callable[[object], None],
+        glossary: dict[str, str],
+        context_lines: int,
+        never_translate: list[str] | None = None,
+    ) -> None:
+        self._translator = translator
+        self._speech = speech
+        self._publish = publish
+        self._glossary = dict(glossary)
+        self._never_translate = list(never_translate or [])
+        self._recent: deque[tuple[str, str]] = deque(maxlen=context_lines)
+        self._inbox: queue.Queue[tuple[str, bool, str | None] | None] = queue.Queue()
+        self._thread: threading.Thread | None = None
+
+    def set_glossary(self, glossary: dict[str, str]) -> None:
+        self._glossary = dict(glossary)
+
+    def set_never_translate(self, terms: list[str]) -> None:
+        self._never_translate = list(terms)
+
+    def configure(
+        self,
+        translator: Translator,
+        glossary: dict[str, str],
+        never_translate: list[str],
+        context_lines: int,
+    ) -> None:
+        """Switch to another setup (a profile): earlier lines are no longer context."""
+        self._translator = translator
+        self._glossary = dict(glossary)
+        self._never_translate = list(never_translate)
+        self._recent = deque(maxlen=context_lines)
+
+    def process(self, text: str, speak: bool = True, source: str | None = None) -> None:
+        """Translate ``text`` now (blocking), publish the subtitle, then queue the speech."""
+        english = text.strip()
+        if not english:
+            return
+        try:
+            vietnamese = translate_keeping(
+                self._translator, english, self._never_translate, self._glossary, list(self._recent)
+            )
+        except TranslationError as exc:
+            logger.warning("Translation failed: %s", exc)
+            self._publish(SubtitleEvent(english, "", spoken=False, error=str(exc), source=source))
+            return
+        self._recent.append((english, vietnamese))
+        self._publish(SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source))
+        if speak:
+            self._speech.enqueue(vietnamese)
+
+    def report_skipped(self, text: str, error: str) -> None:
+        self._publish(SkippedEvent(text, error))
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name="lumi-pipeline", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._inbox.put(None)
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+    def submit(self, text: str, speak: bool = True, source: str | None = None) -> None:
+        """Queue ``text`` for the worker thread (returns at once)."""
+        self._inbox.put((text, speak, source))
+
+    def _run(self) -> None:
+        while True:
+            item = self._inbox.get()
+            if item is None:
+                return
+            try:
+                self.process(*item)
+            except Exception:  # one bad line must not kill the worker
+                logger.exception("Unexpected pipeline error")

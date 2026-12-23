@@ -1,0 +1,21 @@
+# Docs index
+
+Status: design approved 2026-12-23; M1 (core pipeline) implemented.
+
+Read this file first. Open only what the task needs.
+
+- `overview.md` — intent, goals, non-goals, anti-goals, constraints, status
+- `decisions.md` — decision log (what, why, who decided)
+- `architecture/README.md` — pipeline diagram and index
+  - `architecture/system.md` — stages, interfaces, deployment modes, events
+  - `architecture/api.md` — HTTP routes, WebSocket events, settings
+  - `architecture/ui.md` — web UI screens and flow
+- `modules/README.md` — module index
+  - `modules/capture.md` — pick a screen/window, region as ratios, change detection
+  - `modules/ocr.md` — OCR engines, line locator, recognizer, text cleanup and dedupe
+  - `modules/translation.md` — translator backends, providers, fixed words
+  - `modules/profiles.md` — saved setups (several, one active)
+  - `modules/speech.md` — TTS code to bring in, speech queue, speed-up rule
+- `ops/setup.md` — environment setup, run, tests
+- `ops/build.md` — portable package, port rule, release/update and server-mode notes
+- `plan/README.md` — roadmap and open items

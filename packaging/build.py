@@ -1,0 +1,70 @@
+"""Build the portable Windows package: ``python packaging/build.py``.
+
+Output: ``dist/Lumi/`` (run ``Lumi.exe``) and ``dist/Lumi-<version>-win64.zip``.
+One small package: Lumi without the speech runtime and the text-recognition model. Those are
+optional components that Lumi downloads when the user asks (``src/lumi/components.py``);
+run ``python packaging/components.py`` first so that ``components.json`` is current.
+Needs the project installed with its extras and ``pyinstaller`` (``pip install .[build]``).
+"""
+
+import sys
+import zipfile
+from pathlib import Path
+
+import PyInstaller.__main__
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+from lumi import __version__  # noqa: E402
+
+# Packages that carry data files or native libraries PyInstaller cannot see by itself.
+COLLECT_ALL = ["windows_capture", "sounddevice", "soundfile", "winrt"]
+HIDDEN = ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
+# Left out of the package: they are downloaded as components, or are not used at all.
+EXCLUDE = [
+    "onnxruntime", "rapidocr", "vieneu", "sea_g2p", "soxr", "kaldi_native_fbank", "tokenizers", "huggingface_hub",
+    "librosa", "numba", "llvmlite", "scipy", "sklearn", "pandas", "joblib", "shapely", "pyclipper",
+    "torch", "torchaudio", "torchvision", "transformers", "triton",
+    "gradio", "gradio_client", "pytest", "tkinter", "matplotlib",
+]
+
+
+def main() -> None:
+    dist, work = ROOT / "dist", ROOT / "build"
+    args = [
+        str(ROOT / "packaging" / "lumi_entry.py"),
+        "--name", "Lumi",
+        "--distpath", str(dist),
+        "--workpath", str(work),
+        "--specpath", str(work),
+        "--noconfirm", "--clean",
+        "--paths", str(ROOT / "src"),
+        "--add-data", f"{ROOT / 'src' / 'lumi' / 'web'};lumi/web",
+        "--add-data", f"{ROOT / 'src' / 'lumi' / 'components.json'};lumi",
+    ]
+    for name in COLLECT_ALL:
+        args += ["--collect-all", name]
+    for name in HIDDEN:
+        args += ["--hidden-import", name]
+    for name in EXCLUDE:
+        args += ["--exclude-module", name]
+    PyInstaller.__main__.run(args)
+
+    target = dist / "Lumi"
+    for unused in target.rglob("opencv_videoio_ffmpeg*.dll"):  # video decoding is never used
+        unused.unlink()
+    (target / "README.txt").write_text(
+        (ROOT / "packaging" / "README.txt").read_text(encoding="utf-8").replace("{version}", __version__),
+        encoding="utf-8",
+        newline="\n",
+    )
+    archive = dist / f"Lumi-{__version__}-win64.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for path in sorted(target.rglob("*")):
+            if path.is_file():
+                zf.write(path, Path("Lumi") / path.relative_to(target))
+    print(f"Built {archive} ({archive.stat().st_size / 2**20:.0f} MiB)")
+
+
+if __name__ == "__main__":
+    main()

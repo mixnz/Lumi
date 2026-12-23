@@ -1,0 +1,115 @@
+"""The OCR source: watches the regions of the captured frame and submits new lines."""
+
+import logging
+import re
+import threading
+import time
+from collections.abc import Callable
+
+from lumi.ocr.consensus import Deduper
+from lumi.ocr.engines import OcrUnavailableError
+from lumi.ocr.reader import read_region
+from lumi.ocr.tracker import RegionTracker
+from lumi.regions import Region, crop_box
+
+logger = logging.getLogger(__name__)
+
+MIN_LETTERS = 2  # fewer letters than this is noise, not a line
+READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
+_LETTER = re.compile(r"[^\W\d_]")
+
+
+class _Watched:
+    def __init__(self, region: Region, stable_s: float) -> None:
+        self.region = region
+        self.tracker = RegionTracker(stable_s=stable_s)
+        self.deduper = Deduper(threshold=0.9, memory=5)
+
+
+class OcrSource:
+    """``submit(text, speak, region_name)`` is called for every new line found."""
+
+    def __init__(self, grabber, engines, submit: Callable[[str, bool, str], None]) -> None:
+        self._grabber = grabber
+        self._engines = engines
+        self._submit = submit
+        self._lock = threading.RLock()
+        self._watched: list[_Watched] = []
+        self._poll_s = 0.25
+        self._error: str | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def configure(self, regions: list[Region], poll_ms: int, stable_ms: int) -> None:
+        """Watch ``regions`` from now on (forgets everything seen before)."""
+        if poll_ms < 1 or stable_ms < 1:
+            raise ValueError("poll_ms and stable_ms must be positive.")
+        with self._lock:
+            self._poll_s = poll_ms / 1000
+            self._watched = [_Watched(r, stable_ms / 1000) for r in regions]
+            self._error = None
+
+    def tick(self, now: float | None = None) -> int:
+        """Look at the latest frame once; returns how many lines were submitted."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            frame = self._grabber.latest()
+            if frame is None:
+                return 0
+            height, width = frame.rgb.shape[:2]
+            found = 0
+            for item in self._watched:
+                left, top, right, bottom = crop_box(item.region, width, height)
+                if not item.tracker.update(frame.rgb[top:bottom, left:right], now):
+                    continue
+                try:
+                    found += self._read(item, frame.rgb, (left, top, right, bottom))
+                except Exception as exc:  # one failing region or engine must not stop the others
+                    self._report(exc)
+            return found
+
+    def _read(self, item: _Watched, rgb, box) -> int:
+        engine = self._engines.get(item.region.engine)
+        text = read_region(engine, rgb, box, READINGS.get(item.region.engine, 1))
+        self._error = None
+        if not text:
+            item.deduper.clear()  # the same line may come back after a blank
+            return 0
+        if len(_LETTER.findall(text)) < MIN_LETTERS or not item.deduper.accept(text):
+            return 0
+        self._submit(text, item.region.action == "speak", item.region.name)
+        return 1
+
+    def _report(self, exc: Exception) -> None:
+        message = str(exc) or type(exc).__name__
+        if message != self._error:
+            logger.warning("OCR failed: %s", message, exc_info=not isinstance(exc, OcrUnavailableError))
+        self._error = message
+
+    def status(self) -> dict:
+        thread = self._thread  # no lock: a slow OCR read must not block the status
+        return {"watching": thread is not None and thread.is_alive(), "error": self._error}
+
+    def start(self) -> None:
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._run, name="lumi-ocr-source", daemon=True)
+            self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout)
+        self._thread = None
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            started = time.monotonic()
+            try:
+                self.tick(started)
+            except Exception:
+                logger.exception("Unexpected OCR source error")
+            self._stop.wait(max(self._poll_s - (time.monotonic() - started), 0.01))
