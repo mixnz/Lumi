@@ -7,8 +7,9 @@ Manual regions suit help or tutorial boxes that appear when the player asks, bet
 
 ## Behaviour
 - Hotkeys act only while watching (after "Bắt đầu"); the capture session keeps running.
-- Cycle key: selects the next manual region (the first one on the first press) and frames it on screen
-  in blue for 1.5 s with its name on a tab. The choice survives a profile reload if the region still exists.
+- Cycle key: with no frame on screen it frames the chosen region again (no move); while a frame is up
+  (1.5 s after a press, or during a scan) it selects the next manual region, the first one when none was
+  chosen yet. The frame is blue, with the region name on a tab. The choice survives a profile reload if the region still exists.
 - Scan key: reads the selected region (the first manual one if none was chosen) for N seconds
   (`seconds`, 2-15, default 4), always the full N seconds. The frame is green while it reads.
 - During a scan only the scanned region is read; auto regions rest, then wake when it ends.

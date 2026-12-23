@@ -117,3 +117,9 @@ Table tests for cleanup, dedupe, the preprocessing function and the locator (syn
 one line, two lines, pale text on a bright background, smooth background, tiny crop). `RapidOcr`
 is tested with a stand-in recognizer (candidate choice, score filter, no call without text).
 Real engines on rendered subtitles, including two lines and an empty picture, are slow tests.
+
+## Paragraphs
+OCR text keeps one newline per paragraph break: a line whose centre is far below the previous one
+(`join_lines`: Windows factor 1.9, RapidOCR 1.7, times the line height) starts a new paragraph; closer
+lines join with a space. `OcrSource` then submits each paragraph on its own, so each is translated, spoken and shown separately
+(the whole text is still deduped as one). A paragraph longer than six overlay rows is cut with "…".

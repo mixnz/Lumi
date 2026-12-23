@@ -41,10 +41,10 @@ def make(tmp_path, enabled=True, placed=(REGION, AREA)):
 
 def test_settings_default_off_are_validated_and_remembered(tmp_path):
     config = OverlayConfig(tmp_path / "o.json")
-    assert config.get() == OverlaySettings(enabled=False, lines=2, font_size=28, background=70, offset=0)
-    config.save(OverlaySettings(True, 3, 32, 50, -10))
-    assert OverlayConfig(tmp_path / "o.json").get() == OverlaySettings(True, 3, 32, 50, -10)
-    for bad in (OverlaySettings(True, 1, 28, 70), OverlaySettings(True, 2, 5, 70), OverlaySettings(True, 2, 28, 101), OverlaySettings(True, 2, 28, 70, 51)):
+    assert config.get() == OverlaySettings(enabled=False, font_size=28, background=70, offset=0)
+    config.save(OverlaySettings(True, 32, 50, -10))
+    assert OverlayConfig(tmp_path / "o.json").get() == OverlaySettings(True, 32, 50, -10)
+    for bad in (OverlaySettings(True, 5, 70), OverlaySettings(True, 28, 101), OverlaySettings(True, 28, 70, 51)):
         with pytest.raises(OverlayConfigError):
             config.save(bad)
 
@@ -94,24 +94,30 @@ def test_the_thread_starts_and_stops_and_closes_the_window(tmp_path):
     assert window.closed
 
 
-def test_wrapping_keeps_to_two_rows_and_cuts_with_an_ellipsis():
+def test_wrapping_keeps_to_six_rows_and_cuts_with_an_ellipsis():
     renderer = LineRenderer(Style(28, 70))
-    rows = renderer.wrap("từ " * 80, 500)
-    assert len(rows) == 2 and rows[-1].endswith("…")
+    rows = renderer.wrap("từ " * 400, 500)
+    assert len(rows) == 6 and rows[-1].endswith("…")
+    assert 2 < len(renderer.wrap("từ " * 80, 500)) <= 6  # a long line is shown in full, not cut at two rows
     assert renderer.wrap("Chào bạn", 800) == ["Chào bạn"]
+
+
+def test_paragraphs_are_kept_apart_by_a_blank_row():
+    renderer = LineRenderer(Style(28, 70))
+    assert renderer.wrap("Một đoạn.\nĐoạn hai.", 800) == ["Một đoạn.", "", "Đoạn hai."]
     assert renderer.height_of("Chào bạn", 800) < renderer.height_of("từ " * 80, 500)
 
 
 def test_the_offset_setting_moves_the_drawn_subtitle(tmp_path):
     overlay, window = make(tmp_path)
-    overlay._config.save(OverlaySettings(True, 2, 28, 70, 10))
+    overlay._config.save(OverlaySettings(True, 28, 70, 10))
     overlay.show("Sub", "Xin chào.")
     overlay.step(0.0)
-    raised = window.shown[-1][2]
-    overlay._config.save(OverlaySettings(True, 2, 28, 70, -10))
+    raised = window.shown[-1][2] + window.shown[-1][0][1]  # the bottom edge: the picture is as tall as what it shows
+    overlay._config.save(OverlaySettings(True, 28, 70, -10))
     overlay.show("Sub", "Xin chào.")
     overlay.step(1.0)
-    assert window.shown[-1][2] - raised == round(1080 * 0.1) * 2  # 10% up, then 10% down
+    assert window.shown[-1][2] + window.shown[-1][0][1] - raised == round(1080 * 0.1) * 2  # 10% up, then 10% down
 
 
 def test_the_picture_sits_above_the_region_or_below_it_when_there_is_no_room():
@@ -131,9 +137,9 @@ def test_overlay_settings_api(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(), overlay_window_factory=Window)
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/overlay").json()["enabled"] is False
-        saved = client.put("/api/overlay", json={"enabled": True, "lines": 3, "font_size": 30, "background": 60, "offset": -5})
-        assert saved.json() == {"enabled": True, "lines": 3, "font_size": 30, "background": 60, "offset": -5}
-        assert client.put("/api/overlay", json={"enabled": True, "lines": 1, "font_size": 30, "background": 60}).status_code == 400
+        saved = client.put("/api/overlay", json={"enabled": True, "font_size": 30, "background": 60, "offset": -5})
+        assert saved.json() == {"enabled": True, "font_size": 30, "background": 60, "offset": -5}
+        assert client.put("/api/overlay", json={"enabled": True, "font_size": 5, "background": 60}).status_code == 400
 
 
 def test_the_capture_service_turns_a_region_into_screen_pixels():
@@ -174,3 +180,12 @@ def test_a_skipped_line_hides_soon(tmp_path):
     overlay.step(1.0)
     overlay.step(1.0 + 5.0 + 1.0)
     assert window.hidden >= 1
+
+
+def test_a_tall_subtitle_for_a_region_near_the_top_stays_next_to_it(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay._locate = lambda name: ((400, 20, 1400, 120), AREA)
+    overlay.show("Sub", "từ " * 60 + chr(10) + "từ " * 60)
+    overlay.step(1.0)
+    (width, height), x, y = window.shown[-1]
+    assert y == 120 + EDGE_GAP and height < 700  # right under the region, not pushed to the screen bottom

@@ -5,7 +5,7 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-LIMITS = {"lines": (2, 5), "font_size": (14, 72), "background": (0, 100), "offset": (-50, 50)}
+LIMITS = {"font_size": (14, 72), "background": (0, 100), "offset": (-50, 50)}
 
 
 class OverlayConfigError(ValueError):
@@ -15,7 +15,6 @@ class OverlayConfigError(ValueError):
 @dataclass(frozen=True)
 class OverlaySettings:
     enabled: bool = False  # off until the user switches it on
-    lines: int = 2  # how many lines stay on screen at most
     font_size: int = 28
     background: int = 70  # percent opacity of the dark box behind a line
     offset: int = 0  # percent of the captured height to move the subtitle up (negative: down)
@@ -42,7 +41,6 @@ class OverlayConfig:
         enabled = data.get("enabled", default.enabled)
         return OverlaySettings(
             enabled=enabled if isinstance(enabled, bool) else default.enabled,
-            lines=_number(data, "lines", default.lines),
             font_size=_number(data, "font_size", default.font_size),
             background=_number(data, "background", default.background),
             offset=_number(data, "offset", default.offset),

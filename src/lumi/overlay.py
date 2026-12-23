@@ -129,7 +129,7 @@ class SubtitleOverlay:
             placed = self._locate(region)
             if placed is not None:
                 width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
-                self._model.add(region, text, renderer.height_of(text, width), now, settings.lines, spoken)
+                self._model.add(region, text, renderer.height_of(text, width), now, spoken)
         elif kind == "started":
             self._model.speech_started(item[1], item[2], now)
         elif kind == "finished":
@@ -155,7 +155,10 @@ class SubtitleOverlay:
                 continue
             region_box, area = placed
             width = box_width(region_box[2] - region_box[0], area[2] - area[0])
-            height = renderer.stack_height(settings.lines)
+            shown = [row.up + row.height for row in rows]
+            if not shown:
+                continue
+            height = min(max(round(max(shown)), 1), area[3] - area[1])  # as tall as what is on screen, so it fits near the region
             lift = round((area[3] - area[1]) * settings.offset / 100)
             x, y = place_box(region_box, area, width, height, lift)
             pictures.append((x, y, renderer.render(rows, width, height)))

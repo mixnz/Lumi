@@ -10,8 +10,9 @@ exclusive fullscreen hides it. Off by default.
 - Only the Vietnamese text. Lines with an error are not shown. Regions with the "subtitle" action
   show too (they are not spoken).
 - Per region a stack of lines, the newest at the bottom. A new line fades in while rising a few
-  pixels and pushes the older ones up (slide 0.25 s). At most `lines` (2-5, default 2) stay; the
-  oldest beyond that is pushed up and fades out (0.45 s).
+  pixels and pushes the older ones up (slide 0.25 s). At most 3 lines show per region (fixed, not a setting): more wait in a queue
+  and appear one by one as shown lines fade out, so none is dropped; a waiting line's hold time starts when
+  it appears (its audio report, if it came earlier, is kept). Only the hide time below ends a line (fade 0.45 s).
 - A line appears as soon as it is translated. A line that is also read aloud stays until its audio is
   done: it waits for its turn (up to 30 s if no report ever comes), from the moment its audio starts it
   lasts the audio length plus 5 s at most, and 2 s after the audio ends it fades out. A line that could
@@ -22,7 +23,7 @@ exclusive fullscreen hides it. Off by default.
   line goes through the skipped event; they are matched to the shown line by its text, oldest first.
 - Placement: just above the scanned region (older lines rise away from it, never over it); below
   it when there is no room above; centred on the region, at least 40% of the captured area wide,
-  kept inside the area. A line wraps to at most two rows (cut with "…").
+  kept inside the area. A line wraps to at most six rows (cut with "…").
 - Region boxes become screen pixels from the capture source: a monitor is the whole monitor, a
   window is its content area, read again for every frame so a moved window is followed.
 
@@ -41,7 +42,7 @@ exclusive fullscreen hides it. Off by default.
   queue's reports and skipped lines on to it.
 
 ## Settings (`data/overlay.json`, `GET/PUT /api/overlay`)
-`enabled` (false), `lines` 2-5 (2), `font_size` 14-72 (28), `background` 0-100 percent (70),
+`enabled` (false), `font_size` 14-72 (28), `background` 0-100 percent (70),
 `offset` -50..50 percent of the captured height to raise the subtitle (negative lowers it; 0); changes
 apply to the next line. Per machine, not per profile.
 

@@ -1,8 +1,9 @@
 """What the in-game subtitle shows at any moment, without drawing anything.
 
 Each OCR region has a stack of lines. The newest line sits at the bottom, a new line pushes the
-older ones up, a line beyond the limit fades out, and every line fades out on its own once its
-hold time is over (the longer the text, the longer it stays). Time is passed in, so this is
+older ones up, and every line fades out on its own once its hold time is over (the longer the text,
+the longer it stays). At most ``MAX_SHOWN`` lines are shown per region: further lines wait in a queue
+and appear one by one as shown lines fade out, so nothing is dropped. Time is passed in, so this is
 plain arithmetic and easy to test; ``overlay.py`` asks for a frame whenever something moves.
 """
 
@@ -13,6 +14,7 @@ FADE_IN_S = 0.2
 FADE_OUT_S = 0.45
 ENTER_SHIFT = 14  # a new line rises this many pixels while it fades in
 GAP = 6  # pixels between two lines
+MAX_SHOWN = 3  # lines shown at once per region; the rest wait
 HOLD_BASE_S = 2.5
 HOLD_PER_CHAR_S = 0.06
 HOLD_MAX_S = 12.0
@@ -46,8 +48,8 @@ class _Line:
         # "timed": hides by itself; a spoken line is "waiting" for its audio, then "speaking" it
         self.state = "waiting" if spoken else "timed"
         self.expire = now + (WAITING_CAP_S if spoken else hold_seconds(text))
+        self.reported = False  # the speech queue said something about it: ``expire`` is then a fixed time
         self.fade_start: float | None = None
-        self.evicted = False  # pushed out by newer lines (keeps its slot while it fades)
         self.up_from, self.up_to, self.moved_at = -float(ENTER_SHIFT), 0.0, now
 
     def up(self, now: float) -> float:
@@ -75,35 +77,55 @@ class _Line:
 class _Stack:
     def __init__(self) -> None:
         self.lines: list[_Line] = []  # oldest first
+        self.pending: list[_Line] = []  # waiting for a free place, oldest first
 
-    def add(self, text: str, height: int, now: float, max_lines: int, spoken: bool = False) -> None:
+    def add(self, text: str, height: int, now: float, spoken: bool = False) -> None:
         self._expire(now)
-        self.lines.append(_Line(text, height, now, spoken))
-        active = [line for line in self.lines if not line.fading()]
-        for line in active[: max(len(active) - max_lines, 0)]:
-            line.fade_start, line.evicted = now, True
-        self._retarget(now)
+        self.pending.append(_Line(text, height, now, spoken))
+        self._release(now)
+
+    def _release(self, now: float) -> None:
+        """Show waiting lines while fewer than ``MAX_SHOWN`` are shown."""
+        released = False
+        while self.pending and sum(1 for line in self.lines if not line.fading()) < MAX_SHOWN:
+            line = self.pending.pop(0)
+            waited = now - line.born
+            line.born, line.moved_at = now, now
+            if line.reported:
+                line.expire = max(line.expire, now + AFTER_SPEECH_S)  # its audio is playing or done
+            else:
+                line.expire += waited  # the hold time starts when it appears
+            self.lines.append(line)
+            released = True
+        if released:
+            self._retarget(now)
 
     def speech(self, text: str, from_state: str, to_state: str, expire: float) -> bool:
         """Move the oldest shown line of ``text`` that is in ``from_state`` on; False if there is none."""
-        for line in self.lines:
+        for line in [*self.lines, *self.pending]:
             if line.text == text and line.state == from_state and not line.fading():
-                line.state, line.expire = to_state, expire
+                line.state, line.expire, line.reported = to_state, expire, True
                 return True
         return False
 
     def _expire(self, now: float) -> None:
-        for line in sorted(self.lines, key=lambda l: l.expire):  # in the order it happened, at the time it happened
-            if not line.fading() and now >= line.expire:
-                line.fade_start = line.expire
-                self._retarget(line.expire)
+        changed = True
+        while changed:  # a line released from the queue may itself have expired already
+            changed = False
+            for line in sorted(self.lines, key=lambda l: l.expire):  # in the order it happened, at the time it happened
+                if not line.fading() and now >= line.expire:
+                    line.fade_start = line.expire
+                    self._retarget(line.expire)
+                    self._release(line.expire)
+                    changed = True
+                    break
         self.lines = [line for line in self.lines if not line.done(now)]
 
     def _retarget(self, now: float) -> None:
         """Give every line that holds a slot its place; the newest takes the bottom."""
         slot = 0.0
         for line in reversed(self.lines):
-            if line.fading() and not line.evicted:
+            if line.fading():
                 continue  # an expired line gives its place to the ones above it
             if line.up_to != slot:
                 line.up_from, line.up_to, line.moved_at = line.up(now), slot, now
@@ -125,9 +147,9 @@ class OverlayModel:
     def __init__(self) -> None:
         self._stacks: dict[str, _Stack] = {}
 
-    def add(self, source: str, text: str, height: int, now: float, max_lines: int, spoken: bool = False) -> None:
+    def add(self, source: str, text: str, height: int, now: float, spoken: bool = False) -> None:
         """A new line. ``spoken``: it is also being read aloud, so it stays until that is done."""
-        self._stacks.setdefault(source, _Stack()).add(text, height, now, max(max_lines, 1), spoken)
+        self._stacks.setdefault(source, _Stack()).add(text, height, now, spoken)
 
     def speech_started(self, text: str, seconds: float, now: float) -> None:
         """The audio of ``text`` started and lasts ``seconds``."""
@@ -150,7 +172,7 @@ class OverlayModel:
     def frame(self, now: float) -> dict[str, list[Row]]:
         """The rows to draw per region; regions with nothing left are dropped."""
         found = {source: stack.rows(now) for source, stack in self._stacks.items()}
-        self._stacks = {source: stack for source, stack in self._stacks.items() if stack.lines}
+        self._stacks = {source: stack for source, stack in self._stacks.items() if stack.lines or stack.pending}
         return {source: rows for source, rows in found.items() if rows}
 
     def busy(self, now: float) -> bool:

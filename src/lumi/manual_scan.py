@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 from lumi.hotkeys import HotkeyConfig
@@ -21,11 +22,14 @@ class ManualScan:
         scan: Callable[[str, float], bool],
         watching: Callable[[], bool],
         marker: RegionMarker,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._config = config
         self._scan = scan
         self._watching = watching
         self._marker = marker
+        self._clock = clock
+        self._framed_until = 0.0  # while the frame is on screen, the next press moves on
         self._lock = threading.Lock()
         self._names: list[str] = []
         self._selected = -1
@@ -49,14 +53,18 @@ class ManualScan:
             self.start_scan()
 
     def cycle(self) -> str | None:
-        """Choose the next manual region (the first one after start) and frame it on screen."""
+        """Frame the chosen region again when no frame is on screen; while one is, choose the next region
+        (the first one when nothing was chosen yet)."""
         if not self._watching():
             return None
         with self._lock:
             if not self._names:
                 return None
-            self._selected = (self._selected + 1) % len(self._names)
+            now = self._clock()
+            if self._selected < 0 or now < self._framed_until:
+                self._selected = (self._selected + 1) % len(self._names)
             name = self._names[self._selected]
+            self._framed_until = now + SELECTED_SECONDS
         self._marker.show(name, "selected", SELECTED_SECONDS)
         return name
 
@@ -74,5 +82,6 @@ class ManualScan:
         if not self._scan(name, seconds):
             logger.info("The region %r cannot be read by hotkey now", name)
             return None
+        self._framed_until = self._clock() + seconds
         self._marker.show(name, "scanning", seconds)
         return name

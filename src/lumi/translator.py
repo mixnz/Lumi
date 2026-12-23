@@ -29,7 +29,7 @@ class Translator(Protocol):
 SYSTEM_PROMPT = (
     "You translate video game dialogue and on-screen text from English to natural Vietnamese. "
     "Keep the tone and register of the original (for example archaic or formal when the "
-    "source is). Reply with the Vietnamese translation only: no notes, quotes or explanations."
+    "source is). Keep each paragraph (line break) of the source as its own paragraph. Reply with the Vietnamese translation only: no notes, quotes or explanations."
 )
 
 

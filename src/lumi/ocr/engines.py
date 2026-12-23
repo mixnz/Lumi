@@ -33,12 +33,37 @@ class OcrEngine(Protocol):
 
 
 def clean_text(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    """One space between words; a newline (a paragraph break) is kept, one per break."""
+    rows = (re.sub(r"[^\S\n]+", " ", row).strip() for row in text.split("\n"))
+    return "\n".join(row for row in rows if row)
+
+
+def join_lines(lines: list[tuple[str, float, float]], factor: float) -> str:
+    """Join text lines ``(text, top, bottom)``, top to bottom, into paragraphs.
+
+    A line starts a new paragraph (a newline before it) when its centre is further than ``factor``
+    times the lines' height below the centre of the line before.
+    """
+    out: list[str] = []
+    previous: tuple[float, float] | None = None
+    for text, top, bottom in lines:
+        if not text.strip():
+            continue
+        if previous is not None:
+            height = ((bottom - top) + (previous[1] - previous[0])) / 2
+            if (top + bottom) / 2 - (previous[0] + previous[1]) / 2 > factor * height:
+                out.append("\n")
+            else:
+                out.append(" ")
+        out.append(text)
+        previous = (top, bottom)
+    return "".join(out)
 
 
 class WindowsOcr:
     name = "windows"
     GAMMA = 2.0
+    PARAGRAPH_FACTOR = 1.9  # word boxes are about as tall as the text; a line is ~1.4x that apart, a paragraph ~2.7x
 
     def __init__(self, language: str = DEFAULT_LANGUAGE) -> None:
         try:
@@ -69,7 +94,12 @@ class WindowsOcr:
         writer.write_bytes(bgra.tobytes())
         bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.BGRA8, width, height)
         result = await self._engine.recognize_async(bitmap)
-        return result.text
+        lines = []
+        for line in result.lines:
+            rects = [word.bounding_rect for word in line.words]
+            if rects:
+                lines.append((line.text, min(r.y for r in rects), max(r.y + r.height for r in rects)))
+        return join_lines(lines, self.PARAGRAPH_FACTOR)
 
 
 class RapidOcr:
@@ -84,6 +114,7 @@ class RapidOcr:
 
     name = "rapidocr"
     THREADS = 1  # one thread keeps the CPU free for the game; more only saves a few ms
+    PARAGRAPH_FACTOR = 1.7  # the boxes are padded; a line is ~1.1x its box apart, a paragraph ~2.2x
     MIN_SCORE = 0.6   # below this the "text" is background noise and is dropped
 
     def __init__(self, recognizer=None, language: str = DEFAULT_LANGUAGE) -> None:
@@ -106,15 +137,15 @@ class RapidOcr:
     def recognize(self, rgb: np.ndarray) -> str:
         texts = []
         for candidates in find_lines(rgb):
-            best_text, best_score, best_value = "", 0.0, 0.0
+            best_text, best_score, best_value, best_rows = "", 0.0, 0.0, (0, 0)
             for x0, x1, y0, y1 in candidates:
                 text, score = self._read_line(np.ascontiguousarray(rgb[y0:y1, x0:x1]))
                 value = len(text) * score  # a cut-off line reads confidently but short, noise reads long but doubtful
                 if value > best_value:
-                    best_text, best_score, best_value = text, score, value
+                    best_text, best_score, best_value, best_rows = text, score, value, (y0, y1)
             if best_score >= self.MIN_SCORE and looks_like_text(best_text):
-                texts.append(best_text)
-        return clean_text(" ".join(texts))
+                texts.append((best_text, best_rows[0], best_rows[1]))
+        return clean_text(join_lines(texts, self.PARAGRAPH_FACTOR))
 
     def _read_line(self, line: np.ndarray) -> tuple[str, float]:
         with self._lock:

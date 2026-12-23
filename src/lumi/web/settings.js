@@ -53,7 +53,6 @@ async function loadOverlay() {
   if (!response.ok) return;
   const data = await response.json();
   $("overlay-enabled").checked = data.enabled;
-  $("overlay-lines").value = data.lines;
   $("overlay-font").value = data.font_size;
   $("overlay-background").value = data.background;
   $("overlay-offset").value = data.offset;
@@ -63,7 +62,7 @@ async function saveOverlay() {
   const message = $("overlay-message");
   const body = { enabled: $("overlay-enabled").checked };
   try {
-    for (const [key, id, label] of [["lines", "overlay-lines", "Số câu"], ["font_size", "overlay-font", "Cỡ chữ"], ["background", "overlay-background", "Độ đậm nền"], ["offset", "overlay-offset", "Độ nâng"]]) {
+    for (const [key, id, label] of [["font_size", "overlay-font", "Cỡ chữ"], ["background", "overlay-background", "Độ đậm nền"], ["offset", "overlay-offset", "Độ nâng"]]) {
       body[key] = wholeNumber(id, label);
     }
   } catch (error) {

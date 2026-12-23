@@ -111,7 +111,6 @@ class DuckingIn(BaseModel):
 
 class OverlayIn(BaseModel):
     enabled: bool
-    lines: int
     font_size: int
     background: int
     offset: int = 0
@@ -582,7 +581,7 @@ def create_app(
     @app.put("/api/overlay", dependencies=local_only)
     def put_overlay(body: OverlayIn) -> dict:
         try:
-            overlay_config.save(OverlaySettings(body.enabled, body.lines, body.font_size, body.background, body.offset))
+            overlay_config.save(OverlaySettings(body.enabled, body.font_size, body.background, body.offset))
         except OverlayConfigError as exc:
             raise HTTPException(400, str(exc)) from exc
         return get_overlay()

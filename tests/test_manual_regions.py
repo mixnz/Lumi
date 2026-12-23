@@ -58,9 +58,9 @@ class Marker:
         self.shown.append((name, kind, seconds))
 
 
-def make_scan(tmp_path, watching=True, accept=True):
+def make_scan(tmp_path, watching=True, accept=True, clock=lambda: 0.0):
     scanner, marker = Scanner(accept), Marker()
-    scan = ManualScan(HotkeyConfig(tmp_path / "h.json"), scanner, lambda: watching, marker)
+    scan = ManualScan(HotkeyConfig(tmp_path / "h.json"), scanner, lambda: watching, marker, clock)
     scan.set_regions([Region("Auto", 0, 0, 0.5, 0.5), Region("Hint A", 0.1, 0.1, 0.2, 0.1, mode="manual"), Region("Hint B", 0.5, 0.5, 0.2, 0.1, mode="manual")])
     return scan, scanner, marker
 
@@ -138,3 +138,27 @@ def test_hotkey_settings_api_saves_applies_and_reports_a_busy_key(tmp_path):
         assert saved["cycle"] == "Ctrl+Alt+Z" and saved["seconds"] == 5 and saved["errors"] == {"cycle": None, "scan": None}
         assert client.put("/api/hotkeys", json={"cycle": "Q", "scan": "Ctrl+Alt+X", "seconds": 5}).status_code == 400
         assert client.get("/api/hotkeys").json()["cycle"] == "Ctrl+Alt+Z"  # the refused save changed nothing
+
+
+def test_the_cycle_key_frames_the_last_region_again_when_no_frame_is_showing(tmp_path):
+    now = [0.0]
+    scan, _, marker = make_scan(tmp_path, clock=lambda: now[0])
+    assert scan.cycle() == "Hint A"
+    now[0] = 1.0
+    assert scan.cycle() == "Hint B"  # the frame of Hint A was still on screen: move on
+    now[0] = 5.0
+    assert scan.cycle() == "Hint B"  # the frame is gone: show the chosen one again, do not move
+    now[0] = 5.5
+    assert scan.cycle() == "Hint A"
+    assert [m[:2] for m in marker.shown] == [("Hint A", "selected"), ("Hint B", "selected"), ("Hint B", "selected"), ("Hint A", "selected")]
+
+
+def test_the_frame_of_a_scan_counts_as_showing_until_it_ends(tmp_path):
+    now = [0.0]
+    scan, _, _ = make_scan(tmp_path, clock=lambda: now[0])
+    scan.cycle()
+    scan.start_scan()
+    now[0] = 3.0
+    assert scan.cycle() == "Hint B"  # the scan frame (4 s) is still up
+    now[0] = 20.0
+    assert scan.cycle() == "Hint B"

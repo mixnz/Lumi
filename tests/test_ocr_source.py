@@ -234,3 +234,13 @@ def test_scanning_again_reads_the_same_line_again_and_an_unknown_region_is_refus
             source.tick(start + i * 0.1)
     assert len(lines) == 2
     assert source.scan("Subtitle", 2.0) is False and source.scan("Nope", 2.0) is False
+
+
+def test_each_paragraph_is_submitted_on_its_own_in_order_and_read_once():
+    text = "Jump down the hole ahead.\nThere, you can learn more.\nHave a good journey."
+    source, grabber, engine, lines = make(text=text)
+    _settle(source, grabber, 120, 0.0)
+    assert [line[0] for line in lines] == ["Jump down the hole ahead.", "There, you can learn more.", "Have a good journey."]
+    assert all(line[1:] == (True, "Subtitle") for line in lines)
+    _settle(source, grabber, 120, 1.0)
+    assert len(lines) == 3  # the same screen is not submitted again

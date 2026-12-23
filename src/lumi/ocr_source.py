@@ -142,8 +142,10 @@ class OcrSource:
         item.has_text = True
         if len(_LETTER.findall(text)) < MIN_LETTERS or not item.deduper.accept(text):
             return 0
-        self._submit(text, item.region.action == "speak", item.region.name)
-        return 1
+        paragraphs = [p for p in text.split(chr(10)) if p.strip()]  # each paragraph is translated, spoken and shown on its own
+        for paragraph in paragraphs:
+            self._submit(paragraph, item.region.action == "speak", item.region.name)
+        return len(paragraphs)
 
     @staticmethod
     def _note_noise(item: _Watched, text: str) -> None:

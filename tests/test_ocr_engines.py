@@ -14,7 +14,7 @@ class FakeEngine:
 
 
 def test_clean_text_collapses_whitespace_and_trims():
-    assert clean_text("  Hello \n  world\t!  ") == "Hello world !"
+    assert clean_text("  Hello  world\t!  ") == "Hello world !"
     assert clean_text("") == ""
     assert clean_text(" \n ") == ""
 
@@ -76,7 +76,7 @@ class FakeRecognizer:
         return self.answers.get(image.shape[1], ("", 0.0))
 
 
-def two_line_picture():
+def two_line_picture(second_top=130):
     from PIL import Image, ImageDraw, ImageFont
 
     try:
@@ -86,22 +86,30 @@ def two_line_picture():
     img = Image.new("RGB", (1200, 260), (40, 70, 50))
     draw = ImageDraw.Draw(img)
     draw.text((90, 30), "Stay low and keep moving toward the point.", fill=(240, 236, 220), font=font)
-    draw.text((90, 130), "Watch your flank, it is risky.", fill=(240, 236, 220), font=font)
+    draw.text((90, second_top), "Watch your flank, it is risky.", fill=(240, 236, 220), font=font)
     return np.array(img)
 
 
-def test_rapidocr_reads_each_line_and_joins_them():
+def read_two_lines(second_top):
     from lumi.ocr.engines import RapidOcr
     from lumi.ocr.locate import find_lines
 
-    picture = two_line_picture()
+    picture = two_line_picture(second_top)
     lines = find_lines(picture)
     answers = {}
     for index, candidates in enumerate(lines):
         for x0, x1, _, _ in candidates:
             answers[x1 - x0] = (f"line {index}", 0.99)
     engine = RapidOcr(FakeRecognizer(answers))
-    assert engine.recognize(picture) == "line 0 line 1"
+    return engine.recognize(picture)
+
+
+def test_rapidocr_joins_close_lines_with_a_space():
+    assert read_two_lines(95) == "line 0 line 1"
+
+
+def test_rapidocr_starts_a_new_paragraph_after_a_wide_gap():
+    assert read_two_lines(170) == "line 0\nline 1"
 
 
 def test_rapidocr_keeps_the_longest_confident_reading_of_a_line():

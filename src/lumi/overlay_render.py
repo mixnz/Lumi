@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from lumi.overlay_model import GAP, Row
+from lumi.overlay_model import Row
 
-MAX_ROWS = 2  # a line wraps to at most this many text rows (the rest is cut with "…")
+MAX_ROWS = 6  # a line takes at most this many rows, blank rows between paragraphs included (the rest is cut with "…")
 PAD_X, PAD_Y = 14, 6
 MIN_WIDTH_RATIO = 0.4  # the picture is at least this part of the captured area wide
 EDGE_GAP = 8  # pixels between the scanned region and the subtitle
@@ -43,13 +43,6 @@ class LineRenderer:
     def line_height(self, rows: int) -> int:
         return rows * self.row_height + 2 * PAD_Y
 
-    @property
-    def max_line_height(self) -> int:
-        return self.line_height(MAX_ROWS)
-
-    def stack_height(self, lines: int) -> int:
-        return lines * (self.max_line_height + GAP)
-
     def _width(self, text: str) -> float:
         return self._probe.textlength(text, font=self._font)
 
@@ -57,19 +50,22 @@ class LineRenderer:
         """``text`` as at most ``MAX_ROWS`` rows that fit ``width``; the last row ends in "…" when cut."""
         limit = max(width - 2 * PAD_X, 1)
         rows: list[str] = []
-        current = ""
-        for word in text.split():
-            trial = f"{current} {word}".strip()
-            if current and self._width(trial) > limit:
+        for paragraph in (p for p in text.split("\n") if p.strip()):
+            if rows:
+                rows.append("")  # a blank row between paragraphs
+            current = ""
+            for word in paragraph.split():
+                trial = f"{current} {word}".strip()
+                if current and self._width(trial) > limit:
+                    rows.append(current)
+                    current = word
+                else:
+                    current = trial
+            if current:
                 rows.append(current)
-                current = word
-            else:
-                current = trial
-        if current:
-            rows.append(current)
         if len(rows) > MAX_ROWS:
             rows = rows[:MAX_ROWS]
-            rows[-1] += "…"
+            rows[-1] = rows[-1].rstrip() + "…" if rows[-1] else "…"
         return [self._fit(row, limit) for row in rows] or [""]
 
     def _fit(self, row: str, limit: int) -> str:

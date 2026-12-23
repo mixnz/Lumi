@@ -29,7 +29,7 @@ to the trusted network, so another device can show the subtitles.
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
 | `GET/PUT /api/hotkeys` | `{cycle, scan, seconds, errors}` of the manual-region hotkeys; 400 if invalid (`modules/manual-regions.md`) |
-| `GET/PUT /api/overlay` | `{enabled, lines, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |
+| `GET/PUT /api/overlay` | `{enabled, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |
 | `GET/DELETE /api/cache` | `{entries}`: how many lines the translation cache holds; `DELETE` empties it (each translator entry has its own `cache` tick) |
 | `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |
 | `POST /api/local-llm/{id}` | start that model's own server (409 when the files are missing); when nothing is switched on to translate yet it is switched on |
