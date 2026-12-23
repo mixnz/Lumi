@@ -5,10 +5,15 @@ Each component lists the wheels it needs (resolved with ``uv pip compile`` for W
 Python 3.12, minus everything the core package already contains) and the model files it needs.
 The checksums come from PyPI and from the model hosting, and Lumi refuses a download that does
 not match them.
+
+Versions are not floating: every package that the Linux speech server also installs keeps the version of
+``deploy/linux/requirements.txt`` / ``requirements-vieneu.txt`` (``vieneu`` itself comes only from there), so Windows
+and Linux run the same versions. Run this script when you upgrade on purpose (edit those files first), not before every build.
 """
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -87,13 +92,35 @@ COMPONENTS = [
 ]
 
 
+LOCK_FILES = ("requirements.txt", "requirements-vieneu.txt")
+
+
+def locked_versions() -> dict[str, str]:
+    """``{name: version}`` of the versions chosen on purpose for the Linux speech server.
+
+    The lock holds several versions of a package when they differ by Python version or platform
+    (``name==1.0 ; python_full_version < '3.13'``); only the ones that apply to this Python and system count.
+    """
+    from packaging.markers import Marker
+
+    pins: dict[str, str] = {}
+    for name in LOCK_FILES:
+        for line in (ROOT / "deploy" / "linux" / name).read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)==([^\s;\\]+)\s*(?:;\s*([^\\]+?))?\s*\\?$", line)
+            if match and (match.group(3) is None or Marker(match.group(3)).evaluate()):
+                pins[match.group(1).lower().replace("_", "-")] = match.group(2)
+    return pins
+
+
 def compile_pins(requirements: list[str]) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "in.txt"
         source.write_text("\n".join(requirements), encoding="utf-8")
+        constraints = Path(folder) / "constraints.txt"
+        constraints.write_text("".join(f"{name}=={version}\n" for name, version in locked_versions().items()), encoding="utf-8")
         result = subprocess.run(
-            ["uv", "pip", "compile", str(source), "--python-platform", "windows", "--python-version", PYTHON,
-             "--no-header", "--no-annotate", "-q"],
+            ["uv", "pip", "compile", str(source), "--constraint", str(constraints), "--python-platform", "windows",
+             "--python-version", PYTHON, "--no-header", "--no-annotate", "-q"],
             capture_output=True, text=True, check=True,
         )
     pins = {}
@@ -147,7 +174,9 @@ def main() -> None:
         names = sorted(name for name in pins if name not in core)
         parts = [pick_wheel(name, pins[name]) for name in names]
         for name in component.get("no_deps", []):
-            version = compile_pins([name + "==" + _latest(name)]).get(name) or _latest(name)
+            version = locked_versions().get(name)
+            if version is None:
+                raise SystemExit(f"{name} has no pinned version in deploy/linux/requirements-vieneu.txt")
             parts.append(pick_wheel(name, version))
         parts += [file_part(item) for item in component.get("files", [])]
         manifest.append(
@@ -156,11 +185,6 @@ def main() -> None:
         print(f"{component['id']}: {len(parts)} parts, {sum(p['size'] for p in parts) / 2**20:.0f} MiB")
     OUT.write_text(json.dumps({"components": manifest}, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", OUT)
-
-
-def _latest(name: str) -> str:
-    with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json", timeout=60) as response:
-        return json.load(response)["info"]["version"]
 
 
 if __name__ == "__main__":

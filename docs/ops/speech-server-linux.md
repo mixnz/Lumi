@@ -13,7 +13,8 @@ Python 3.12 is used, else uv fetches one into `.python/`. About 700 MB of librar
 model. Libraries come from `deploy/linux/requirements.txt` (a universal lock with hashes, so x86_64 and ARM64 both
 resolve; made from `requirements.in` with `uv pip compile --universal --python-version 3.12 --generate-hashes`) and
 `vieneu==3.9.0` from `requirements-vieneu.txt` without dependencies (it would pull `gradio`). Then `run.sh` and
-`lumi-speech.service` are written (git-ignored). Change a dependency: edit `requirements.in`, recompile, commit.
+`lumi-speech.service` are written (git-ignored). Change a dependency: edit `requirements.in`, recompile, then run
+`python packaging/components.py` so the Windows manifest follows (`docs/ops/build.md`), commit both.
 
 ## Run
 - By hand: `./run.sh` (asks which engine) or `./run.sh --profile cpu-light --yes`. The terminal shows the engine

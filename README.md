@@ -27,12 +27,12 @@ Useful variables: `LUMI_PORT`, `LUMI_NO_BROWSER=1`, `LUMI_DATA_DIR`, `LUMI_ENGIN
 
 ## Build the Windows packages
 ```
-python packaging/components.py                          # refresh src/lumi/components.json (needs network and uv)
 taskkill /F /IM Lumi.exe                                # a running Lumi.exe blocks the build
 .venv\Scripts\python.exe -X utf8 packaging/build.py     # dist\Lumi\ and dist\Lumi-<version>-win64.zip
 .venv\Scripts\python.exe -X utf8 packaging/build.py speech   # dist\LumiSpeech\ and its zip
 ```
-More: `docs/ops/build.md`.
+The optional downloads are pinned in `src/lumi/components.json`; `packaging/components.py` regenerates it only when you
+upgrade a dependency on purpose (see `docs/ops/build.md`). More: `docs/ops/build.md`.
 
 ## Speech server (speech engine on another PC)
 The game PC pairs once with a 6-digit code shown in the server's terminal; the page has a "Máy chủ giọng nói"

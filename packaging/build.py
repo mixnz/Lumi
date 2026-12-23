@@ -5,7 +5,7 @@ Output: ``dist/Lumi/`` (run ``Lumi.exe``) and ``dist/Lumi-<version>-win64.zip``.
 ``dist/LumiSpeech/`` (run ``LumiSpeech.exe``) and ``dist/LumiSpeech-<version>-win64.zip``.
 One small package: Lumi without the speech runtime and the text-recognition model. Those are
 optional components that Lumi downloads when the user asks (``src/lumi/components.py``);
-run ``python packaging/components.py`` first so that ``components.json`` is current.
+``components.json`` is committed; run ``python packaging/components.py`` only to upgrade on purpose (see its docstring).
 Needs the project installed with its extras and ``pyinstaller`` (``pip install .[build]``).
 """
 
