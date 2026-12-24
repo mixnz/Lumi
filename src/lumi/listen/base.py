@@ -9,6 +9,10 @@ import numpy as np
 RATE = 16000  # samples per second of all audio here: mono float32
 
 
+class CaptureError(RuntimeError):
+    """The sound of an app cannot be captured."""
+
+
 @dataclass(frozen=True)
 class Word:
     text: str

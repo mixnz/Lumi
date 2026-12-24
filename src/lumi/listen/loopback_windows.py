@@ -14,7 +14,7 @@ import comtypes
 import numpy as np
 from comtypes import COMMETHOD, GUID, COMObject, IUnknown
 
-from .base import RATE
+from .base import RATE, CaptureError
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +22,6 @@ SILENT = 2  # AUDCLNT_BUFFERFLAGS_SILENT: the packet's memory holds nothing
 # loopback | event callback | convert to the asked format | default quality resampler
 _STREAM_FLAGS = 0x00020000 | 0x00040000 | 0x80000000 | 0x08000000
 _BUFFER_100NS = 2_000_000
-
-
-class CaptureError(RuntimeError):
-    pass
 
 
 class _WaveFormat(ctypes.Structure):
