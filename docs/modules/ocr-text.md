@@ -66,7 +66,7 @@ held one the same way. A manual scan that ends speaks what it holds. The log sho
   word list; other languages: always 1, so nothing is called worse there). It only compares readings of one text.
 
 ## Read log
-Every read is logged to the console and to `data/ocr_reads.log` (1 MB, one older file kept): each
+In developer mode only (off by default), every read is logged to the console and to `data/ocr_reads.log` (1 MB, one older file kept): each
 line with its confidence (`-` without one), then the text with its quality and outcome (`new`, `held`,
 `repeat`, `noise`), and `empty` when a line goes away. It holds text seen on screen and stays on this machine.
 

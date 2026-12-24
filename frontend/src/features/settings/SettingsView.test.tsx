@@ -19,6 +19,7 @@ beforeEach(() => {
     "/api/hotkeys": { cycle: "", scan: "", seconds: 4 },
     "/api/ducking": { enabled: true, level: 25 },
     "/api/cache": { entries: 0 },
+    "/api/developer": { enabled: false },
   };
   vi.stubGlobal("fetch", vi.fn(async (path: string) => new Response(JSON.stringify(routes[path] ?? {}))));
 });
@@ -30,10 +31,10 @@ describe("SettingsView", () => {
     const { container } = render(<SettingsView />);
     const panel = (id: string) => container.querySelector(`#settings-${id}`) as HTMLElement;
     expect(screen.getByRole("tab", { name: "Giọng đọc" }).getAttribute("aria-selected")).toBe("true");
-    expect([panel("voice").hidden, panel("screen").hidden]).toEqual([false, true]);
-    await userEvent.setup().click(screen.getByRole("tab", { name: "Trên màn hình" }));
-    expect(pageState().settingsTab).toBe("screen");
-    expect(panel("screen").hidden).toBe(false);
+    expect([panel("voice").hidden, panel("general").hidden]).toEqual([false, true]);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Chung" }));
+    expect(pageState().settingsTab).toBe("general");
+    expect(panel("general").hidden).toBe(false);
   });
 
   it("goes back to the profile", async () => {

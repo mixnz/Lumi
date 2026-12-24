@@ -6,7 +6,7 @@ import { createStore } from "./store";
 
 export type View = "profile" | "settings";
 export type Sub = "regions" | "glossary" | "custom";
-export type SettingsTab = "translate" | "voice" | "screen" | "extra";
+export type SettingsTab = "translate" | "voice" | "general" | "extra";
 
 export interface CaptureView {
   running: boolean;

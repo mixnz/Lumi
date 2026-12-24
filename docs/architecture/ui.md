@@ -74,7 +74,7 @@ unsaved glossary text.
   nhớ…" with a confirm.
 - **Giọng đọc:** voice select + Nạp giọng with state; speech server row ("Ghép cặp…" dialog with search,
   address, code; paired: name, state, Kiểm tra, Bỏ ghép cặp); lower-other-apps switch and level.
-- **Trên màn hình:** overlay switch (its numbers show only when on); hotkeys and scan seconds.
+- **Chung:** overlay switch (its numbers show only when on); hotkeys and scan seconds; developer mode.
 - **Tải thêm:** one row per component: title, short description, size, state or progress, button; errors inline.
 - A missing component needed by a choice elsewhere links to this tab.
 

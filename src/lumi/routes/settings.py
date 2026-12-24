@@ -1,4 +1,4 @@
-"""Settings of this computer: hotkeys, the in-game subtitle, lowering the other programs."""
+"""Settings of this computer: hotkeys, the in-game subtitle, lowering the other programs, developer mode."""
 
 from collections.abc import Callable
 from dataclasses import asdict
@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from lumi.audio_config import AudioConfigError, DuckConfig
+from lumi.developer import DeveloperConfig
 from lumi.hotkeys import HotkeyConfig, HotkeyError, HotkeySettings
 from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
 
@@ -22,6 +23,10 @@ class DuckingIn(BaseModel):
     level: int
 
 
+class DeveloperIn(BaseModel):
+    enabled: bool
+
+
 class OverlayIn(BaseModel):
     enabled: bool
     font_size: int
@@ -34,6 +39,8 @@ def build_router(
     apply_hotkeys: Callable[[], dict[str, str | None]],
     overlay_config: OverlayConfig,
     duck_config: DuckConfig,
+    developer_config: DeveloperConfig,
+    apply_developer: Callable[[], None],
     local: list,
 ) -> APIRouter:
     router = APIRouter(dependencies=local)
@@ -78,5 +85,15 @@ def build_router(
         except AudioConfigError as exc:
             raise HTTPException(400, str(exc)) from exc
         return get_ducking()
+
+    @router.get("/api/developer")
+    def get_developer() -> dict:
+        return {"enabled": developer_config.enabled()}
+
+    @router.put("/api/developer")
+    def put_developer(body: DeveloperIn) -> dict:
+        developer_config.save(body.enabled)
+        apply_developer()
+        return get_developer()
 
     return router

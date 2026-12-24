@@ -6,6 +6,20 @@ from pathlib import Path
 
 READS = logging.getLogger("lumi.ocr.reads")
 MAX_BYTES = 1_000_000  # one older file is kept beside the current one
+_current: logging.Handler | None = None
+
+
+def write_reads_to(path: Path | None) -> None:
+    """Switch the log file on (``path``) or off (None: reads are not logged at all)."""
+    global _current
+    if _current is not None:
+        READS.removeHandler(_current)
+        _current.close()
+        _current = None
+    if path is None:
+        READS.setLevel(logging.WARNING)
+    else:
+        _current = log_reads_to(path)
 
 
 def log_reads_to(path: Path) -> logging.Handler:

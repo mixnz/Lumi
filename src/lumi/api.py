@@ -15,6 +15,7 @@ from lumi.capture.sources import WindowsSourceLister
 from lumi.capture_service import CaptureService
 from lumi.components import ComponentManager
 from lumi.config import Settings
+from lumi.developer import DeveloperConfig, overlay_rows
 from lumi.ducking import Ducker
 from lumi.engine_config import EngineConfigStore
 from lumi.events import SkippedEvent, SubtitleEvent
@@ -24,6 +25,7 @@ from lumi.languages import get_language
 from lumi.local_llm import LocalLlm
 from lumi.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
+from lumi.ocr.read_log import write_reads_to
 from lumi.ocr_source import OcrSource
 from lumi.overlay import SubtitleOverlay
 from lumi.overlay_config import OverlayConfig
@@ -99,10 +101,16 @@ def create_app(
     hotkey_config = HotkeyConfig(settings.data_dir / "hotkeys.json")
     duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
 
+    developer_config = DeveloperConfig(settings.data_dir / "developer.json")
+
+    def apply_developer() -> None:
+        write_reads_to(settings.data_dir / "ocr_reads.log" if developer_config.enabled() else None)
+
     def publish(event: object) -> None:
         hub.publish(event)
         if isinstance(event, SubtitleEvent) and not event.error and event.source:
-            overlay.show(event.source, event.vietnamese, event.spoken)
+            shown = "\u2028".join(overlay_rows(event)) if developer_config.enabled() else None
+            overlay.show(event.source, event.vietnamese, event.spoken, shown)
         elif isinstance(event, SkippedEvent):
             overlay.speech_failed(event.text)
 
@@ -112,7 +120,7 @@ def create_app(
         discovery=discovery, info_func=info_func,
     )
     pipeline = Pipeline(translators.default, speech.router, publish, glossary={}, context_lines=3)
-    ocr_source = OcrSource(capture.grabber, capture.engines, pipeline.submit)
+    ocr_source = OcrSource(capture.grabber, capture.engines, pipeline.submit, developer_config.enabled)
 
     def apply_profile(profile: Profile) -> None:
         language = get_language(profile.source_language)
@@ -175,6 +183,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         hub.bind_loop(asyncio.get_running_loop())
+        apply_developer()
         pipeline.start()
         overlay.start()
         marker.start()
@@ -193,6 +202,7 @@ def create_app(
         pipeline.stop()
         speech.stop()
         cache.close()
+        write_reads_to(None)
 
     app = FastAPI(title="Lumi", lifespan=lifespan)
     app.add_middleware(ChangeCounter, monitor=monitor)
@@ -208,6 +218,8 @@ def create_app(
             translators, engine_config, local_llm, component_manager, cache, capture, refresh_translators, local
         )
     )
-    app.include_router(settings_routes.build_router(hotkey_config, apply_hotkeys, overlay_config, duck_config, local))
+    app.include_router(settings_routes.build_router(
+        hotkey_config, apply_hotkeys, overlay_config, duck_config, developer_config, apply_developer, local
+    ))
     app.include_router(capture_routes.build_router(capture, ocr_source, local))
     return app

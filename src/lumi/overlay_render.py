@@ -53,16 +53,17 @@ class LineRenderer:
         for paragraph in (p for p in text.split("\n") if p.strip()):
             if rows:
                 rows.append("")  # a blank row between paragraphs
-            current = ""
-            for word in paragraph.split():
-                trial = f"{current} {word}".strip()
-                if current and self._width(trial) > limit:
+            for part in paragraph.split("\u2028"):  # a new row without a blank one
+                current = ""
+                for word in part.split():
+                    trial = f"{current} {word}".strip()
+                    if current and self._width(trial) > limit:
+                        rows.append(current)
+                        current = word
+                    else:
+                        current = trial
+                if current:
                     rows.append(current)
-                    current = word
-                else:
-                    current = trial
-            if current:
-                rows.append(current)
         if len(rows) > MAX_ROWS:
             rows = rows[:MAX_ROWS]
             rows[-1] = rows[-1].rstrip() + "…" if rows[-1] else "…"

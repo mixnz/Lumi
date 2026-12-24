@@ -4,12 +4,21 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class ReadingInfo:
+    """How a line was read from the screen (developer mode)."""
+
+    confidence: float | None  # the engine's, None when it gives none
+    quality: float | None  # share of letters in known words
+
+
+@dataclass(frozen=True)
 class SubtitleEvent:
     english: str
     vietnamese: str
     spoken: bool  # False when the line was not queued for speech (translation failed)
     error: str | None = None
     source: str | None = None  # name of the OCR region the line came from
+    info: ReadingInfo | None = None
 
     def to_dict(self) -> dict:
         return {

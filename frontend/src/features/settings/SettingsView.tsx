@@ -4,6 +4,7 @@ import { setPageState } from "../../lib/pageState";
 import type { SettingsTab } from "../../lib/pageState";
 import { CacheCard } from "../cache/CacheCard";
 import { ComponentsCard } from "../components/ComponentsCard";
+import { DeveloperCard } from "../developer/DeveloperCard";
 import { DuckingCard } from "../ducking/DuckingCard";
 import { EnginesCard } from "../engines/EnginesCard";
 import { HotkeysCard } from "../hotkeys/HotkeysCard";
@@ -36,12 +37,13 @@ const TABS: { tab: SettingsTab; label: string; content: React.ReactNode }[] = [
     ),
   },
   {
-    tab: "screen",
-    label: "Trên màn hình",
+    tab: "general",
+    label: "Chung",
     content: (
       <>
         <OverlayCard />
         <HotkeysCard />
+        <DeveloperCard />
       </>
     ),
   },

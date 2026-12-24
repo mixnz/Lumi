@@ -33,7 +33,7 @@ function ScanKey() {
   useEffect(() => {
     api<{ scan?: string }>("/api/hotkeys").then((data) => setKey(data.scan ?? ""), () => undefined);
   }, []);
-  return <p className="muted small">{key ? "Đọc vùng: " + key : "Chưa gán phím đọc vùng (Thiết lập → Trên màn hình)."}</p>;
+  return <p className="muted small">{key ? "Đọc vùng: " + key : "Chưa gán phím đọc vùng (Thiết lập → Chung)."}</p>;
 }
 
 /** The selected region: its name, when and how it is read, a test that reads it once, and delete. */

@@ -11,7 +11,7 @@ from collections import deque
 from collections.abc import Callable
 from typing import Protocol
 
-from lumi.events import SubtitleEvent
+from lumi.events import ReadingInfo, SubtitleEvent
 from lumi.protect import translate_keeping
 from lumi.translator import TranslationError, Translator
 
@@ -40,7 +40,7 @@ class Pipeline:
         self._glossary = dict(glossary)
         self._never_translate = list(never_translate or [])
         self._recent: deque[tuple[str, str]] = deque(maxlen=context_lines)
-        self._inbox: queue.Queue[tuple[str, bool, str | None, int] | None] = queue.Queue()
+        self._inbox: queue.Queue[tuple[str, bool, str | None, int, ReadingInfo | None] | None] = queue.Queue()
         self._generation = 0  # ``clear`` starts a new one: lines of an older one are dropped
         self._output = threading.Lock()  # a line is never half out when ``clear`` returns
         self._thread: threading.Thread | None = None
@@ -65,7 +65,10 @@ class Pipeline:
         with self._output:
             self._generation += 1
 
-    def process(self, text: str, speak: bool = True, source: str | None = None, generation: int | None = None) -> None:
+    def process(
+        self, text: str, speak: bool = True, source: str | None = None, generation: int | None = None,
+        info: ReadingInfo | None = None,
+    ) -> None:
         """Translate ``text`` now (blocking), publish the subtitle, then queue the speech."""
         if generation is None:
             generation = self._generation
@@ -73,7 +76,7 @@ class Pipeline:
         if not english or generation != self._generation:
             return
         if not self._translate:  # already Vietnamese: show and speak it as read
-            self._emit(generation, SubtitleEvent(english, english, spoken=speak, error=None, source=source))
+            self._emit(generation, SubtitleEvent(english, english, spoken=speak, error=None, source=source, info=info))
             return
         recent = self._recent
         try:
@@ -82,10 +85,10 @@ class Pipeline:
             )
         except TranslationError as exc:
             logger.warning("Translation failed: %s", exc)
-            self._emit(generation, SubtitleEvent(english, "", spoken=False, error=str(exc), source=source))
+            self._emit(generation, SubtitleEvent(english, "", spoken=False, error=str(exc), source=source, info=info))
             return
         recent.append((english, vietnamese))
-        self._emit(generation, SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source))
+        self._emit(generation, SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source, info=info))
 
     def _emit(self, generation: int, event: SubtitleEvent) -> None:
         with self._output:
@@ -104,9 +107,9 @@ class Pipeline:
         if self._thread is not None:
             self._thread.join(timeout)
 
-    def submit(self, text: str, speak: bool = True, source: str | None = None) -> None:
+    def submit(self, text: str, speak: bool = True, source: str | None = None, info: ReadingInfo | None = None) -> None:
         """Queue ``text`` for the worker thread (returns at once)."""
-        self._inbox.put((text, speak, source, self._generation))
+        self._inbox.put((text, speak, source, self._generation, info))
 
     def _run(self) -> None:
         while True:

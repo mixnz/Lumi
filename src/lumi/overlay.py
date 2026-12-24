@@ -54,13 +54,14 @@ class SubtitleOverlay:
         self._window: SubtitleWindow | None = None
         self._failed = False
 
-    def show(self, region: str, text: str, spoken: bool = False) -> None:
+    def show(self, region: str, text: str, spoken: bool = False, shown: str | None = None) -> None:
         """Queue ``text`` (Vietnamese) for the region it was read from. Safe from any thread.
 
         ``spoken``: the line is also read aloud, so it stays until ``speech_line`` / ``speech_failed`` say so.
+        ``shown``: what to draw instead of ``text`` (developer mode).
         """
         if text.strip():
-            self._post(("show", region, text.strip(), spoken))
+            self._post(("show", region, text.strip(), spoken, shown))
 
     def speech_line(self, text: str, state: str, seconds: float = 0.0) -> None:
         """The speech queue's report: ``state`` is "started" (``seconds`` of audio) or "finished"."""
@@ -129,11 +130,11 @@ class SubtitleOverlay:
     def _apply(self, item: tuple, renderer: LineRenderer, settings: OverlaySettings, now: float) -> None:
         kind = item[0]
         if kind == "show":
-            _, region, text, spoken = item
+            _, region, text, spoken, shown = item
             placed = self._locate(region)
             if placed is not None:
                 width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
-                self._model.add(region, text, renderer.height_of(text, width), now, spoken)
+                self._model.add(region, text, renderer.height_of(shown or text, width), now, spoken, shown)
         elif kind == "started":
             self._model.speech_started(item[1], item[2], now)
         elif kind == "finished":

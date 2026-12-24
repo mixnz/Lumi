@@ -34,6 +34,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
 | `GET/PUT /api/hotkeys` | `{cycle, scan, seconds, errors}` of the manual-region hotkeys; 400 if invalid (`modules/manual-regions.md`) |
 | `GET/POST/DELETE /api/speech-server[/pair]`, `GET /api/speech-server/discover`, `/status` | the paired speech server, finding servers (mDNS, ~3 s), a server's state (`modules/speech-server.md`); `POST /api/engine` also takes `remote` |
+| `GET/PUT /api/developer` | `{enabled}`: developer mode (`modules/overlay.md`, `modules/ocr-text.md`) |
 | `GET/PUT /api/overlay` | `{enabled, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |
 | `GET/DELETE /api/cache` | `{entries}`: how many lines the translation cache holds; `DELETE` empties it (each translator entry has its own `cache` tick) |
 | `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |

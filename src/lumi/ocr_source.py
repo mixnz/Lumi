@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from lumi.events import ReadingInfo
 from lumi.languages import DEFAULT_LANGUAGE, get_language
 from lumi.ocr.consensus import Deduper, collapse_repeats
 from lumi.ocr.engines import OcrUnavailableError
@@ -58,9 +59,15 @@ class _Watched:
 
 
 class OcrSource:
-    """``submit(text, speak, region_name)`` is called for every new line found."""
+    """``submit(text, speak, region_name)`` is called for every new line found.
 
-    def __init__(self, grabber, engines, submit: Callable[[str, bool, str], None]) -> None:
+    While ``developer()`` is true a fourth argument, the ``ReadingInfo`` of the line, is passed too.
+    """
+
+    def __init__(
+        self, grabber, engines, submit: Callable[..., None], developer: Callable[[], bool] = lambda: False
+    ) -> None:
+        self._developer = developer
         self._grabber = grabber
         self._engines = engines
         self._submit = submit
@@ -199,7 +206,10 @@ class OcrSource:
             self._log_read(item, "new", text)
             paragraphs = [p for p in text.split(chr(10)) if p.strip()]  # each paragraph is translated, spoken and shown on its own
             for paragraph in paragraphs:
-                self._submit(paragraph, item.region.action == "speak", item.region.name)
+                extra = ()
+                if self._developer():
+                    extra = (ReadingInfo(item.hold.confidences.get(text), self._quality(paragraph)),)
+                self._submit(paragraph, item.region.action == "speak", item.region.name, *extra)
             count += len(paragraphs)
         return count
 

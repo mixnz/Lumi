@@ -42,8 +42,9 @@ def _clamp(value: float) -> float:
 
 
 class _Line:
-    def __init__(self, text: str, height: int, now: float, spoken: bool) -> None:
-        self.text, self.height = text, height
+    def __init__(self, text: str, height: int, now: float, spoken: bool, shown: str | None = None) -> None:
+        self.text, self.height = text, height  # ``text`` is what the speech reports name
+        self.shown = text if shown is None else shown
         self.born = now
         # "timed": hides by itself; a spoken line is "waiting" for its audio, then "speaking" it
         self.state = "waiting" if spoken else "timed"
@@ -79,9 +80,9 @@ class _Stack:
         self.lines: list[_Line] = []  # oldest first
         self.pending: list[_Line] = []  # waiting for a free place, oldest first
 
-    def add(self, text: str, height: int, now: float, spoken: bool = False) -> None:
+    def add(self, text: str, height: int, now: float, spoken: bool = False, shown: str | None = None) -> None:
         self._expire(now)
-        self.pending.append(_Line(text, height, now, spoken))
+        self.pending.append(_Line(text, height, now, spoken, shown))
         self._release(now)
 
     def _release(self, now: float) -> None:
@@ -133,7 +134,7 @@ class _Stack:
 
     def rows(self, now: float) -> list[Row]:
         self._expire(now)
-        return [Row(line.text, line.up(now), line.alpha(now), line.height) for line in self.lines]
+        return [Row(line.shown, line.up(now), line.alpha(now), line.height) for line in self.lines]
 
     def busy(self, now: float) -> bool:
         return any(line.busy(now) for line in self.lines)
@@ -147,9 +148,12 @@ class OverlayModel:
     def __init__(self) -> None:
         self._stacks: dict[str, _Stack] = {}
 
-    def add(self, source: str, text: str, height: int, now: float, spoken: bool = False) -> None:
-        """A new line. ``spoken``: it is also being read aloud, so it stays until that is done."""
-        self._stacks.setdefault(source, _Stack()).add(text, height, now, spoken)
+    def add(self, source: str, text: str, height: int, now: float, spoken: bool = False, shown: str | None = None) -> None:
+        """A new line. ``spoken``: it is also being read aloud, so it stays until that is done.
+
+        ``shown``: what to draw instead of ``text``.
+        """
+        self._stacks.setdefault(source, _Stack()).add(text, height, now, spoken, shown)
 
     def speech_started(self, text: str, seconds: float, now: float) -> None:
         """The audio of ``text`` started and lasts ``seconds``."""

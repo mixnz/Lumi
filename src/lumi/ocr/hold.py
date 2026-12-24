@@ -58,6 +58,7 @@ class _Reading:
 class LineHold:
     def __init__(self, quality: Callable[[str], float] | None = None) -> None:
         self._quality = quality  # to judge a text put together from several readings
+        self.confidences: dict[str, float | None] = {}  # of the lines released so far
         self.clear()
 
     def clear(self) -> None:
@@ -78,6 +79,7 @@ class LineHold:
             released = self.flush(confident_only=True)  # another line: the held one had its chance
         if confidence is not None and confidence >= SURE_CONFIDENCE and quality >= SURE_QUALITY:
             self.clear()
+            self.confidences[text] = confidence
             return [*released, text]
         if not self._readings:
             self._since = now
@@ -88,6 +90,7 @@ class LineHold:
         if reading is self._best() and reading.trusted(SURE_CONFIDENCE):
             merged = reading.text(self._quality)
             if (quality if self._quality is None else self._quality(merged)) >= SURE_QUALITY:
+                self.confidences[merged] = reading.confidence
                 self.clear()
                 return [*released, merged]
         if key != self._latest:
@@ -115,6 +118,7 @@ class LineHold:
         self.clear()
         if confident_only and not best.trusted(KEEP_CONFIDENCE):
             return []
+        self.confidences[text] = best.confidence
         return [text]
 
     def _best(self) -> _Reading:

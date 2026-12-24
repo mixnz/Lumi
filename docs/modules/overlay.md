@@ -41,6 +41,11 @@ exclusive fullscreen hides it. Off by default.
 - `api.py` shows each `SubtitleEvent` through the overlay as well as the page, and passes the speech
   queue's reports and skipped lines on to it.
 
+## Developer mode (`developer.py`, `data/developer.json`, `GET/PUT /api/developer`)
+Off by default; the switch is in the general settings tab ("Chung"). While on, the overlay shows the
+English line, the Vietnamese line and, for a line read by OCR, the engine's confidence (if it has
+one) and the dictionary score, and the read log is written (`ocr-text.md`, Read log).
+
 ## Settings (`data/overlay.json`, `GET/PUT /api/overlay`)
 `enabled` (false), `font_size` 14-72 (28), `background` 0-100 percent (70),
 `offset` -50..50 percent of the captured height to raise the subtitle (negative lowers it; 0); changes
