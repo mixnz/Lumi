@@ -3,7 +3,7 @@ import pytest
 
 from lumi.capture.grabber import Frame
 from lumi.ocr.base import OcrReading
-from lumi.ocr.consensus import Deduper
+from lumi.ocr.readings.consensus import Deduper
 from lumi.ocr.engines import OcrUnavailableError
 from lumi.ocr_source import OcrSource
 from lumi.regions import Region
@@ -195,7 +195,7 @@ def test_the_fast_interval_is_validated_and_never_slower_than_the_normal_one():
 
 
 def test_a_sentence_read_twice_in_a_row_is_one_line_and_does_not_come_back():
-    from lumi.ocr.consensus import collapse_repeats
+    from lumi.ocr.readings.consensus import collapse_repeats
 
     assert collapse_repeats("Arise now, ye Tarnished. Arise now, ye Tarnished.") == "Arise now, ye Tarnished."
     assert collapse_repeats("Arise now ye Tarnished Arise now, ye tarnished. Arise now, ye Tarnished.") == "Arise now ye Tarnished"

@@ -25,7 +25,7 @@ from lumi.languages import get_language
 from lumi.local_llm import LocalLlm
 from lumi.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
-from lumi.ocr.read_log import write_reads_to
+from lumi.ocr.readings.read_log import write_reads_to
 from lumi.ocr_source import OcrSource
 from lumi.overlay import SubtitleOverlay
 from lumi.overlay_config import OverlayConfig

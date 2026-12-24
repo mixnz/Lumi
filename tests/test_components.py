@@ -13,7 +13,7 @@ import pytest
 
 from lumi import components
 from lumi.components import ComponentManager, ComponentSpec, Part, load_manifest
-from lumi.ocr.syllables import SyllableTable
+from lumi.ocr.text.syllables import SyllableTable
 
 
 def make_wheel(files: dict[str, str]) -> bytes:

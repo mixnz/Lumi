@@ -3,7 +3,7 @@
 import numpy as np
 
 from lumi.ocr.engines import VietOcr
-from lumi.ocr.syllables import SyllableTable, correct_words
+from lumi.ocr.text.syllables import SyllableTable, correct_words
 
 PAIRS = {
     ("<s>", "tôi"): 50,

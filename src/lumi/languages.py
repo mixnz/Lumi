@@ -9,8 +9,8 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from lumi.ocr.lookalikes import fix_lookalikes
-from lumi.ocr.spacing import split_glued
+from lumi.ocr.text.lookalikes import fix_lookalikes
+from lumi.ocr.text.spacing import split_glued
 
 DEFAULT_LANGUAGE = "en"
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
@@ -37,10 +37,10 @@ def _protected(terms: Iterable[str]) -> set[str]:
 def clean_english(text: str, keep: Iterable[str] = ()) -> str:
     """Fix the mistakes OCR makes on English text, only where the fix is near certain.
 
-    Characters that only look like English letters are replaced first (``ocr/lookalikes.py``).
+    Characters that only look like English letters are replaced first (``ocr/text/lookalikes.py``).
     English has no accented letters, so an accent on a Latin letter ("Thé") is a misread; a lone
     "|" or "l" is a capital "I"; a 0 or 1 between lowercase letters is an "o" or an "l"; a function
-    word glued to another word ("ofthe") is split off (``ocr/spacing.py``).
+    word glued to another word ("ofthe") is split off (``ocr/text/spacing.py``).
     Words of ``keep`` (never-translate terms, glossary words) are left exactly as read.
     """
     keep = tuple(keep)  # read twice
@@ -55,7 +55,7 @@ def clean_english(text: str, keep: Iterable[str] = ()) -> str:
 
     text = _WORD.sub(fix_word, fix_lookalikes(text, keep))
     text = _LONE_BAR.sub("I", text)
-    from lumi.ocr.vocabulary import english_words
+    from lumi.ocr.text.vocabulary import english_words
 
     return split_glued(_LONE_L.sub("I", text), english_words(), protected)
 
@@ -65,19 +65,19 @@ def clean_vietnamese(text: str, keep: Iterable[str] = ()) -> str:
 
     Only tokens of plain Latin letters are looked at, so a word with a Vietnamese mark is never touched.
     """
-    from lumi.ocr.vocabulary import english_words
+    from lumi.ocr.text.vocabulary import english_words
 
     return split_glued(text, english_words(), _protected(keep))
 
 
 def real_english(text: str, keep: Iterable[str] = ()) -> bool:
-    from lumi.ocr.vocabulary import english_words, has_real_word
+    from lumi.ocr.text.vocabulary import english_words, has_real_word
 
     return has_real_word(text, english_words(), keep)
 
 
 def english_quality(text: str, keep: Iterable[str] = ()) -> float:
-    from lumi.ocr.vocabulary import english_words, known_letter_share
+    from lumi.ocr.text.vocabulary import english_words, known_letter_share
 
     return known_letter_share(text, english_words(), keep)
 

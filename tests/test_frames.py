@@ -8,8 +8,8 @@ import pytest
 from PIL import Image
 
 from lumi.capture.grabber import Frame, WindowsGrabber
-from lumi.ocr.reader import read_region, reading_area
-from lumi.ocr.tracker import signature
+from lumi.ocr.readings.reader import read_region, reading_area
+from lumi.ocr.image.tracker import signature
 
 
 def _bgra(height=60, width=90, seed=1):

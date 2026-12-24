@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from lumi.ocr.consensus import Quality, best_reading, collapse_repeats, full_quality, similarity
+from lumi.ocr.readings.consensus import Quality, best_reading, collapse_repeats, full_quality, similarity
 from lumi.ocr.base import clean_text
 from lumi.ocr.engines import OcrEngine
 

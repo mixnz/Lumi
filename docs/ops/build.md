@@ -18,7 +18,7 @@ One small zip with one folder. No installer: unzip anywhere and run `Lumi.exe`.
   `models/` holds speech models. All three are git-ignored; an update must keep them.
 - Contents: the app, the page, screen capture, the line locator, Windows OCR, translation by
   API. About 35 MB zipped. OpenCV is not shipped: the image operations OCR needs are in
-  `ocr/imaging.py` (NumPy), and `windows-capture`, which imports OpenCV only to save images, gets an
+  `ocr/image/imaging.py` (NumPy), and `windows-capture`, which imports OpenCV only to save images, gets an
   empty stand-in module (`capture/grabber.py`).
 
 ## Optional components (`src/lumi/components.py`)

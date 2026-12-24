@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from lumi.ocr.preprocess import soft_whiteness
+from lumi.ocr.image.preprocess import soft_whiteness
 
 
 def image(h=20, w=40, color=(0, 0, 0)):

@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from lumi.ocr.plausible import looks_like_text
-from lumi.ocr.read_log import READS
+from lumi.ocr.text.plausible import looks_like_text
+from lumi.ocr.readings.read_log import READS
 
 
 @dataclass(frozen=True)

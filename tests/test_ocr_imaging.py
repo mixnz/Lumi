@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from lumi.ocr import imaging
+from lumi.ocr.image import imaging
 
 cv2 = pytest.importorskip("cv2")  # OpenCV is only the reference these functions are checked against
 

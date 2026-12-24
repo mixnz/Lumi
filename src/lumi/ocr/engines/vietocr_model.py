@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from lumi.ocr.imaging import whitest_channel
+from lumi.ocr.image.imaging import whitest_channel
 
 ENCODER_FILE = "encoder.onnx"
 DECODER_FILE = "decoder.onnx"

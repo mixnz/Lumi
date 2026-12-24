@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.ocr.vocabulary import english_words, has_real_word
+from lumi.ocr.text.vocabulary import english_words, has_real_word
 
 WORDS = english_words()
 
@@ -36,7 +36,7 @@ def test_the_ocr_source_drops_noise_and_still_reads_the_real_line_afterwards():
 
 
 def test_known_letter_share_weighs_a_long_invented_word_heavily():
-    from lumi.ocr.vocabulary import known_letter_share
+    from lumi.ocr.text.vocabulary import known_letter_share
 
     assert known_letter_share("A war from which no lord arose.", WORDS) == 1.0
     assert known_letter_share("A war from whidtnalordaose", WORDS) < 0.5

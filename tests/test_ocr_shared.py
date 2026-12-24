@@ -4,7 +4,7 @@ import numpy as np
 
 from lumi.ocr.base import BaseOcr, OcrLine
 from lumi.ocr.engines import LocatedLinesOcr, RapidOcr, WindowsOcr
-from lumi.ocr.hold import LineHold
+from lumi.ocr.readings.hold import LineHold
 from tests.test_ocr_source import SUB, Grabber, Registry, _frame
 from lumi.ocr_source import OcrSource
 

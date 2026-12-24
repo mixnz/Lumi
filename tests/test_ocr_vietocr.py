@@ -4,9 +4,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from lumi import components
 from lumi.components import ocr_vi_model_dir
-from lumi.ocr import engines
+from lumi.ocr.engines import located_lines
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError, VietOcr
-from lumi.ocr.vietocr import MAX_STEPS, VietLineRecognizer, line_tensor
+from lumi.ocr.engines.vietocr_model import MAX_STEPS, VietLineRecognizer, line_tensor
 
 CHARACTERS = "abc"  # token ids 4, 5, 6 ("0 pad, 1 start, 2 end, 3 mask" come first)
 
@@ -194,7 +194,7 @@ def test_a_long_run_of_junk_does_not_push_out_the_line_that_was_read_well(monkey
             text, score = ("trang " * 20, 0.25) if crop.shape[1] == 600 else ("Thành phố vĩ đại bị đập vỡ.", 0.82)
             return [(word, score) for word in text.split()], score
 
-    monkeypatch.setattr(engines, "find_lines", lambda rgb: [[(0, 600, 0, 40), (100, 400, 0, 40)]])
+    monkeypatch.setattr(located_lines, "find_lines", lambda rgb: [[(0, 600, 0, 40), (100, 400, 0, 40)]])
     lines = VietOcr(ByWidth(), language="vi").read_lines(np.zeros((40, 600, 3), np.uint8))
     assert [line.text for line in lines] == ["Thành phố vĩ đại bị đập vỡ."]
 
@@ -228,6 +228,6 @@ def test_a_doubtful_first_word_that_is_still_there_without_the_margin_stays():
 
 
 def test_an_end_that_touches_the_region_edge_has_no_margin_to_cut(monkeypatch):
-    monkeypatch.setattr(engines, "find_lines", lambda rgb: [[(0, 600, 0, 73)]])  # both ends on the region's edge
+    monkeypatch.setattr(located_lines, "find_lines", lambda rgb: [[(0, 600, 0, 73)]])  # both ends on the region's edge
     lines = VietOcr(Margin("left"), language="vi").read_lines(np.zeros((73, 600, 3), np.uint8))
     assert [line.text for line in lines] == ["Viên Và Ngài Minh"]  # it may be real text: keep it

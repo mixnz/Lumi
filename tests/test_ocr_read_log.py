@@ -3,7 +3,7 @@
 import logging
 
 from lumi.ocr.engines import RapidOcr
-from lumi.ocr.read_log import READS, log_reads_to
+from lumi.ocr.readings.read_log import READS, log_reads_to
 from tests.test_ocr_engines import FakeRecognizer, two_line_picture
 from tests.test_ocr_source import _settle, make
 

@@ -1,7 +1,7 @@
 """A doubtful reading waits for a better one instead of being spoken at once."""
 
 from lumi.ocr.base import OcrReading
-from lumi.ocr.hold import LineHold
+from lumi.ocr.readings.hold import LineHold
 from lumi.ocr_source import OcrSource
 from lumi.regions import Region
 from tests.test_ocr_source import SUB, Grabber, Registry, _frame

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from lumi.ocr.tracker import RegionTracker
+from lumi.ocr.image.tracker import RegionTracker
 
 TICK = 0.1
 

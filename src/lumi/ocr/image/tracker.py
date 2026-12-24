@@ -3,7 +3,7 @@
 import numpy as np
 from PIL import Image
 
-from lumi.ocr.imaging import whitest_channel
+from lumi.ocr.image.imaging import whitest_channel
 
 SIGNATURE_SIZE = (128, 32)  # width, height of the fingerprint
 CELL_DELTA = 24  # brightness change (0-255) that counts for one cell

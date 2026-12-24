@@ -10,15 +10,15 @@ An engine whose scores run low (``keep_confidence`` set) is never sure by its sc
 read twice go out once the line has been held ``VOTE_S`` (early readings, of text still fading in, are the
 worst), and a line that left the screen or stayed unchanged that long is spoken from its most confident
 reading when that reaches ``keep_confidence``, even if it was read only once. The words of what goes out
-are voted on by all the readings of the line (``voting.py``).
+are voted on by all the readings of the line (``ocr/readings/voting.py``).
 """
 
 import re
 from collections.abc import Callable
 
-from lumi.ocr.consensus import similarity
-from lumi.ocr.spacing import merge_spacing
-from lumi.ocr.voting import vote_words
+from lumi.ocr.readings.consensus import similarity
+from lumi.ocr.text.spacing import merge_spacing
+from lumi.ocr.readings.voting import vote_words
 
 SURE_QUALITY = 0.999    # every word known (a share of letters, so compared just below 1)
 SURE_CONFIDENCE = 0.9   # and the engine not doubting it

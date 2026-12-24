@@ -1,6 +1,6 @@
 """An engine whose confidence cannot mark a reading as sure (VietOCR): what it read must not be lost."""
 
-from lumi.ocr.hold import LineHold
+from lumi.ocr.readings.hold import LineHold
 
 
 def hold():

@@ -14,7 +14,7 @@ The region should be drawn around the subtitle, not much larger than it.
 
 import numpy as np
 
-from lumi.ocr.imaging import box_blur, gaussian_blur, max_filter, resize_area, sobel
+from lumi.ocr.image.imaging import box_blur, gaussian_blur, max_filter, resize_area, sobel
 
 Box = tuple[int, int, int, int]
 

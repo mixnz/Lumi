@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from lumi.ocr.imaging import whitest_channel
+from lumi.ocr.image.imaging import whitest_channel
 
 
 def soft_whiteness(rgb: np.ndarray, gamma: float) -> np.ndarray:
@@ -25,4 +25,3 @@ def soft_whiteness(rgb: np.ndarray, gamma: float) -> np.ndarray:
     table = np.clip((255.0 * (1.0 - white)).round(), 0, 255).astype(np.uint8)  # values outside low..high are unused
     gray = table.take(darkest)
     return np.repeat(gray[:, :, None], 3, axis=2)
-

@@ -79,7 +79,7 @@ decided by (owner / author).
   travel with the folder. Open: encrypt with the OS user key if requested. Owner asked.
 - Later, not built: update from GitHub releases; the same package as a server on another
   machine (`ops/build.md`). Owner.
-- No OpenCV in the package: resize, blur, Sobel, box and max filters are NumPy (`ocr/imaging.py`,
+- No OpenCV in the package: resize, blur, Sobel, box and max filters are NumPy (`ocr/image/imaging.py`,
   checked against OpenCV in tests, which keep it as a dev dependency). Reason: it was ~90 MB of
   the package (72 -> 43 MiB) for five simple operations; the locator costs ~20 ms more. Owner asked.
 - The speech component pins `tokenizers<0.23`: version 1.0 removed `Tokenizer.encode`, which the

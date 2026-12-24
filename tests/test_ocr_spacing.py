@@ -3,7 +3,7 @@
 import pytest
 
 from lumi.languages import clean_english, get_language
-from lumi.ocr.hold import LineHold
+from lumi.ocr.readings.hold import LineHold
 
 TRUE_LINE = "Now, Queen Zorvath the Eternal is nowhere to be found,"
 GLUED_A = "Now, Queen Zorvath the Eternal isnowhere to be found,"

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lumi.ocr.vocabulary import english_words
+from lumi.ocr.text.vocabulary import english_words
 
 TABLE_FILE = "syllables.npz"
 START = "<s>"            # stands before the first syllable of a clause

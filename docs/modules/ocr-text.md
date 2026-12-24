@@ -1,9 +1,9 @@
 # OCR text handling (every engine)
 
-Status: implemented (`ocr/base.py`, `reader.py`, `hold.py`, `spacing.py`, `consensus.py`,
-`vocabulary.py`, `languages.py`, `tracker.py`). Engines and line finding: `ocr.md`.
+Status: implemented (`ocr/base.py`, `ocr/readings/reader.py`, `ocr/readings/hold.py`, `ocr/text/spacing.py`, `ocr/readings/consensus.py`,
+`ocr/text/vocabulary.py`, `languages.py`, `ocr/image/tracker.py`). Engines and line finding: `ocr.md`.
 
-## Several readings of one line (`ocr/consensus.py`, `ocr/reader.py`)
+## Several readings of one line (`ocr/readings/consensus.py`, `ocr/readings/reader.py`)
 `best_reading(readings)` picks the reading closest to all the others (medoid by normalized
 similarity; ties go to the longer text). `read_region` takes up to 3 readings of the stable
 region with crops shifted by a few pixels (as many as the engine's `readings`: Windows 3, RapidOCR 1), ends at once on
@@ -17,7 +17,7 @@ The profile's `source_language` (`en` default, `vi`) chooses:
 - the engine: `en` is read by the region's engine (RapidOCR reads English only), `vi` always by
   `vietocr` (`ocr.md`); the registry keeps one engine per (name, language);
 - a tidy step run on the reading of any engine before the noise and dedupe checks. English:
-  characters that look like English letters are replaced (`ocr/lookalikes.py`): letters of other
+  characters that look like English letters are replaced (`ocr/text/lookalikes.py`): letters of other
   alphabets always ("ß" -> "B", Greek capitals), math signs and shapes only inside a word, symbols
   real text uses ("$", "@", "|") only between two letters (an email address keeps its "@"); full-width forms become plain; an accent
   on a Latin letter is dropped ("Thé" -> "The"), a lone `|` or `l` becomes `I`, a 0 or 1 between
@@ -27,10 +27,10 @@ The profile's `source_language` (`en` default, `vi`) chooses:
   mark are never touched;
 - whether the line is translated: `vi` is read-only, shown and spoken as read, no translator.
 
-## Noise filter (`ocr/vocabulary.py`)
+## Noise filter (`ocr/text/vocabulary.py`)
 Grass, rocks and edges make an engine invent letters ("MIXXADNX", "AMN", "WA"). After the language
 tidy step, a reading is kept only when it holds a real word (`Language.is_real`; English: about
-43,000 common words in `ocr/words_en.txt`, from the SCOWL database, licence in the file header):
+43,000 common words in `ocr/text/words_en.txt`, from the SCOWL database, licence in the file header):
 one known word of 3+ letters, or most of a short line known, or a lone interjection ("No.", "Oh!").
 Words of the profile's never-translate list and glossary always count. A dropped reading is treated
 as an empty one (it does not count as text on screen) and logged once per different text.
@@ -40,7 +40,7 @@ A war from which no lord arose", a shadow or outline read as a second line): the
 are both read well and not near identical are left alone (a sentence can be said twice on purpose).
 Vietnamese has no word list yet, so nothing is dropped there.
 
-## Holding a doubtful reading (`ocr/hold.py`)
+## Holding a doubtful reading (`ocr/readings/hold.py`)
 Text still appearing reads wrong first and right a moment later, and a spoken line cannot be taken
 back. A reading is sure when every word is known (quality 1.0; profile names count) and the
 engine's confidence is at least 0.9; a sure one goes out at once. An engine without a confidence
@@ -50,7 +50,7 @@ guide: a wrong word has scored higher than the right line. Otherwise the reading
 region read again every 0.3 s, changed or not, until a sure reading of the same line (similarity
 >= 0.6) arrives, or the readings stay unchanged for 1 s: then the best held one is spoken: the
 letters (spaces and punctuation aside) read most often, then the highest quality; spaces other
-readings of those letters have are put back when that gives more known words (`ocr/spacing.py`),
+readings of those letters have are put back when that gives more known words (`ocr/text/spacing.py`),
 and a line that becomes sure that way goes out at once. When the text leaves (0.6 s empty), or after 6 s of changing
 readings, the best is spoken only if its confidence reached 0.95. A different line releases the
 held one the same way. A manual scan that ends speaks what it holds. The log shows `held`.
@@ -59,7 +59,7 @@ An engine whose scores run low (`keep_confidence`, `vietocr`) is never sure by i
 letters twice go out once the line has been held 2 s (`VOTE_S`: readings of text still fading in are the
 worst), and a line that left, or stayed unchanged that long, is spoken from its
 most confident reading (at least `keep_confidence`), even if read only once. Its words are voted on by
-all readings of the line (`ocr/voting.py`): the best-supported reading gives the words and order, each
+all readings of the line (`ocr/readings/voting.py`): the best-supported reading gives the words and order, each
 word is replaced by the one with the most confidence behind it, punctuation any reading saw stays.
 On the 22 subtitles of a test video, exactly right when waiting 1.5 s: 13, 2-3 s: 15.
 

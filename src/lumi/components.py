@@ -23,8 +23,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from lumi.ocr.syllables import build_table
-from lumi.ocr.vietocr import DECODER_FILE, ENCODER_FILE
+from lumi.ocr.text.syllables import build_table
+from lumi.ocr.engines.vietocr_model import DECODER_FILE, ENCODER_FILE
 from lumi.runtime import app_root
 
 logger = logging.getLogger(__name__)

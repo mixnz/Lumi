@@ -36,7 +36,7 @@
 # addition, he gave me an incredible amount of feedback and created a number of
 # special lists in order to help improve the overall quality of ESDB.
 # ---
-# One lowercase word per line; used only to tell real text from texture noise (ocr/vocabulary.py).
+# One lowercase word per line; used only to tell real text from texture noise (ocr/text/vocabulary.py).
 a
 aardvark
 aback

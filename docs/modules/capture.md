@@ -2,7 +2,7 @@
 
 Status: sources, frame grabber, regions, preview, change detection and the OCR source are
 implemented (code in `src/lumi/capture/`, `capture_service.py`, `regions.py`, `ocr_source.py`,
-`ocr/tracker.py`).
+`ocr/image/tracker.py`).
 
 ## Sources
 A source is a monitor or an app window. The list shows both. Method: Windows Graphics
@@ -44,7 +44,7 @@ promise exclusive fullscreen (use windowed/borderless). The Python binding is
 - Several regions that change together are queued in list order (the list order is the
   priority).
 
-## Change detection and stabilization (`ocr/tracker.py`, `ocr_source.py`)
+## Change detection and stabilization (`ocr/image/tracker.py`, `ocr_source.py`)
 `OcrSource` is a thread that, every `poll_ms` (default 200; `fast_poll_ms`, default 75, while a region holds real text, back to
 `poll_ms` after a blank read), crops each region from the latest
 frame and feeds a per-region `RegionTracker`:

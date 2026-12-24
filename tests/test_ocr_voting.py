@@ -1,7 +1,7 @@
 import pytest
 
 from lumi.languages import get_language
-from lumi.ocr.voting import vote_words
+from lumi.ocr.readings.voting import vote_words
 
 
 def test_each_word_comes_from_what_most_readings_say():

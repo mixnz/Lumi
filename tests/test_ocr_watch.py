@@ -1,7 +1,7 @@
 import numpy as np
 
-from lumi.ocr.reader import read_region
-from lumi.ocr.tracker import RegionTracker, signature
+from lumi.ocr.readings.reader import read_region
+from lumi.ocr.image.tracker import RegionTracker, signature
 
 
 def _img(value, shape=(40, 200, 3)):

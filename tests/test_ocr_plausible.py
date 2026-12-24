@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.ocr.plausible import looks_like_text
+from lumi.ocr.text.plausible import looks_like_text
 
 
 @pytest.mark.parametrize("text", [

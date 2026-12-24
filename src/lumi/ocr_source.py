@@ -8,12 +8,12 @@ from collections.abc import Callable
 
 from lumi.events import ReadingInfo
 from lumi.languages import DEFAULT_LANGUAGE, get_language
-from lumi.ocr.consensus import Deduper, collapse_repeats
+from lumi.ocr.readings.consensus import Deduper, collapse_repeats
 from lumi.ocr.engines import OcrUnavailableError
-from lumi.ocr.hold import LineHold
-from lumi.ocr.read_log import READS
-from lumi.ocr.reader import read_region, reading_area
-from lumi.ocr.tracker import RegionTracker
+from lumi.ocr.readings.hold import LineHold
+from lumi.ocr.readings.read_log import READS
+from lumi.ocr.readings.reader import read_region, reading_area
+from lumi.ocr.image.tracker import RegionTracker
 from lumi.regions import Region, crop_box
 
 logger = logging.getLogger(__name__)

@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.ocr.consensus import Deduper, best_reading, similarity
+from lumi.ocr.readings.consensus import Deduper, best_reading, similarity
 
 
 def test_similarity_ignores_case_spacing_and_punctuation_noise():
@@ -77,7 +77,7 @@ def _quality(text):
 
 
 def test_a_garbled_copy_of_a_sentence_is_dropped_in_whichever_order_it_comes():
-    from lumi.ocr.consensus import collapse_repeats
+    from lumi.ocr.readings.consensus import collapse_repeats
 
     assert collapse_repeats(f"{GARBLED} {GOOD}", _quality) == "A war from which no lord arose."
     assert collapse_repeats(f"{GOOD} {GARBLED}", _quality) == GOOD
@@ -85,7 +85,7 @@ def test_a_garbled_copy_of_a_sentence_is_dropped_in_whichever_order_it_comes():
 
 
 def test_a_sentence_said_twice_on_purpose_is_not_touched():
-    from lumi.ocr.consensus import collapse_repeats
+    from lumi.ocr.readings.consensus import collapse_repeats
 
     assert collapse_repeats("I will not go. I will not go home.", _quality) == "I will not go. I will not go home."
     assert collapse_repeats("Run away now! Run away now, please.", _quality) == "Run away now! Run away now, please."
@@ -94,7 +94,7 @@ def test_a_sentence_said_twice_on_purpose_is_not_touched():
 
 
 def test_paragraphs_are_collapsed_one_by_one():
-    from lumi.ocr.consensus import collapse_repeats
+    from lumi.ocr.readings.consensus import collapse_repeats
 
     text = f"{GARBLED} {GOOD}\nThere, you can learn more."
     assert collapse_repeats(text, _quality) == f"{GOOD}\nThere, you can learn more."

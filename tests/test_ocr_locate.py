@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from lumi.ocr.locate import find_lines
+from lumi.ocr.image.locate import find_lines
 
 
 def font(size):

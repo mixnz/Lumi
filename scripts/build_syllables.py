@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lumi.ocr.syllables import TABLE_FILE, build_table  # noqa: E402
+from lumi.ocr.text.syllables import TABLE_FILE, build_table  # noqa: E402
 
 SOURCE = "https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/vi.txt.gz"
 def main() -> None:

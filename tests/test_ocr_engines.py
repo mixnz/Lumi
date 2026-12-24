@@ -92,7 +92,7 @@ def two_line_picture(second_top=130):
 
 def read_two_lines(second_top):
     from lumi.ocr.engines import RapidOcr
-    from lumi.ocr.locate import find_lines
+    from lumi.ocr.image.locate import find_lines
 
     picture = two_line_picture(second_top)
     lines = find_lines(picture)
@@ -114,7 +114,7 @@ def test_rapidocr_starts_a_new_paragraph_after_a_wide_gap():
 
 def test_rapidocr_keeps_the_longest_confident_reading_of_a_line():
     from lumi.ocr.engines import RapidOcr
-    from lumi.ocr.locate import find_lines
+    from lumi.ocr.image.locate import find_lines
 
     picture = two_line_picture()
     candidates = find_lines(picture)[0]
@@ -127,7 +127,7 @@ def test_rapidocr_keeps_the_longest_confident_reading_of_a_line():
 
 def test_rapidocr_drops_doubtful_readings():
     from lumi.ocr.engines import RapidOcr
-    from lumi.ocr.locate import find_lines
+    from lumi.ocr.image.locate import find_lines
 
     picture = two_line_picture()
     answers = {x1 - x0: ("noise", 0.3) for candidates in find_lines(picture) for x0, x1, _, _ in candidates}
@@ -136,7 +136,7 @@ def test_rapidocr_drops_doubtful_readings():
 
 def test_rapidocr_drops_confident_but_invented_text():
     from lumi.ocr.engines import RapidOcr
-    from lumi.ocr.locate import find_lines
+    from lumi.ocr.image.locate import find_lines
 
     picture = two_line_picture()
     answers = {x1 - x0: ("_1xiciaxicxxicavcstcxxastoxy", 0.95) for candidates in find_lines(picture) for x0, x1, _, _ in candidates}

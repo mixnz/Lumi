@@ -4,9 +4,13 @@ Status: implemented (`src/lumi/ocr/`, `ocr_source.py`): engines (Windows, RapidO
 consensus, change detection and dedupe. Tests: `tests/test_ocr_*.py`.
 
 ## Interface
+Layout of `ocr/`: `base.py` (shared by all engines), `engines/` (one file per engine, their model
+runners and the registry), `image/` (locator, preprocessing, change tracker), `readings/` (several
+readings, voting, holding, read log), `text/` (words, noise, look-alikes, Vietnamese marks).
+
 An engine subclasses `ocr/base.py` `BaseOcr` and implements one method,
 `read_lines(rgb) -> [OcrLine(text, top, bottom, confidence or None)]`. The base class turns that
-into `read(rgb) -> OcrReading(text, confidence)` (score minimum, noise filter `plausible.py`,
+into `read(rgb) -> OcrReading(text, confidence)` (score minimum, noise filter `ocr/text/plausible.py`,
 paragraphs) and `recognize(rgb) -> str`. Everything in `ocr-text.md` then applies.
 
 To add an engine: subclass `BaseOcr` (or pass a one-line recognizer to `LocatedLinesOcr`, which
@@ -15,8 +19,8 @@ register it in `EngineRegistry.default`.
 
 ## Engines
 - **`rapidocr` (default once installed).** The PP-OCRv6 small recognition model run directly on
-  ONNX Runtime, CPU, one thread (`ocr/recognizer.py`: NumPy + `onnxruntime`; the RapidOCR
-  library itself is not used or shipped). Lumi finds the text lines itself (`ocr/locate.py`) and
+  ONNX Runtime, CPU, one thread (`ocr/engines/rapidocr_model.py`: NumPy + `onnxruntime`; the RapidOCR
+  library itself is not used or shipped). Lumi finds the text lines itself (`ocr/image/locate.py`) and
   only the recognizer reads them. The library's detector was the cost: its default rescales a thin
   strip up to a 736 px short side (about 1.2 s, 12 CPU-seconds on 4 threads for one 4K crop).
   The model carries its character list; preprocessing and CTC decoding follow the reference and
@@ -29,8 +33,8 @@ register it in `EngineRegistry.default`.
 All stay behind `OcrEngine`; the region's `engine` field chooses (new regions: `rapidocr`), except for a
 language with its own engine (below).
 
-## Vietnamese engine (`vietocr`, `ocr/vietocr.py`)
-VietOCR `vgg_seq2seq` on ONNX Runtime, CPU, one thread, without PyTorch; lines found by `locate.py`.
+## Vietnamese engine (`vietocr`, `ocr/engines/vietocr_model.py`)
+VietOCR `vgg_seq2seq` on ONNX Runtime, CPU, one thread, without PyTorch; lines found by `ocr/image/locate.py`.
 Reason: Windows OCR offers no Vietnamese pack and the RapidOCR model lacks most Vietnamese letters.
 - A Vietnamese profile always reads with it, whatever the region's engine says, and the region
   editor hides the engine choice. English profiles cannot pick it.
@@ -54,7 +58,7 @@ Reason: Windows OCR offers no Vietnamese pack and the RapidOCR model lacks most 
 Model comparison on 7 real screenshots (cropped lines, % characters right): VietOCR transformer
 (GPU) 94, seq2seq (CPU) 88, PP-OCR Latin 84, Tesseract 79.
 
-### Mark correction (`ocr/syllables.py`)
+### Mark correction (`ocr/text/syllables.py`)
 The model's mistakes are mostly marks, and its weakest-character probability separates them well
 (AUC 0.91-0.92 on two test videos). A syllable under 0.9 may be swapped for one with the same letters;
 a Viterbi pass picks each clause from syllable-pair counts. Names and English words are left alone.
@@ -68,7 +72,7 @@ A box keeps a margin beside the text, and a textured one can read as a word. A f
 weakest character is under 0.3 is checked by reading again with 0.7 box heights cut off that end (less
 than the margin); if it is gone, it was not text. A side on the region's edge has no margin: no cut.
 
-## Line locator (`ocr/locate.py`)
+## Line locator (`ocr/image/locate.py`)
 `find_lines(rgb) -> [[box, ...], ...]`: one list of candidate boxes per text line, top to bottom.
 - Text = edges packed closely on the minimum-colour channel, relative to local brightness.
   Two edge maps: *strict* (strongest 4% of the crop, never below a contrast floor) and *loose*
@@ -85,7 +89,7 @@ than the margin); if it is gone, it was not text. A side on the region's edge ha
   taller than the text (text under ~1/8 of its height) is not located reliably.
 - `RapidOcr.recognize` reads every candidate of a line and keeps the one with the highest
   `len(text) * score` (a cut-off line reads confidently but short; noise reads long but doubtful).
-  A line scoring under 0.6 is dropped, as is a confident but implausible one (`ocr/plausible.py`: a word
+  A line scoring under 0.6 is dropped, as is a confident but implausible one (`ocr/text/plausible.py`: a word
   over 24 characters, a long word mixing letters and digits, an underscore), so empty regions give `""`. Crops are not recoloured: the raw
   pixels read best.
 
@@ -116,7 +120,7 @@ for ~40% more CPU.
 Tried and rejected as slower or worse: library detector on a shrunk copy (127-240 ms, lines
 missed on thin strips), 2-4 threads (saves ~30 ms, costs 30-60% more CPU), a gap-ratio row split.
 
-## Windows OCR preprocessing (`preprocess.py`)
+## Windows OCR preprocessing (`ocr/image/preprocess.py`)
 - Soft whiteness map: `w = (min(R, G, B) / 255) ** gamma` (gamma 2), rescaled to 0..1 over the
   crop, output `255 * (1 - w)` as gray (dark text on white). A pixel counts as text only when all
   three channels are bright, so coloured bright backgrounds stay out. Numpy only.

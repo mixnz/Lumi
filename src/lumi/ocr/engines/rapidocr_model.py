@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lumi.ocr.imaging import longest_side_limit, resize_linear
+from lumi.ocr.image.imaging import longest_side_limit, resize_linear
 
 INPUT_HEIGHT = 48     # the model's fixed input height
 MIN_WIDTH = 320       # shorter lines are padded to this width (the reference does the same)
