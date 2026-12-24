@@ -53,7 +53,7 @@ def overlay_locator(screen_boxes: Callable, listen_source, area_of: Callable[[st
         if name != AUDIO_SOURCE or source_id is None:
             return screen_boxes(name)
         area = area_of(source_id)
-        if area is None:
+        if area is None or area[2] <= area[0] or area[3] <= area[1]:  # gone, or minimized
             return None
         left, top, right, bottom = area
         width, height = right - left, bottom - top

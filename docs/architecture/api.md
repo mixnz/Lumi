@@ -40,7 +40,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `GET /api/local-llm` | `{models: [{id, title, port, state: stopped\|starting\|running\|failed, error}]}` for the installed translation models |
 | `POST /api/local-llm/{id}` | start that model's own server (409 when the files are missing); when nothing is switched on to translate yet it is switched on |
 | `DELETE /api/local-llm/{id}` | stop that model's server
-| `GET/POST/DELETE /api/watch` | status / start / stop reading the regions of the captured source: `{watching, error}` |
+| `GET/POST/DELETE /api/watch` | status / start / stop reading what the active profile reads: `{watching, error}`. A profile with `input: audio` needs `POST {source_id: "window:<hwnd>"}`; 400 with the reason (not a window, gone, component missing, capture refused) |
 | `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr, vietocr}}` (engine value = usable: packages installed; RapidOCR needs its component, VietOCR its model folder) |
 | `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null, still}` (`still`: `frame` is the kept picture, not a live frame) |
 | `POST /api/capture/snapshot` `{source_id}` | keep one picture of the source for drawing and OCR tests (captures just long enough to get one frame, unless that source is already being captured); 400 unknown, gone, no picture, or another source is being read |

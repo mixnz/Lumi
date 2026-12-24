@@ -1,6 +1,6 @@
 # Audio input
 
-Status: design approved 2026-12-25. Not implemented.
+Status: implemented 2026-12-25; live use with a video and a game still to be tried.
 
 ## Intent
 Hear English speech from a browser video or a game, and get the same Vietnamese subtitle and
@@ -17,7 +17,7 @@ audio of one app -> VAD -> recognizer (re-run while speaking) -> finished senten
 ```
 
 ## Interfaces
-- `AudioCapture`: `start(pid)`, `stop()`; delivers 16 kHz mono float32 blocks.
+- `AudioCapture`: `start(pid, on_block)`, `stop()`, `error`; delivers 16 kHz mono float32 blocks.
 - `SpeechRecognizer`: `recognize(samples) -> words with start and end times`.
 - The segmenter and the listening source know only these, so either side can be replaced
   (another model, a streaming model, another machine).
@@ -25,7 +25,7 @@ audio of one app -> VAD -> recognizer (re-run while speaking) -> finished senten
 ## Code (`src/lumi/listen/`)
 | File | Holds |
 |---|---|
-| `base.py` | `RATE`, `Word(text, start, end)`, `AudioCapture`, `SpeechRecognizer`, `VoiceDetector` |
+| `base.py` | `RATE`, `Word(text, start, end)`, `CaptureError`, `AudioCapture`, `SpeechRecognizer`, `VoiceDetector` |
 | `segmenter.py` | `Segmenter.feed(samples) -> list[str]`, `reset()`: the sentence rules |
 | `recognizer.py`, `vad.py`, `model_files.py` | Parakeet, Silero, the `listen` component |
 | `loopback_windows.py` | `LoopbackCapture.start(pid, on_block)`, `stop()` |
@@ -33,12 +33,14 @@ audio of one app -> VAD -> recognizer (re-run while speaking) -> finished senten
 
 `watch.py` (`WatchSwitch`) picks the screen or the listening source from the profile. `POST /api/watch`
 takes the window id for sound; nothing is captured from the screen. The subtitle over the game sits
-near the bottom of the listened window. Waiting audio is capped at 30 s (oldest dropped, logged).
+near the bottom of the listened window (nothing is drawn while it is minimized). Waiting audio is
+capped at 30 s (oldest dropped, logged).
 
 ## Capture
 - Windows process loopback (`ActivateAudioInterfaceAsync`), include mode, on the process tree
   of the picked window. Other programs and Lumi's own voice are not heard.
 - All tabs of a browser are one source.
+- While the app is silent Windows still delivers blocks, so the last sentence is closed.
 - Ducking lowers the captured level too (25% volume gives 25% level). The recognizer copes;
   no compensation unless real audio shows a need.
 
@@ -71,6 +73,11 @@ ONNX Runtime; it works in one process with the one RapidOCR uses, loaded in eith
 - Listening source with fake capture: stop and profile switch drop waiting audio.
 - Capture that cannot start, or a source that closed, is reported in the UI.
 - One slow test with the real model on a generated sound file.
+
+## Checked on the built app (2026-12-25)
+The component installed from the packaged app and 30 s of recorded speech played by a window came
+out as eight correct lines, nothing captured from the screen. The subtitle sat inside the window,
+centred near its bottom.
 
 ## Spike results (2026-12-25)
 Generated Windows voices plus three human recordings; latency is from the last word to the
@@ -105,7 +112,9 @@ for about 40 s of recording 1, so it is not an alternative as is.
 
 ## Open items
 - Translation quality of lines cut at a comma is not checked.
-- CPU cost while a game keeps the fast cores busy.
-- Not tried on game audio, nor while a game is running (CPU cost, RAM).
+- 10 minutes each with a browser video and a game: lag, split lines, CPU, game stutter.
+- Not tried on game audio, nor while a game keeps the fast cores busy.
 - A sentence is sometimes split: the VAD notices the next word late after a short pause.
 - Apps whose window process does not own the sound (hosted or launcher windows).
+- A recognition error stays in the header until the next sentence is heard.
+- The capture's `stop` is not safe against a second `stop` at the same moment (window closing as Stop is pressed).

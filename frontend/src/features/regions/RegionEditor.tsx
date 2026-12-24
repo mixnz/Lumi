@@ -53,7 +53,7 @@ export function RegionEditor() {
   if (audio) {
     return (
       <section id="sub-regions" hidden={sub !== "regions"}>
-        <div className="toolbar">
+        <div className="toolbar audio-toolbar">
           {inputPicker}
           <SourcePicker />
         </div>

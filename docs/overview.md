@@ -1,7 +1,7 @@
 # Overview
 
 Status: M0-M3 and M6 done (capture, OCR, translate, speech, profiles, React UI); OCR tried on a real game.
-Remote backends are next (the speech server is done).
+Remote backends are next (the speech server is done). Speech from a video or game as input is built.
 
 ## Intent
 While playing a game, the owner sees English dialogue text on screen. The app reads that text from the screen, translates it to Vietnamese, shows the
@@ -18,11 +18,10 @@ Personal use first, one machine (hardware details in `AGENTS.local.md`).
 - Speech never cuts a sentence in progress; a growing queue is spoken faster instead.
 - Every stage can run locally, on another machine, or on a cloud API, chosen by config.
   Phase 1 runs everything on one machine.
-- Later inputs plug into the same pipeline: system/app audio, web video audio (VAD + STT).
+- A second input: the English speech of one app (a browser video or a game), same pipeline after it.
 - Later clients: a browser client and other platforms.
 
 ## Non-goals (phase 1)
-- Audio capture and speech-to-text.
 - Browser or other-platform clients, accounts, public internet exposure.
 - Exclusive-fullscreen capture guarantees (use windowed or borderless).
 

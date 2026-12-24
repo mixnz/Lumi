@@ -72,3 +72,10 @@ def test_overlay_has_no_place_for_a_window_that_is_gone():
     listen = FakeListen()
     listen.source_id = "window:5"
     assert overlay_locator(lambda name: None, listen, lambda source_id: None)("audio") is None
+
+
+def test_overlay_has_no_place_for_a_minimized_window():
+    listen = FakeListen()
+    listen.source_id = "window:5"
+    empty = (-32000, -32000, -32000, -32000)  # what Windows gives for a minimized one
+    assert overlay_locator(lambda name: None, listen, lambda source_id: empty)("audio") is None

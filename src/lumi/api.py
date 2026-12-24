@@ -80,8 +80,9 @@ def _real_listen_source(submit):
 
 
 def _source_area(source_id: str):
-    from lumi.screen.win32 import source_screen_area
+    from lumi.screen.win32 import ensure_dpi_aware, source_screen_area
 
+    ensure_dpi_aware()  # real pixels, also before the first subtitle window exists
     return source_screen_area(source_id)
 
 

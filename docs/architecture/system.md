@@ -1,7 +1,7 @@
 # System
 
-Status: implemented: screen capture -> regions -> OCR -> translate -> subtitle -> speech, with
-profiles; manual text also works.
+Status: implemented: screen capture -> regions -> OCR, or the sound of one window -> speech
+recognition; then translate -> subtitle -> speech, with profiles; manual text also works.
 
 ## Process model
 One Python process (FastAPI) in phase 1. One pipeline task per session. Heavy stages (OCR,
@@ -17,7 +17,8 @@ Each stage is a Protocol; the pipeline only knows the Protocol.
 - `Translator`: `translate(text, recent_lines) -> str`.
 - `Synthesizer`: brought in from the earlier TTS prototype (`synthesize(text, voice_key) -> ndarray`).
 - `AudioPlayer`: plays an array on the chosen output device.
-- Later `TextInput` also covers STT: anything that yields `(text, timestamp)`.
+- `AudioCapture`, `SpeechRecognizer`, `VoiceDetector`: the sound input (`modules/audio-input.md`).
+- A source hands finished lines to `Pipeline.submit`; `WatchSwitch` runs the one the profile asks for.
 
 ## Deployment modes
 | Mode | How |
@@ -47,10 +48,11 @@ synthesizer). One slow test per real model. Manual: play a real game scene.
 |---|---|
 | `screen/` | the captured picture, regions, the lines read from them |
 | `ocr/` | engines, line finding, readings over time, text work (`modules/ocr.md`) |
+| `listen/` | the sound of one window turned into lines (`modules/audio-input.md`) |
 | `translate/` | translators, providers, the local model, cache, glossary |
 | `speech/`, `speech/remote/` | speaking on this PC; through a speech server |
 | `overlay/` | the subtitle over the game |
 | `routes/` | the HTTP API |
 
 The frame of the application stays at the top: start-up, `api.py`, `pipeline.py`, events, profiles, languages,
-components. `speech_server_cli.py` stays there too: installed Linux servers run it by that name.
+components, `watch.py` (screen or sound). `speech_server_cli.py` stays there too: installed Linux servers run it by that name.

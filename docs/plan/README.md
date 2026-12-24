@@ -1,6 +1,6 @@
 # Plan
 
-Status: M0-M3 and M6-M8 done; M4, M4b and M5 in progress. Task checklists are kept outside the repo
+Status: M0-M3 and M6-M8 done; M4, M4b, M5 and M9 in progress. Task checklists are kept outside the repo
 (`~/.ai-scratch/lumi/<milestone>.md`).
 
 | Milestone | Status | Note |
@@ -15,7 +15,7 @@ Status: M0-M3 and M6-M8 done; M4, M4b and M5 in progress. Task checklists are ke
 | M6 React UI | done 2026-12-24 | The whole page is React (Vite + TS); plain JS is gone; see `architecture/ui.md` |
 | M7 UI redesign | done 2026-12-24 | See `architecture/ui.md` |
 | M8 Resource tuning | done 2026-12-24 | Less CPU with identical output; see `modules/capture.md`, `modules/overlay.md` |
-| M9 Audio input | todo | Design approved, not started; see `modules/audio-input.md` |
+| M9 Audio input | doing | Built and checked in the packaged app; left: live try with a video and a game (`modules/audio-input.md`) |
 | Later | idea | Browser client; GitHub-release updater |
 
 ## Open items

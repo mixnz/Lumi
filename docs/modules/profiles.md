@@ -17,6 +17,8 @@ earlier lines is dropped.
 - `source_language` `en` (default) or `vi`: what is on the screen (`modules/ocr-text.md`, Languages)
 - `context_lines` 0-10 (3), `poll_ms` 100-2000 (200), `stable_ms` 100-3000 (350),
   `fast_poll_ms` 50-1000 (75)
+- `input` `screen` (default) or `audio` (the sound of the picked window), `skip_backlog` (off)
+  (`modules/audio-input.md`)
 
 ## Storage
 `data/profiles/<id>.json` (id = 8 hex chars) and `data/active_profile.txt`; git-ignored. A

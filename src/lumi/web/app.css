@@ -130,6 +130,7 @@ main > div { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .regions-main { display: flex; flex: 1; flex-direction: column; gap: var(--s3); min-width: 0; min-height: 0; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .toolbar select { width: 340px; max-width: 100%; }
+.audio-toolbar { padding: var(--s4) 20px 0; }
 .stage { container-type: size; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; border-radius: 10px; background: #08090c; }
 .picture { position: relative; width: 100%; line-height: 0; }
 .picture img { display: none; width: 100%; height: 100%; user-select: none; }
