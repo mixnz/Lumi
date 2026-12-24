@@ -3,11 +3,11 @@
 ``windows``: the OCR built into Windows (fast, no model; needs the language pack of the source language).
 ``rapidocr``: PaddleOCR recognition on ONNX Runtime (CPU, ~50 ms per line, portable); it reads
 the lines found by ``locate.find_lines``. The Windows engine applies ``preprocess.soft_whiteness``.
+An engine only returns lines; what they share is in ``base.BaseOcr``.
 """
 
 import asyncio
 import importlib.util
-import re
 import threading
 from collections.abc import Callable
 from typing import Protocol
@@ -15,10 +15,9 @@ from typing import Protocol
 import numpy as np
 
 from lumi.languages import DEFAULT_LANGUAGE, get_language
-from lumi.ocr.plausible import looks_like_text
+from lumi.ocr.base import BaseOcr, OcrLine, OcrReading, clean_text, join_lines  # noqa: F401  (re-exported)
 from lumi.ocr.locate import find_lines
 from lumi.ocr.preprocess import soft_whiteness
-from lumi.ocr.read_log import READS
 
 
 class OcrUnavailableError(RuntimeError):
@@ -33,38 +32,11 @@ class OcrEngine(Protocol):
         ...
 
 
-def clean_text(text: str) -> str:
-    """One space between words; a newline (a paragraph break) is kept, one per break."""
-    rows = (re.sub(r"[^\S\n]+", " ", row).strip() for row in text.split("\n"))
-    return "\n".join(row for row in rows if row)
-
-
-def join_lines(lines: list[tuple[str, float, float]], factor: float) -> str:
-    """Join text lines ``(text, top, bottom)``, top to bottom, into paragraphs.
-
-    A line starts a new paragraph (a newline before it) when its centre is further than ``factor``
-    times the lines' height below the centre of the line before.
-    """
-    out: list[str] = []
-    previous: tuple[float, float] | None = None
-    for text, top, bottom in lines:
-        if not text.strip():
-            continue
-        if previous is not None:
-            height = ((bottom - top) + (previous[1] - previous[0])) / 2
-            if (top + bottom) / 2 - (previous[0] + previous[1]) / 2 > factor * height:
-                out.append("\n")
-            else:
-                out.append(" ")
-        out.append(text)
-        previous = (top, bottom)
-    return "".join(out)
-
-
-class WindowsOcr:
+class WindowsOcr(BaseOcr):
     name = "windows"
     GAMMA = 2.0
-    PARAGRAPH_FACTOR = 1.9  # word boxes are about as tall as the text; a line is ~1.4x that apart, a paragraph ~2.7x
+    readings = 3  # it gains from several readings of crops shifted a few pixels
+    paragraph_factor = 1.9  # word boxes are about as tall as the text; a line is ~1.4x that apart, a paragraph ~2.7x
 
     def __init__(self, language: str = DEFAULT_LANGUAGE) -> None:
         try:
@@ -79,12 +51,12 @@ class WindowsOcr:
         self._engine = engine
         self._lock = threading.Lock()
 
-    def recognize(self, rgb: np.ndarray) -> str:
+    def read_lines(self, rgb: np.ndarray) -> list[OcrLine]:
         prepared = soft_whiteness(rgb, self.GAMMA)
         with self._lock:
-            return clean_text(asyncio.run(self._recognize(prepared)))
+            return asyncio.run(self._recognize(prepared))
 
-    async def _recognize(self, rgb: np.ndarray) -> str:
+    async def _recognize(self, rgb: np.ndarray) -> list[OcrLine]:
         from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
         from winrt.windows.storage.streams import DataWriter
 
@@ -99,24 +71,53 @@ class WindowsOcr:
         for line in result.lines:
             rects = [word.bounding_rect for word in line.words]
             if rects:
-                lines.append((line.text, min(r.y for r in rects), max(r.y + r.height for r in rects)))
-        return join_lines(lines, self.PARAGRAPH_FACTOR)
+                lines.append(OcrLine(line.text, min(r.y for r in rects), max(r.y + r.height for r in rects)))
+        return lines
 
 
-class RapidOcr:
+class LocatedLinesOcr(BaseOcr):
+    """For a recognizer that reads one line of text: Lumi finds the lines and hands them over.
+
+    ``recognizer.read(crop)`` returns ``(text, confidence)``. ``locate.find_lines`` gives several
+    candidate boxes per line, and the reading with the most confident text wins.
+    """
+
+    min_confidence = 0.6    # below this the "text" is background noise
+    paragraph_factor = 1.7  # the boxes are padded; a line is ~1.1x its box apart, a paragraph ~2.2x
+
+    def __init__(self, recognizer) -> None:
+        self._recognizer = recognizer
+        self._lock = threading.Lock()
+
+    def read_lines(self, rgb: np.ndarray) -> list[OcrLine]:
+        lines = []
+        for candidates in find_lines(rgb):
+            best_text, best_score, best_value, best_rows = "", 0.0, 0.0, (0, 0)
+            for x0, x1, y0, y1 in candidates:
+                text, score = self._read_line(np.ascontiguousarray(rgb[y0:y1, x0:x1]))
+                value = len(text) * score  # a cut-off line reads confidently but short, noise reads long but doubtful
+                if value > best_value:
+                    best_text, best_score, best_value, best_rows = text, score, value, (y0, y1)
+            if best_text:
+                lines.append(OcrLine(best_text, best_rows[0], best_rows[1], best_score))
+        return lines
+
+    def _read_line(self, line: np.ndarray) -> tuple[str, float]:
+        with self._lock:
+            return self._recognizer.read(line)
+
+
+class RapidOcr(LocatedLinesOcr):
     """PP-OCR text recognition on ONNX Runtime, run on text lines that Lumi locates itself.
 
     The RapidOCR library's text detector is the slow part (about a second and a dozen CPU-seconds
-    on a 4K crop), so it is not used: ``locate.find_lines`` finds the lines and only the
-    recognizer model reads them (about 50-100 ms, one CPU thread). Each line is read from each of its
-    candidate boxes and the reading with the most confident text wins. The model and ONNX Runtime
-    are an optional download (``components``); see ``recognizer.LineRecognizer``.
+    on a 4K crop), so it is not used: only the recognizer model reads the lines (about 50-100 ms,
+    one CPU thread). The model and ONNX Runtime are an optional download (``components``); see
+    ``recognizer.LineRecognizer``.
     """
 
     name = "rapidocr"
     THREADS = 1  # one thread keeps the CPU free for the game; more only saves a few ms
-    PARAGRAPH_FACTOR = 1.7  # the boxes are padded; a line is ~1.1x its box apart, a paragraph ~2.2x
-    MIN_SCORE = 0.6   # below this the "text" is background noise and is dropped
 
     def __init__(self, recognizer=None, language: str = DEFAULT_LANGUAGE) -> None:
         if language != DEFAULT_LANGUAGE:
@@ -132,32 +133,7 @@ class RapidOcr:
                 recognizer = LineRecognizer(model, self.THREADS)
             except ImportError as exc:
                 raise OcrUnavailableError("ONNX Runtime is not installed (Engines page, Components).") from exc
-        self._recognizer = recognizer
-        self._lock = threading.Lock()
-
-    def recognize(self, rgb: np.ndarray) -> str:
-        return self.recognize_scored(rgb)[0]
-
-    def recognize_scored(self, rgb: np.ndarray) -> tuple[str, float | None]:
-        """``recognize`` plus the confidence of the least certain line kept (None without text)."""
-        texts, scores = [], []
-        for candidates in find_lines(rgb):
-            best_text, best_score, best_value, best_rows = "", 0.0, 0.0, (0, 0)
-            for x0, x1, y0, y1 in candidates:
-                text, score = self._read_line(np.ascontiguousarray(rgb[y0:y1, x0:x1]))
-                value = len(text) * score  # a cut-off line reads confidently but short, noise reads long but doubtful
-                if value > best_value:
-                    best_text, best_score, best_value, best_rows = text, score, value, (y0, y1)
-            if best_text:
-                READS.info("line score=%.2f %r", best_score, best_text)
-            if best_score >= self.MIN_SCORE and looks_like_text(best_text):
-                texts.append((best_text, best_rows[0], best_rows[1]))
-                scores.append(best_score)
-        return clean_text(join_lines(texts, self.PARAGRAPH_FACTOR)), min(scores, default=None)
-
-    def _read_line(self, line: np.ndarray) -> tuple[str, float]:
-        with self._lock:
-            return self._recognizer.read(line)
+        super().__init__(recognizer)
 
 
 def _rapidocr_installed() -> bool:

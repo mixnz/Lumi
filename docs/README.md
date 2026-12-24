@@ -12,7 +12,8 @@ Read this file first. Open only what the task needs.
   - `architecture/ui.md` — web UI screens and flow
 - `modules/README.md` — module index
   - `modules/capture.md` — pick a screen/window, region as ratios, change detection
-  - `modules/ocr.md` — OCR engines, line locator, recognizer, text cleanup and dedupe
+  - `modules/ocr.md` — OCR engines, adding an engine, line locator, recognizer
+  - `modules/ocr-text.md` — text handling shared by every engine: cleaning, holding, dedupe, read log
   - `modules/translation.md` — translator backends, providers, fixed words
   - `modules/profiles.md` — saved setups (several, one active)
   - `modules/manual-regions.md` — regions read only on a hotkey, global hotkeys

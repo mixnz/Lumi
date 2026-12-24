@@ -3,7 +3,8 @@
 Text that is still appearing reads as a garbled line first and as the right one a moment later;
 once a line is spoken it cannot be taken back, so only a sure reading goes out at once. The
 engine's confidence alone cannot tell them apart (a wrong word can score higher than the right
-line), so a reading is sure only when every word of it is known.
+line), so a reading is sure only when every word of it is known. An engine without a confidence
+has to read the same letters twice instead.
 """
 
 import re
@@ -13,8 +14,9 @@ from lumi.ocr.consensus import similarity
 from lumi.ocr.spacing import merge_spacing
 
 SURE_QUALITY = 0.999    # every word known (a share of letters, so compared just below 1)
-SURE_CONFIDENCE = 0.9   # and the engine not doubting it; engines without a score are judged by the words
+SURE_CONFIDENCE = 0.9   # and the engine not doubting it
 KEEP_CONFIDENCE = 0.95  # a doubtful line that left the screen is spoken only if read this confidently
+SEEN_TWICE = 2          # without a confidence, the same letters read this often are trusted
 SAME_LINE = 0.6         # held and new reading this alike are two readings of one line
 SETTLED_S = 1.0         # readings unchanged this long: the line will not get any better
 GIVE_UP_S = 6.0         # readings that keep changing longer than this are noise or unreadable
@@ -35,9 +37,17 @@ class _Reading:
             self.confidence = max(confidence, self.confidence or 0.0)
 
     @property
+    def times(self) -> int:
+        return sum(times for _, times in self.texts.values())
+
+    @property
     def rank(self) -> tuple[int, float]:
         """Times read, then the most known words."""
-        return sum(times for _, times in self.texts.values()), max(quality for quality, _ in self.texts.values())
+        return self.times, max(quality for quality, _ in self.texts.values())
+
+    def trusted(self, confidence_needed: float) -> bool:
+        """Confident enough, or, without a confidence, read often enough."""
+        return self.times >= SEEN_TWICE if self.confidence is None else self.confidence >= confidence_needed
 
     def text(self, quality: Callable[[str], float] | None) -> str:
         """The best spaced text, completed with the spaces the others have."""
@@ -66,7 +76,7 @@ class LineHold:
         released = []
         if self._readings and similarity(text, self._best().text(None)) < SAME_LINE:
             released = self.flush(confident_only=True)  # another line: the held one had its chance
-        if self._sure(confidence, quality):
+        if confidence is not None and confidence >= SURE_CONFIDENCE and quality >= SURE_QUALITY:
             self.clear()
             return [*released, text]
         if not self._readings:
@@ -75,9 +85,9 @@ class LineHold:
         reading = self._readings.pop(key, None) or _Reading()
         reading.add(text, confidence, quality)
         self._readings[key] = reading  # the latest letters go last
-        if self._quality is not None and reading is self._best():
+        if reading is self._best() and reading.trusted(SURE_CONFIDENCE):
             merged = reading.text(self._quality)
-            if self._sure(reading.confidence, self._quality(merged)):
+            if (quality if self._quality is None else self._quality(merged)) >= SURE_QUALITY:
                 self.clear()
                 return [*released, merged]
         if key != self._latest:
@@ -97,19 +107,15 @@ class LineHold:
         return self.flush(confident_only=True) if now - self._blank_since >= GONE_S else []
 
     def flush(self, confident_only: bool = False) -> list[str]:
-        """Stop holding; returns the best reading (only a confidently read one if ``confident_only``)."""
+        """Stop holding; returns the best reading (only a trusted one if ``confident_only``)."""
         if not self._readings:
             return []
         best = self._best()
-        text, confidence = best.text(self._quality), best.confidence
+        text = best.text(self._quality)
         self.clear()
-        if confident_only and (confidence is None or confidence < KEEP_CONFIDENCE):
+        if confident_only and not best.trusted(KEEP_CONFIDENCE):
             return []
         return [text]
-
-    @staticmethod
-    def _sure(confidence: float | None, quality: float) -> bool:
-        return quality >= SURE_QUALITY and (confidence is None or confidence >= SURE_CONFIDENCE)
 
     def _best(self) -> _Reading:
         """The letters read most often, then with the most known words, then the latest."""

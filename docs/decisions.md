@@ -105,3 +105,5 @@ decided by (owner / author).
 - Stopping or switching the speech engine drops the waiting lines and reports them as skipped. Reason: the old
   voice must not keep reading a backlog over the new one. Author.
 - 2026-12-24: the server pushes the state the page shows over `/ws`; the page does not poll. Reason: several timers asked for the same things every few seconds, in every open window.
+- 2026-12-24: an OCR engine only returns lines (`ocr/base.py`); filtering, cleaning, holding and dedupe are shared.
+  Reason: engines can be swapped without losing the accuracy work. Owner asked; author designed.

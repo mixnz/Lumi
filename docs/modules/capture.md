@@ -57,7 +57,7 @@ frame and feeds a per-region `RegionTracker`:
 3. Scenery that never settles is read every 1.5 s anyway; the dedupe step drops repeats. When such
    a forced read is followed by a still picture, a small difference (8 levels) is enough to read
    again, so the end of a long fade is not missed.
-4. The read goes through consensus and dedupe (`modules/ocr.md`); a new line is submitted to the
+4. The read goes through consensus and dedupe (`modules/ocr-text.md`); a new line is submitted to the
    pipeline with the region's action (speak or subtitle only) and name.
 An engine error is shown in the page and does not stop the other regions.
 

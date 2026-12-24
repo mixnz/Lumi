@@ -18,7 +18,6 @@ from lumi.regions import Region, crop_box
 logger = logging.getLogger(__name__)
 
 MIN_LETTERS = 2  # fewer letters than this is noise, not a line
-READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
 BLANK_FORGET_S = 2.0  # a line seen again after the region was empty this long is a new line
 REREAD_S = 0.3  # how often a region with a held line is read again, changed or not
 SOURCE_CLOSED = "The captured source was closed. Stop, then start again."
@@ -26,18 +25,23 @@ _LETTER = re.compile(r"[^\W\d_]")
 
 
 class _Confidence:
-    """Passes reads on to an engine and keeps the confidence of the last one (None if it gives none)."""
+    """Passes reads on to an engine and keeps the confidence of the last one (None if it gives none).
+
+    Also tells how many readings the engine wants of one picture.
+    """
 
     def __init__(self, engine) -> None:
         self._engine = engine
+        self.readings: int = getattr(engine, "readings", 1)
         self.value: float | None = None
 
     def recognize(self, rgb) -> str:
-        scored = getattr(self._engine, "recognize_scored", None)
-        if scored is None:
+        read = getattr(self._engine, "read", None)
+        if read is None:
             return self._engine.recognize(rgb)
-        text, self.value = scored(rgb)
-        return text
+        reading = read(rgb)
+        self.value = reading.confidence
+        return reading.text
 
 
 class _Watched:
@@ -155,7 +159,7 @@ class OcrSource:
         engine = _Confidence(self._engines.get(item.region.engine, self._language.code))
         item.read_at = now
         text = self._language.clean(
-            collapse_repeats(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1), self._quality), self._quality),
+            collapse_repeats(read_region(engine, rgb, box, engine.readings, self._quality), self._quality),
             self._keep,
         )
         self._error = None

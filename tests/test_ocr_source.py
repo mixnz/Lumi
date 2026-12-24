@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from lumi.capture.grabber import Frame
+from lumi.ocr.base import OcrReading
 from lumi.ocr.consensus import Deduper
 from lumi.ocr.engines import OcrUnavailableError
 from lumi.ocr_source import OcrSource
@@ -24,6 +25,9 @@ class Engine:
     def recognize(self, rgb):
         self.calls += 1
         return self.text
+
+    def read(self, rgb):
+        return OcrReading(self.recognize(rgb), 1.0)
 
 
 class Registry:

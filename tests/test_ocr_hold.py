@@ -1,5 +1,6 @@
 """A doubtful reading waits for a better one instead of being spoken at once."""
 
+from lumi.ocr.base import OcrReading
 from lumi.ocr.hold import LineHold
 from lumi.ocr_source import OcrSource
 from lumi.regions import Region
@@ -15,8 +16,7 @@ OTHER = "Welcome home, traveler."
 def test_a_sure_reading_is_released_at_once():
     hold = LineHold()
     assert hold.offer(GOOD, 1.0, 1.0, 0.0) == [GOOD] and not hold.pending
-    assert hold.offer(OTHER, None, 1.0, 1.0) == [OTHER]  # an engine without a confidence
-    assert hold.offer(GOOD, 0.92, 1.0, 2.0) == [GOOD]  # every word known: a fair confidence is enough
+    assert hold.offer(OTHER, 0.92, 1.0, 2.0) == [OTHER]  # every word known: a fair confidence is enough
 
 
 def test_doubtful_readings_are_replaced_by_the_sure_one():
@@ -95,12 +95,9 @@ class Scripted:
     def __init__(self, *answers):
         self.answers, self.calls = list(answers), 0
 
-    def recognize_scored(self, rgb):
+    def read(self, rgb):
         self.calls += 1
-        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
-
-    def recognize(self, rgb):
-        return self.recognize_scored(rgb)[0]
+        return OcrReading(*(self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]))
 
 
 def _source(engine, region=SUB, keep=()):

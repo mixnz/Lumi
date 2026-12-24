@@ -3,7 +3,8 @@
 import numpy as np
 
 from lumi.ocr.consensus import Quality, best_reading, collapse_repeats, full_quality, similarity
-from lumi.ocr.engines import OcrEngine, clean_text
+from lumi.ocr.base import clean_text
+from lumi.ocr.engines import OcrEngine
 
 JITTER = ((0, 0), (4, 2), (-4, -2), (8, -3), (-8, 3))  # (dx, dy) pixels; independent-ish reads
 AGREE = 0.95  # two readings this alike end the reading early
