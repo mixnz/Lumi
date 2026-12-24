@@ -1,6 +1,6 @@
 # Overlay
 
-Status: implemented (`overlay_model.py`, `overlay_render.py`, `overlay_window.py`, `overlay.py`, `overlay_config.py`).
+Status: implemented (`overlay/overlay_model.py`, `overlay/overlay_render.py`, `overlay/overlay_window.py`, `overlay/overlay.py`, `overlay/overlay_config.py`).
 
 The in-game subtitle: each new Vietnamese line is drawn in a transparent, click-through window that
 stays on top, near the region it was read from. Works with a game in windowed or borderless mode;

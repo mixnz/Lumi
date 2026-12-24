@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 
 from lumi.hotkeys import HotkeyConfig
-from lumi.overlay_marker import SELECTED_SECONDS, RegionMarker
+from lumi.overlay.overlay_marker import SELECTED_SECONDS, RegionMarker
 from lumi.regions import Region
 
 logger = logging.getLogger(__name__)

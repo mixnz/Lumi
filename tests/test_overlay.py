@@ -3,10 +3,10 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.overlay import FRAME_S, SubtitleOverlay
-from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
-from lumi.overlay_model import FADE_OUT_S, hold_seconds
-from lumi.overlay_render import EDGE_GAP, LineRenderer, Style, box_width, place_box
+from lumi.overlay.overlay import FRAME_S, SubtitleOverlay
+from lumi.overlay.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
+from lumi.overlay.overlay_model import FADE_OUT_S, hold_seconds
+from lumi.overlay.overlay_render import EDGE_GAP, LineRenderer, Style, box_width, place_box
 from tests.test_api_engines import Player, Synth
 
 
@@ -204,7 +204,7 @@ def test_clearing_takes_every_line_off_the_screen(tmp_path):
 def test_a_moving_line_is_drawn_once_and_looks_the_same(monkeypatch):
     from PIL import ImageDraw
 
-    from lumi.overlay_model import Row
+    from lumi.overlay.overlay_model import Row
 
     text = "Kẻ Lu Mờ kia, hãy đứng dậy và đi tìm Địa Điểm Ân Sủng."
     cached = LineRenderer(Style(28, 70))

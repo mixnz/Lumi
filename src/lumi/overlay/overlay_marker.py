@@ -8,8 +8,8 @@ from collections.abc import Callable
 
 from PIL import Image, ImageDraw, ImageFont
 
-from lumi.overlay import Box, SubtitleWindow
-from lumi.overlay_render import _font_path
+from lumi.overlay.overlay import Box, SubtitleWindow
+from lumi.overlay.overlay_render import _font_path
 
 logger = logging.getLogger(__name__)
 

@@ -14,9 +14,9 @@ from typing import Protocol
 
 from PIL import Image
 
-from lumi.overlay_config import OverlayConfig, OverlaySettings
-from lumi.overlay_model import OverlayModel
-from lumi.overlay_render import LineRenderer, Style, box_width, place_box
+from lumi.overlay.overlay_config import OverlayConfig, OverlaySettings
+from lumi.overlay.overlay_model import OverlayModel
+from lumi.overlay.overlay_render import LineRenderer, Style, box_width, place_box
 
 logger = logging.getLogger(__name__)
 

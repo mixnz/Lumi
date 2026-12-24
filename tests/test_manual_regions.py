@@ -5,7 +5,7 @@ from lumi.api import create_app
 from lumi.config import Settings
 from lumi.hotkeys import HotkeyConfig, HotkeyError, HotkeySettings, normalize_hotkey, parse_hotkey
 from lumi.manual_scan import ManualScan
-from lumi.overlay_marker import RegionMarker, marker_image
+from lumi.overlay.overlay_marker import RegionMarker, marker_image
 from lumi.regions import Region
 from tests.test_api_engines import Player, Synth
 from tests.test_overlay import AREA, REGION, Window

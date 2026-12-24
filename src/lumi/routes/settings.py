@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from lumi.speech.audio_config import AudioConfigError, DuckConfig
 from lumi.developer import DeveloperConfig
 from lumi.hotkeys import HotkeyConfig, HotkeyError, HotkeySettings
-from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
+from lumi.overlay.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings
 
 
 class HotkeysIn(BaseModel):

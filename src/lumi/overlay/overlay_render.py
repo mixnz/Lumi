@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from lumi.overlay_model import Row
+from lumi.overlay.overlay_model import Row
 
 MAX_ROWS = 6  # a line takes at most this many rows, blank rows between paragraphs included (the rest is cut with "…")
 PAD_X, PAD_Y = 14, 6

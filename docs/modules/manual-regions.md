@@ -1,6 +1,6 @@
 # Manual regions and hotkeys
 
-Status: implemented. Code: `src/lumi/manual_scan.py`, `hotkeys.py`, `overlay_marker.py`, `ocr_source.py` (`scan`), `regions.py` (`mode`).
+Status: implemented. Code: `src/lumi/manual_scan.py`, `hotkeys.py`, `overlay/overlay_marker.py`, `ocr_source.py` (`scan`), `regions.py` (`mode`).
 
 A region has a mode: `auto` (read all the time while watching) or `manual` (read only on a hotkey).
 Manual regions suit help or tutorial boxes that appear when the player asks, between dialogue lines.
@@ -28,7 +28,7 @@ this key combination." (the save still happens). The UI records a combination wh
 - `hotkeys.py`: `parse_hotkey`, `normalize_hotkey`, `HotkeyConfig`, `WindowsHotkeys` (own thread and
   message loop, `RegisterHotKey` with no auto-repeat; `apply(bindings)` returns the problem per key).
 - `manual_scan.py`: `ManualScan` keeps the manual region names, the choice and runs the two actions.
-- `overlay_marker.py`: `RegionMarker` draws the frame in its own click-through window.
+- `overlay/overlay_marker.py`: `RegionMarker` draws the frame in its own click-through window.
 - Overlay and marker windows are excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`), so the OCR
   never reads Lumi's own drawing, even when the whole monitor is captured.
 

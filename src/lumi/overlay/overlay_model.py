@@ -4,7 +4,7 @@ Each OCR region has a stack of lines. The newest line sits at the bottom, a new 
 older ones up, and every line fades out on its own once its hold time is over (the longer the text,
 the longer it stays). At most ``MAX_SHOWN`` lines are shown per region: further lines wait in a queue
 and appear one by one as shown lines fade out, so nothing is dropped. Time is passed in, so this is
-plain arithmetic and easy to test; ``overlay.py`` asks for a frame whenever something moves.
+plain arithmetic and easy to test; ``overlay/overlay.py`` asks for a frame whenever something moves.
 """
 
 from dataclasses import dataclass

@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.overlay_model import (
+from lumi.overlay.overlay_model import (
     ENTER_SHIFT, FADE_OUT_S, GAP, HOLD_MAX_S, SLIDE_S, OverlayModel, hold_seconds,
 )
 
@@ -76,7 +76,7 @@ def test_regions_have_their_own_stacks():
     assert frame["Notes"][0].up == 0
 
 
-from lumi.overlay_model import AFTER_SPEECH_S, FAILED_HOLD_S, SPEECH_SLACK_S, WAITING_CAP_S  # noqa: E402
+from lumi.overlay.overlay_model import AFTER_SPEECH_S, FAILED_HOLD_S, SPEECH_SLACK_S, WAITING_CAP_S  # noqa: E402
 
 
 def test_a_spoken_line_waits_for_its_audio_then_stays_two_seconds_after_it():

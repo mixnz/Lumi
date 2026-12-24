@@ -27,9 +27,9 @@ from lumi.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
 from lumi.ocr.readings.read_log import write_reads_to
 from lumi.ocr_source import OcrSource
-from lumi.overlay import SubtitleOverlay
-from lumi.overlay_config import OverlayConfig
-from lumi.overlay_marker import RegionMarker
+from lumi.overlay.overlay import SubtitleOverlay
+from lumi.overlay.overlay_config import OverlayConfig
+from lumi.overlay.overlay_marker import RegionMarker
 from lumi.pipeline import Pipeline
 from lumi.profiles import Profile, ProfileError, ProfileManager, ProfileStore
 from lumi.request_guard import RequestGuard, own_names
@@ -60,7 +60,7 @@ def _real_hotkeys(on_hotkey):
 
 def _real_overlay_window():
     from lumi.capture.win32 import ensure_dpi_aware
-    from lumi.overlay_window import LayeredWindow
+    from lumi.overlay.overlay_window import LayeredWindow
 
     ensure_dpi_aware()
     return LayeredWindow()
