@@ -9,6 +9,9 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from lumi.ocr.lookalikes import fix_lookalikes
+from lumi.ocr.spacing import split_glued
+
 DEFAULT_LANGUAGE = "en"
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
 _LONE_BAR = re.compile(r"(?<![\w|])\|(?![\w|])")
@@ -34,10 +37,13 @@ def _protected(terms: Iterable[str]) -> set[str]:
 def clean_english(text: str, keep: Iterable[str] = ()) -> str:
     """Fix the mistakes OCR makes on English text, only where the fix is near certain.
 
+    Characters that only look like English letters are replaced first (``ocr/lookalikes.py``).
     English has no accented letters, so an accent on a Latin letter ("Thé") is a misread; a lone
-    "|" or "l" is a capital "I"; a 0 or 1 between lowercase letters is an "o" or an "l".
+    "|" or "l" is a capital "I"; a 0 or 1 between lowercase letters is an "o" or an "l"; a function
+    word glued to another word ("ofthe") is split off (``ocr/spacing.py``).
     Words of ``keep`` (never-translate terms, glossary words) are left exactly as read.
     """
+    keep = tuple(keep)  # read twice
     protected = _protected(keep)
 
     def fix_word(match: re.Match) -> str:
@@ -47,9 +53,11 @@ def clean_english(text: str, keep: Iterable[str] = ()) -> str:
         word = "".join(_plain(c) for c in word)
         return _DIGIT_IN_WORD.sub(lambda m: "o" if m.group(1) == "0" else "l", word)
 
-    text = _WORD.sub(fix_word, text)
+    text = _WORD.sub(fix_word, fix_lookalikes(text, keep))
     text = _LONE_BAR.sub("I", text)
-    return _LONE_L.sub("I", text)
+    from lumi.ocr.vocabulary import english_words
+
+    return split_glued(_LONE_L.sub("I", text), english_words(), protected)
 
 
 def clean_plain(text: str, keep: Iterable[str] = ()) -> str:

@@ -200,7 +200,7 @@ def test_a_sentence_read_twice_in_a_row_is_one_line_and_does_not_come_back():
     source, grabber, engine, lines = make(text="Arise now, ye Tarnished. Arise now, ye Tarnished.")
     t = _settle(source, grabber, 120, 0.0)
     engine.text = "Arise now, ye Tarnished."
-    _settle(source, grabber, 200, t)
+    _settle(source, grabber, 200, t, steps=15)  # "ye" is not a known word: held for 1 s
     assert [l[0] for l in lines] == ["Arise now, ye Tarnished."]
 
 
@@ -231,7 +231,7 @@ def test_scanning_again_reads_the_same_line_again_and_an_unknown_region_is_refus
     grabber.frame = _frame(120)
     for start in (0.0, 10.0):
         assert source.scan("Hints", 2.0, now=start)
-        for i in range(8):
+        for i in range(18):  # "X" is not a known word: held for 1 s
             source.tick(start + i * 0.1)
     assert len(lines) == 2
     assert source.scan("Subtitle", 2.0) is False and source.scan("Nope", 2.0) is False

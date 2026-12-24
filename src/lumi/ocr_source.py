@@ -9,6 +9,8 @@ from collections.abc import Callable
 from lumi.languages import DEFAULT_LANGUAGE, get_language
 from lumi.ocr.consensus import Deduper, collapse_repeats
 from lumi.ocr.engines import OcrUnavailableError
+from lumi.ocr.hold import LineHold
+from lumi.ocr.read_log import READS
 from lumi.ocr.reader import read_region
 from lumi.ocr.tracker import RegionTracker
 from lumi.regions import Region, crop_box
@@ -18,8 +20,24 @@ logger = logging.getLogger(__name__)
 MIN_LETTERS = 2  # fewer letters than this is noise, not a line
 READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
 BLANK_FORGET_S = 2.0  # a line seen again after the region was empty this long is a new line
+REREAD_S = 0.3  # how often a region with a held line is read again, changed or not
 SOURCE_CLOSED = "The captured source was closed. Stop, then start again."
 _LETTER = re.compile(r"[^\W\d_]")
+
+
+class _Confidence:
+    """Passes reads on to an engine and keeps the confidence of the last one (None if it gives none)."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+        self.value: float | None = None
+
+    def recognize(self, rgb) -> str:
+        scored = getattr(self._engine, "recognize_scored", None)
+        if scored is None:
+            return self._engine.recognize(rgb)
+        text, self.value = scored(rgb)
+        return text
 
 
 class _Watched:
@@ -31,6 +49,8 @@ class _Watched:
         self.manual = region.mode == "manual"
         self.last_noise = ""
         self.has_text = False  # the last read found real text: look at the screen faster
+        self.hold = LineHold(quality)
+        self.read_at = 0.0
 
 
 class OcrSource:
@@ -85,6 +105,7 @@ class OcrSource:
                 return False
             item.tracker.reset()
             item.deduper.clear()
+            item.hold.clear()
             item.blank_since, item.has_text = None, False
             self._scan = (region_name, now + seconds)
             return True
@@ -99,8 +120,6 @@ class OcrSource:
 
     def _due(self, now: float) -> list[_Watched]:
         """The regions to look at now: only the scanned one during a scan, else the automatic ones."""
-        if self._scan is not None and now >= self._scan[1]:
-            self._scan = None
         if self._scan is not None:
             return [w for w in self._watched if w.manual and w.region.name == self._scan[0]]
         return [w for w in self._watched if not w.manual]
@@ -114,9 +133,12 @@ class OcrSource:
                 return 0
             height, width = frame.rgb.shape[:2]
             found = 0
+            if self._scan is not None and now >= self._scan[1]:
+                found += self._end_scan()
             for item in self._due(now):
                 left, top, right, bottom = crop_box(item.region, width, height)
-                if not item.tracker.update(frame.rgb[top:bottom, left:right], now):
+                changed = item.tracker.update(frame.rgb[top:bottom, left:right], now)
+                if not changed and not (item.hold.pending and now - item.read_at >= REREAD_S - 1e-6):
                     continue
                 try:
                     found += self._read(item, frame.rgb, (left, top, right, bottom), now)
@@ -124,33 +146,61 @@ class OcrSource:
                     self._report(exc)
             return found
 
+    def _end_scan(self) -> int:
+        """Close an expired scan; a line still held is spoken, the user asked for this screen."""
+        name, self._scan = self._scan[0], None
+        return sum(self._release(item, item.hold.flush()) for item in self._watched if item.manual and item.region.name == name)
+
     def _read(self, item: _Watched, rgb, box, now: float) -> int:
-        engine = self._engines.get(item.region.engine, self._language.code)
+        engine = _Confidence(self._engines.get(item.region.engine, self._language.code))
+        item.read_at = now
         text = self._language.clean(
             collapse_repeats(read_region(engine, rgb, box, READINGS.get(item.region.engine, 1), self._quality), self._quality),
             self._keep,
         )
         self._error = None
         if text and not self._language.is_real(text, self._keep):
+            self._log_read(item, "noise", text)
             self._note_noise(item, text)
             text = ""
         if not text:
+            if item.has_text:  # the line went away; further empty reads say nothing new
+                READS.info("%s: empty", item.region.name)
             item.has_text = False
+            released = self._release(item, item.hold.blank(now))
             # A single empty read is often a flicker of the picture behind the text, not the end of
             # the line, so the memory is dropped only once the region stayed empty for a while.
             if item.blank_since is None:
                 item.blank_since = now
-            return 0
+            return released
         if item.blank_since is not None and now - item.blank_since >= BLANK_FORGET_S:
             item.deduper.clear()
         item.blank_since = None
         item.has_text = True
-        if len(_LETTER.findall(text)) < MIN_LETTERS or not item.deduper.accept(text):
+        if len(_LETTER.findall(text)) < MIN_LETTERS or item.deduper.seen(text):
+            self._log_read(item, "repeat", text)
+            item.hold.clear()  # the line on screen is one already spoken
             return 0
-        paragraphs = [p for p in text.split(chr(10)) if p.strip()]  # each paragraph is translated, spoken and shown on its own
-        for paragraph in paragraphs:
-            self._submit(paragraph, item.region.action == "speak", item.region.name)
-        return len(paragraphs)
+        lines = item.hold.offer(text, engine.value, self._quality(text), now)
+        if text not in lines:
+            self._log_read(item, "held", text)
+        return self._release(item, lines)
+
+    def _release(self, item: _Watched, lines: list[str]) -> int:
+        """Submit the lines the hold let go, unless already spoken; returns the number submitted."""
+        count = 0
+        for text in lines:
+            if not item.deduper.accept(text):
+                continue
+            self._log_read(item, "new", text)
+            paragraphs = [p for p in text.split(chr(10)) if p.strip()]  # each paragraph is translated, spoken and shown on its own
+            for paragraph in paragraphs:
+                self._submit(paragraph, item.region.action == "speak", item.region.name)
+            count += len(paragraphs)
+        return count
+
+    def _log_read(self, item: _Watched, outcome: str, text: str) -> None:
+        READS.info("%s: %s quality=%.2f %r", item.region.name, outcome, self._quality(text), text)
 
     @staticmethod
     def _note_noise(item: _Watched, text: str) -> None:
@@ -189,7 +239,8 @@ class OcrSource:
         with self._lock:
             if self._scan is not None and time.monotonic() < self._scan[1]:
                 return self._fast_poll_s
-            return self._fast_poll_s if any(w.has_text for w in self._watched if not w.manual) else self._poll_s
+            busy = any(w.has_text or w.hold.pending for w in self._watched if not w.manual)
+            return self._fast_poll_s if busy else self._poll_s
 
     def _run(self) -> None:
         while not self._stop.is_set():

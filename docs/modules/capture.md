@@ -51,8 +51,12 @@ frame and feeds a per-region `RegionTracker`:
    drops), averaged into 128x32 cells; the region changed when at least 4 cells moved by more
    than 24 levels.
 2. After a change it waits until the crop stays unchanged for `stable_ms` (default 350), so
-   typed-out or fading text is not read half way, then reads it once.
-3. Scenery that never settles is read every 1.5 s anyway; the dedupe step drops repeats.
+   typed-out or fading text is not read half way, then reads it once. Unchanged here is stricter:
+   fewer than 4 cells more than 8 levels away from the picture the still period started with, so a
+   slow fade-in adds up instead of looking still from one look to the next.
+3. Scenery that never settles is read every 1.5 s anyway; the dedupe step drops repeats. When such
+   a forced read is followed by a still picture, a small difference (8 levels) is enough to read
+   again, so the end of a long fade is not missed.
 4. The read goes through consensus and dedupe (`modules/ocr.md`); a new line is submitted to the
    pipeline with the region's action (speak or subtitle only) and name.
 An engine error is shown in the page and does not stop the other regions.

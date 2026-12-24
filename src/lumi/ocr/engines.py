@@ -18,6 +18,7 @@ from lumi.languages import DEFAULT_LANGUAGE, get_language
 from lumi.ocr.plausible import looks_like_text
 from lumi.ocr.locate import find_lines
 from lumi.ocr.preprocess import soft_whiteness
+from lumi.ocr.read_log import READS
 
 
 class OcrUnavailableError(RuntimeError):
@@ -135,7 +136,11 @@ class RapidOcr:
         self._lock = threading.Lock()
 
     def recognize(self, rgb: np.ndarray) -> str:
-        texts = []
+        return self.recognize_scored(rgb)[0]
+
+    def recognize_scored(self, rgb: np.ndarray) -> tuple[str, float | None]:
+        """``recognize`` plus the confidence of the least certain line kept (None without text)."""
+        texts, scores = [], []
         for candidates in find_lines(rgb):
             best_text, best_score, best_value, best_rows = "", 0.0, 0.0, (0, 0)
             for x0, x1, y0, y1 in candidates:
@@ -143,9 +148,12 @@ class RapidOcr:
                 value = len(text) * score  # a cut-off line reads confidently but short, noise reads long but doubtful
                 if value > best_value:
                     best_text, best_score, best_value, best_rows = text, score, value, (y0, y1)
+            if best_text:
+                READS.info("line score=%.2f %r", best_score, best_text)
             if best_score >= self.MIN_SCORE and looks_like_text(best_text):
                 texts.append((best_text, best_rows[0], best_rows[1]))
-        return clean_text(join_lines(texts, self.PARAGRAPH_FACTOR))
+                scores.append(best_score)
+        return clean_text(join_lines(texts, self.PARAGRAPH_FACTOR)), min(scores, default=None)
 
     def _read_line(self, line: np.ndarray) -> tuple[str, float]:
         with self._lock:

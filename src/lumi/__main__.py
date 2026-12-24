@@ -23,6 +23,7 @@ from lumi.engine_config import EngineConfigStore
 from lumi.audio_config import DuckConfig
 from lumi.ducking import NullDucker, VolumeDucker
 from lumi.local_llm import LocalLlm
+from lumi.ocr.read_log import log_reads_to
 from lumi.player import SoundDevicePlayer
 from lumi.runtime import app_root, pick_port
 
@@ -68,6 +69,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     _prepare_environment()
     settings = Settings.from_env()
+    log_reads_to(settings.data_dir / "ocr_reads.log")
     port = pick_port(settings.host, settings.port)
     if port != settings.port:
         print(f"Port {settings.port} is in use by another program; using {port} instead.", flush=True)

@@ -31,7 +31,7 @@ def test_the_ocr_source_drops_noise_and_still_reads_the_real_line_afterwards():
     t = _settle(source, grabber, 120, 0.0)
     assert lines == [] and source._interval() == source._poll_s  # noise is not "text on screen"
     engine.text = "Arise now, ye Zorvath."
-    _settle(source, grabber, 200, t)
+    _settle(source, grabber, 200, t, steps=30)  # an unknown name: held for 1 s before it is spoken
     assert [l[0] for l in lines] == ["Arise now, ye Zorvath."]
 
 

@@ -5,6 +5,7 @@ from PIL import Image
 
 SIGNATURE_SIZE = (128, 32)  # width, height of the fingerprint
 CELL_DELTA = 24  # brightness change (0-255) that counts for one cell
+SETTLE_DELTA = 8  # finer change that still means "not settled yet": a slow fade-in moves this little per look
 CHANGED_CELLS = 4  # cells that must change for the region to count as changed
 
 
@@ -19,52 +20,54 @@ def signature(rgb: np.ndarray) -> np.ndarray:
     return np.asarray(small, dtype=np.int16)
 
 
-def _differs(a: np.ndarray, b: np.ndarray) -> bool:
-    return int((np.abs(a - b) > CELL_DELTA).sum()) >= CHANGED_CELLS
+def _differs(a: np.ndarray, b: np.ndarray, delta: int = CELL_DELTA) -> bool:
+    return int((np.abs(a - b) > delta).sum()) >= CHANGED_CELLS
 
 
 class RegionTracker:
     """Tells when a region should be read: its content changed, then stayed the same for
-    ``stable_s`` (text that is still being typed out is not read half way). Scenery that never
-    settles is read anyway every ``max_wait_s``; the dedupe step drops repeats."""
+    ``stable_s`` (text that is still being typed out or fading in is not read half way). Scenery that
+    never settles is read anyway every ``max_wait_s``; the dedupe step drops repeats."""
 
     def __init__(self, stable_s: float = 0.3, max_wait_s: float = 1.5) -> None:
         self.stable_s = stable_s
         self.max_wait_s = max_wait_s
-        self._last: np.ndarray | None = None
+        self._anchor: np.ndarray | None = None  # the picture the current still period started with
         self._read: np.ndarray | None = None
         self._changed_at = 0.0
         self._busy_since: float | None = None
+        self._read_moving = False  # the last read was forced: the picture had not settled
 
     def update(self, crop: np.ndarray, now: float) -> bool:
         """Feed the latest crop; True means "read it now"."""
         sig = signature(crop)
-        if self._last is None:
-            self._last, self._changed_at = sig, now
+        if self._anchor is None:
+            self._anchor, self._changed_at = sig, now
             return False
-        moved = _differs(sig, self._last)
-        self._last = sig
-        if moved:
-            self._changed_at = now
+        # compared with the start of the still period, not the last look, so slow changes add up
+        if _differs(sig, self._anchor, SETTLE_DELTA):
+            self._anchor, self._changed_at = sig, now
             if self._busy_since is None:
                 self._busy_since = now
             if now - self._busy_since >= self.max_wait_s and self._is_new(sig):
-                return self._mark_read(sig)
+                return self._mark_read(sig, moving=True)
             return False
         if now - self._changed_at < self.stable_s:
             return False
-        if not self._is_new(sig):
-            self._busy_since = None
+        # after a forced read, even a small difference may be the rest of the text
+        if not self._is_new(sig, SETTLE_DELTA if self._read_moving else CELL_DELTA):
+            self._busy_since, self._read_moving = None, False
             return False
         return self._mark_read(sig)
 
     def reset(self) -> None:
         """Forget what was seen and read: the next settled picture is read even if it never changes."""
-        self._last = self._read = self._busy_since = None
+        self._anchor = self._read = self._busy_since = None
+        self._read_moving = False
 
-    def _is_new(self, sig: np.ndarray) -> bool:
-        return self._read is None or _differs(sig, self._read)
+    def _is_new(self, sig: np.ndarray, delta: int = CELL_DELTA) -> bool:
+        return self._read is None or _differs(sig, self._read, delta)
 
-    def _mark_read(self, sig: np.ndarray) -> bool:
-        self._read, self._busy_since = sig, None
+    def _mark_read(self, sig: np.ndarray, moving: bool = False) -> bool:
+        self._read, self._busy_since, self._read_moving = sig, None, moving
         return True

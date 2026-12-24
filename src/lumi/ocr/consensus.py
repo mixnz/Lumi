@@ -88,12 +88,14 @@ class Deduper:
         self._recent: deque[str] = deque(maxlen=memory)
 
     def accept(self, text: str) -> bool:
-        if not _normalize(text):
-            return False
-        if any(self._is_copy(text, seen) for seen in self._recent):
+        if not _normalize(text) or self.seen(text):
             return False
         self._recent.append(text)
         return True
+
+    def seen(self, text: str) -> bool:
+        """Is ``text`` one of the accepted lines again (without accepting it)?"""
+        return any(self._is_copy(text, seen) for seen in self._recent)
 
     def _is_copy(self, text: str, seen: str) -> bool:
         """The same line again: alike, a cut-off part of it, the line said twice, or a worse reading of it."""

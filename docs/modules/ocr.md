@@ -92,9 +92,13 @@ Each reading is first cut down to one copy of its sentence (`collapse_repeats`),
 The profile's `source_language` (`en` default, `vi`) chooses:
 - the Windows OCR language pack (`en-US`, `vi`); RapidOCR reads English only and reports itself
   unavailable for other languages; the registry keeps one engine per (name, language);
-- a tidy step run on every reading before the plausibility and dedupe checks. English: an accent
+- a tidy step run on the reading of either engine before the noise and dedupe checks. English:
+  characters that look like English letters are replaced (`ocr/lookalikes.py`): letters of other
+  alphabets always ("ß" -> "B", Greek capitals), math signs and shapes only inside a word, symbols
+  real text uses ("$", "@", "|") only between two letters (an email address keeps its "@"); full-width forms become plain; an accent
   on a Latin letter is dropped ("Thé" -> "The"), a lone `|` or `l` becomes `I`, a 0 or 1 between
-  lowercase letters becomes `o` or `l`. Words of the profile's never-translate list and glossary
+  lowercase letters becomes `o` or `l`; an unknown token made of a function word and a known word
+  is split ("ofthe"). Words of the profile's never-translate list and glossary
   stay as read. Vietnamese: no change;
 - whether the line is translated: `vi` is read-only, shown and spoken as read, no translator.
 
@@ -111,6 +115,19 @@ A war from which no lord arose", a shadow or outline read as a second line): the
 are both read well and not near identical are left alone (a sentence can be said twice on purpose).
 Vietnamese has no word list yet, so nothing is dropped there.
 
+## Holding a doubtful reading (`ocr/hold.py`)
+Text still appearing reads wrong first and right a moment later, and a spoken line cannot be taken
+back. A reading is sure when every word is known (quality 1.0; profile names count) and, for
+RapidOCR, its confidence is at least 0.9; a sure one goes out at once. Confidence alone is no
+guide: a wrong word has scored higher than the right line. Otherwise the reading is held and the
+region read again every 0.3 s, changed or not, until a sure reading of the same line (similarity
+>= 0.6) arrives, or the readings stay unchanged for 1 s: then the best held one is spoken: the
+letters (spaces and punctuation aside) read most often, then the highest quality; spaces other
+readings of those letters have are put back when that gives more known words (`ocr/spacing.py`),
+and a line that becomes sure that way goes out at once. When the text leaves (0.6 s empty), or after 6 s of changing
+readings, the best is spoken only if its confidence reached 0.95. A different line releases the
+held one the same way. A manual scan that ends speaks what it holds. The log shows `held`.
+
 ## Cleanup and dedupe
 - Join wrapped lines, collapse spaces. Text with fewer than 2 letters is noise and is ignored.
 - Per region, `Deduper(threshold=0.9, memory=5, quality)`: a line is ignored when, normalized (lowercase,
@@ -122,11 +139,14 @@ Vietnamese has no word list yet, so nothing is dropped there.
 - `Language.quality(text, keep)`: 0..1, the share of letters in known words (English: `known_letter_share` with the
   word list; other languages: always 1, so nothing is called worse there). It only compares readings of one text.
 
+## Read log
+Every read is logged to the console and to `data/ocr_reads.log` (1 MB, one older file kept): each
+RapidOCR line with its confidence, then the text with its quality and outcome (`new`, `held`,
+`repeat`, `noise`), and `empty` when a line goes away. It holds text seen on screen and stays on this machine.
+
 ## Tests
-Table tests for cleanup, dedupe, the preprocessing function and the locator (synthetic subtitles:
-one line, two lines, pale text on a bright background, smooth background, tiny crop). `RapidOcr`
-is tested with a stand-in recognizer (candidate choice, score filter, no call without text).
-Real engines on rendered subtitles, including two lines and an empty picture, are slow tests.
+Table tests for cleanup, dedupe, holding, preprocessing and the locator (synthetic subtitles);
+`RapidOcr` with a stand-in recognizer; real engines on rendered subtitles are slow tests.
 
 ## Paragraphs
 OCR text keeps one newline per paragraph break: a line whose centre is far below the previous one
