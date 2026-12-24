@@ -44,7 +44,9 @@ near the bottom of the listened window. Waiting audio is capped at 30 s (oldest 
 
 ## Recognizer
 Silero VAD + Parakeet TDT 0.6B v2 (int8, ONNX, through `sherpa-onnx`), CPU, 2 threads.
-An optional component downloaded from the page (model about 630 MB), pinned by SHA-256.
+An optional component downloaded from the page (about 650 MB), pinned by SHA-256. Parakeet is
+CC BY 4.0 (the component description names NVIDIA), Silero VAD is MIT. `sherpa-onnx` brings its own
+ONNX Runtime; it works in one process with the one RapidOCR uses, loaded in either order.
 
 ## Sentence rules
 - While speech goes on, the growing buffer is recognized every 1 s (skipped while busy).
@@ -106,6 +108,4 @@ for about 40 s of recording 1, so it is not an alternative as is.
 - CPU cost while a game keeps the fast cores busy.
 - Not tried on game audio, nor while a game is running (CPU cost, RAM).
 - A sentence is sometimes split: the VAD notices the next word late after a short pause.
-- Model licence: sources differ; check the model card before shipping the component.
-- `sherpa-onnx` in the package: size, and whether it can share the ONNX Runtime already used.
 - Apps whose window process does not own the sound (hosted or launcher windows).

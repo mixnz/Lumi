@@ -413,6 +413,70 @@
      "target": ""
     }
    ]
+  },
+  {
+   "id": "listen",
+   "title": "Nghe ti\u1ebfng Anh t\u1eeb \u1ee9ng d\u1ee5ng (nh\u1eadn gi\u1ecdng n\u00f3i)",
+   "description": "C\u1ea7n cho h\u1ed3 s\u01a1 \u0111\u1ecdc \u00e2m thanh. M\u00f4 h\u00ecnh Parakeet c\u1ee7a NVIDIA (CC BY 4.0), ch\u1ea1y tr\u00ean CPU v\u1edbi 2 lu\u1ed3ng, th\u00eam kho\u1ea3ng 0,9 GB RAM.",
+   "requires": [],
+   "parts": [
+    {
+     "name": "sherpa_onnx-2.0.4-cp312-cp312-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/3a/a0/496e2d83b04c884fe992bcccce93fc586b11769de85df724111fac96cfec/sherpa_onnx-2.0.4-cp312-cp312-win_amd64.whl",
+     "sha256": "ede4c032ce527c953138c226e91228ed987c790987b7ac8c11b37da37ef66779",
+     "size": 2838263,
+     "kind": "wheel",
+     "target": ""
+    },
+    {
+     "name": "sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/17/1c/c257f40d17c228c627961f7d65fbb2aa4397c7393cb6779b99eeb32f9947/sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
+     "sha256": "c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574",
+     "size": 18346926,
+     "kind": "wheel",
+     "target": ""
+    },
+    {
+     "name": "encoder.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/encoder.int8.onnx",
+     "sha256": "928beda4b0aeebed5f577a60d7047a798228073fc3d32782ed3e7526f5760353",
+     "size": 652282309,
+     "kind": "file",
+     "target": "encoder.int8.onnx"
+    },
+    {
+     "name": "decoder.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/decoder.int8.onnx",
+     "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
+     "size": 7257753,
+     "kind": "file",
+     "target": "decoder.int8.onnx"
+    },
+    {
+     "name": "joiner.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/joiner.int8.onnx",
+     "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428",
+     "size": 1739080,
+     "kind": "file",
+     "target": "joiner.int8.onnx"
+    },
+    {
+     "name": "tokens.txt",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/c71fb9dd741f3f98f5149db796c59affd29341f3/tokens.txt",
+     "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
+     "size": 9384,
+     "kind": "file",
+     "target": "tokens.txt"
+    },
+    {
+     "name": "silero_vad.onnx",
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+     "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+     "size": 643854,
+     "kind": "file",
+     "target": "silero_vad.onnx"
+    }
+   ]
   }
  ]
 }

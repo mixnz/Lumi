@@ -34,6 +34,7 @@ ocr-windows = [
     "winrt-Windows.Storage.Streams; sys_platform == 'win32'",
 ]
 ocr-rapidocr = ["onnxruntime"]  # development; the packaged app downloads it (components)
+listen = ["sherpa-onnx==2.0.4"]  # development; the packaged app downloads it (components)
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

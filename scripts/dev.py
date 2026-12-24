@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
 PYTHON = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 NPM = shutil.which("npm") or "npm"
-EXTRAS = "dev,speed,capture,ocr-windows,ocr-rapidocr,build"
+EXTRAS = "dev,speed,capture,ocr-windows,ocr-rapidocr,listen,build"
 BACKEND_URL = "http://127.0.0.1:18765"
 
 

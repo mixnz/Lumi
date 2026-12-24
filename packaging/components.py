@@ -47,6 +47,11 @@ VI_MODEL = "https://github.com/mixnz/Lumi/releases/download/vietocr-model-1/{}"
 # OpenSubtitles as packaged by OPUS; downloaded by the user's machine and counted there, never republished.
 VI_CORPUS = "https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/vi.txt.gz"
 
+# Parakeet TDT 0.6B v2 by NVIDIA (CC BY 4.0), in the ONNX export of the sherpa-onnx project; Silero VAD is MIT.
+LISTEN_MODEL = ("https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/"
+                "c71fb9dd741f3f98f5149db796c59affd29341f3/{}")
+VAD_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+
 COMPONENTS = [
     {
         "id": "ocr",
@@ -106,6 +111,19 @@ COMPONENTS = [
         ],
         "no_deps": ["vieneu"],
     },
+    {
+        "id": "listen",
+        "title": "Nghe tiếng Anh từ ứng dụng (nhận giọng nói)",
+        "description": "Cần cho hồ sơ đọc âm thanh. Mô hình Parakeet của NVIDIA (CC BY 4.0), chạy trên CPU với 2 luồng, thêm khoảng 0,9 GB RAM.",
+        "requirements": ["sherpa-onnx==2.0.4"],
+        "files": [
+            {"name": "encoder.int8.onnx", "url": LISTEN_MODEL.format("encoder.int8.onnx"), "sha256": "928beda4b0aeebed5f577a60d7047a798228073fc3d32782ed3e7526f5760353", "size": 652282309, "target": "encoder.int8.onnx"},
+            {"name": "decoder.int8.onnx", "url": LISTEN_MODEL.format("decoder.int8.onnx"), "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41", "size": 7257753, "target": "decoder.int8.onnx"},
+            {"name": "joiner.int8.onnx", "url": LISTEN_MODEL.format("joiner.int8.onnx"), "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428", "size": 1739080, "target": "joiner.int8.onnx"},
+            {"name": "tokens.txt", "url": LISTEN_MODEL.format("tokens.txt"), "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d", "size": 9384, "target": "tokens.txt"},
+            {"name": "silero_vad.onnx", "url": VAD_URL, "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", "size": 643854, "target": "silero_vad.onnx"},
+        ],
+    },
 ]
 
 
@@ -161,6 +179,8 @@ def pick_wheel(name: str, version: str) -> dict:
         if f"cp{PYTHON.replace('.', '')}" in tag and "win_amd64" in tag:
             return 0
         if "abi3" in tag and "win_amd64" in tag:
+            return 2
+        if tag == "py3-none-win_amd64":
             return 2
         return 9
 
