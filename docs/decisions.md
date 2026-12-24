@@ -6,6 +6,11 @@ decided by (owner / author).
 
 - Phase 1 = text in -> translate -> subtitle + speech. Audio capture and STT come later
   as another input into the same pipeline. Owner.
+- 2026-12-25: audio input (browser video and games) uses VAD plus a whole-utterance recognizer re-run while
+  speaking, not a streaming model. Reason: translation needs whole sentences anyway and it is faster to the
+  sentence; see `modules/audio-input.md`. Owner decided.
+- 2026-12-25: a profile reads the screen or the sound, not both; skipping old spoken lines is an option,
+  off by default. Owner approved the design.
 - Phase 1 input is OCR of a screen region; a manual text input (paste/API) exists only for
   testing the core. Owner (OCR first), author (manual input for tests).
 - Not game-specific: the source is any monitor or any app window; game specifics are

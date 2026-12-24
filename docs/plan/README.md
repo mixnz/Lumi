@@ -15,7 +15,8 @@ Status: M0-M3 and M6-M8 done; M4, M4b and M5 in progress. Task checklists are ke
 | M6 React UI | done 2026-12-24 | The whole page is React (Vite + TS); plain JS is gone; see `architecture/ui.md` |
 | M7 UI redesign | done 2026-12-24 | See `architecture/ui.md` |
 | M8 Resource tuning | done 2026-12-24 | Less CPU with identical output; see `modules/capture.md`, `modules/overlay.md` |
-| Later | idea | Audio input (VAD + STT); browser client; GitHub-release updater |
+| M9 Audio input | todo | Design approved, not started; see `modules/audio-input.md` |
+| Later | idea | Browser client; GitHub-release updater |
 
 ## Open items
 - More OCR samples: other games/fonts, dark text on light backgrounds, UI text.

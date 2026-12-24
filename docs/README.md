@@ -14,6 +14,7 @@ Read this file first. Open only what the task needs.
   - `modules/capture.md` — pick a screen/window, region as ratios, change detection
   - `modules/ocr.md` — OCR engines, adding an engine, line locator, recognizer
   - `modules/ocr-text.md` — text handling shared by every engine: cleaning, holding, dedupe, read log
+  - `modules/audio-input.md` — speech from a video or game as input
   - `modules/translation.md` — translator backends, providers, fixed words
   - `modules/profiles.md` — saved setups (several, one active)
   - `modules/manual-regions.md` — regions read only on a hotkey, global hotkeys
