@@ -57,5 +57,5 @@ export function useComponents(show: (text: string, kind?: Kind) => void) {
     }
   };
 
-  return { items, install, remove };
+  return { items, install, remove, reload: load };
 }

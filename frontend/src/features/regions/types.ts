@@ -1,5 +1,8 @@
 import type { Box } from "./geometry";
 
+/** What a profile reads: the screen, or the sound of one window. */
+export type InputKind = "screen" | "audio";
+
 export interface Source {
   id: string;
   kind: "monitor" | "window";

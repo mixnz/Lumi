@@ -20,6 +20,7 @@ export function ProfileHead() {
   const [message, show] = useMessage();
   // Kept apart from the notes: reading the profile again must not wipe what an action has just said.
   const [warning, setWarning] = useState("");
+  const input = usePageState("input");
 
   const load = useCallback(async () => {
     try {
@@ -44,7 +45,7 @@ export function ProfileHead() {
       <nav className="tabs" role="tablist">
         {TABS.map((tab) => (
           <button key={tab.sub} type="button" role="tab" className="tab" aria-selected={sub === tab.sub} onClick={() => showSub(tab.sub)}>
-            {tab.label}
+            {tab.sub === "regions" && input === "audio" ? "Âm thanh" : tab.label}
           </button>
         ))}
       </nav>

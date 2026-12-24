@@ -12,6 +12,9 @@ export interface StartInput {
   speechInstalled: boolean;
   translators: number;
   regions: number;
+  /** What the profile reads; sound needs its recognizer instead of a region. */
+  input?: "screen" | "audio";
+  listenInstalled?: boolean;
 }
 
 /** What is still missing before Start can read and speak. */
@@ -23,6 +26,8 @@ export function buildSteps(input: StartInput): StartStep[] {
       action: input.speechInstalled ? "open-voice" : "open-extra",
     },
     { done: input.translators > 0, text: "Chọn mô hình dịch", action: "open-translate" },
-    { done: input.regions > 0, text: "Vẽ vùng chứa chữ", action: "open-regions" },
+    input.input === "audio"
+      ? { done: !!input.listenInstalled, text: "Tải thành phần nhận giọng nói", action: "open-regions" }
+      : { done: input.regions > 0, text: "Vẽ vùng chứa chữ", action: "open-regions" },
   ];
 }

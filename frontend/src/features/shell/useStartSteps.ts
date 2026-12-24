@@ -16,6 +16,7 @@ export function useStartSteps(engine: EngineStatus, translators: number | null):
   const revision = useServerState((state) => state?.revision);
   const version = usePageState("profileVersion");
   const [regions, setRegions] = useState<number | null>(null);
+  const input = usePageState("input");
 
   useEffect(() => {
     api<Profile>("/api/profile").then(
@@ -30,5 +31,7 @@ export function useStartSteps(engine: EngineStatus, translators: number | null):
     speechInstalled: !components.some((c) => c.id === "speech-cpu" && c.state !== "ready"),
     translators,
     regions,
+    input,
+    listenInstalled: !components.some((c) => c.id === "listen" && c.state !== "ready"),
   });
 }

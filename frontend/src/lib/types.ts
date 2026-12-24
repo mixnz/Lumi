@@ -89,6 +89,8 @@ export interface Profile {
   poll_ms: number;
   stable_ms: number;
   fast_poll_ms: number;
+  input?: "screen" | "audio";
+  skip_backlog?: boolean;
   [other: string]: unknown; // source, regions: owned by other parts of the page
 }
 

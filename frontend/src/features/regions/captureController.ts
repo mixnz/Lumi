@@ -1,10 +1,10 @@
 import { api, errorMessage } from "../../lib/api";
 import { setPageState } from "../../lib/pageState";
-import { saveProfileSource } from "../profile/profileApi";
+import { saveProfileFields, saveProfileSource } from "../profile/profileApi";
 import { nextRegionName } from "./geometry";
 import type { Box } from "./geometry";
 import { findSavedSource, sourceKey } from "./types";
-import type { CaptureStatus, EngineAvailability, OcrResult, Region, Source } from "./types";
+import type { CaptureStatus, EngineAvailability, InputKind, OcrResult, Region, Source } from "./types";
 
 export interface CaptureState {
   sources: Source[];
@@ -23,6 +23,9 @@ export interface CaptureState {
   ocr: Record<string, OcrResult>;
   message: string;
   snapshotBusy: boolean;
+  /** What the profile reads; with "audio" nothing is captured from the screen. */
+  input: InputKind;
+  skipBacklog: boolean;
 }
 
 export const MAX_REGIONS = 10; // the server's limit
@@ -51,6 +54,8 @@ export class CaptureController {
     ocr: {},
     message: "",
     snapshotBusy: false,
+    input: "screen",
+    skipBacklog: false,
   };
   private listeners = new Set<Listener>();
   private visible = false;
@@ -78,6 +83,45 @@ export class CaptureController {
 
   /* ---------- sources and capture ---------- */
 
+  /** The active profile was loaded: what it reads. Call before selecting its source. */
+  setProfileInput(input: InputKind, skipBacklog: boolean): void {
+    this.set({ input, skipBacklog });
+    setPageState("input", input);
+  }
+
+  /** The sources the profile can use: only a window has a sound of its own. */
+  offered(): Source[] {
+    const { sources, input } = this.state;
+    return input === "audio" ? sources.filter((source) => source.kind === "window") : sources;
+  }
+
+  /** The "Đọc từ" picker changed. */
+  async chooseInput(input: InputKind): Promise<void> {
+    await this.stopLive();
+    if (this.state.capturing) await this.stopCapture();
+    this.say("");
+    try {
+      await saveProfileFields({ input });
+    } catch (error) {
+      this.say(errorMessage(error, "Không lưu được profile."));
+      return;
+    }
+    this.setProfileInput(input, this.state.skipBacklog);
+    this.pictureSource = "";
+    this.pickSource();
+    this.ensurePicture();
+  }
+
+  async setSkipBacklog(skipBacklog: boolean): Promise<void> {
+    this.set({ skipBacklog });
+    try {
+      await saveProfileFields({ skip_backlog: skipBacklog });
+    } catch (error) {
+      this.set({ skipBacklog: !skipBacklog });
+      this.say(errorMessage(error, "Không lưu được profile."));
+    }
+  }
+
   async loadSources(): Promise<void> {
     try {
       const data = await api<{ sources: Source[]; engines: EngineAvailability }>("/api/sources");
@@ -99,10 +143,12 @@ export class CaptureController {
    * source in its place would end up saved over it.
    */
   private pickSource(): void {
-    const { sources, sourceId } = this.state;
-    if (!this.wanted) {
+    const { sourceId, input } = this.state;
+    const sources = this.offered();
+    // A profile that reads sound never takes a window by itself, and a saved screen means none for it.
+    if (!this.wanted || (input === "audio" && !this.wanted.startsWith("window:"))) {
       const keep = sources.some((source) => source.id === sourceId);
-      this.set({ sourceId: keep ? sourceId : (sources[0]?.id ?? "") });
+      this.set({ sourceId: keep ? sourceId : input === "audio" ? "" : (sources[0]?.id ?? "") });
       return;
     }
     const found = findSavedSource(sources, this.wanted);
@@ -115,6 +161,7 @@ export class CaptureController {
     const chosen = this.state.sources.find((source) => source.id === id);
     if (chosen) this.wanted = sourceKey(chosen);
     this.set({ sourceId: id });
+    if (this.state.input === "audio") return this.rememberSource(id);
     await this.takeSnapshot();
   }
 
@@ -227,7 +274,7 @@ export class CaptureController {
 
   /** Takes the picture by itself when the region editor is on screen and shows another source (or none). */
   ensurePicture(): void {
-    if (!this.visible) {
+    if (!this.visible || this.state.input === "audio") {
       void this.stopLive();
       return;
     }
@@ -326,6 +373,22 @@ export class CaptureController {
 
   /* ---------- the Start / Stop button ---------- */
 
+  private async listen(): Promise<void> {
+    this.say("");
+    if (this.wanted.startsWith("window:")) await this.loadSources(); // an app opened again has a new window
+    const id = this.state.sourceId;
+    if (!id) {
+      if (!this.state.message) this.say("Chọn cửa sổ cần nghe rồi bấm Bắt đầu.");
+      return;
+    }
+    try {
+      await this.rememberSource(id);
+      await api("/api/watch", { method: "POST", body: { source_id: id } });
+    } catch (error) {
+      this.say(errorMessage(error, "Không bắt đầu nghe được."));
+    }
+  }
+
   /** Stops reading and releases the source. */
   async stopRun(): Promise<void> {
     const { watching } = await api<{ watching: boolean }>("/api/watch");
@@ -339,6 +402,7 @@ export class CaptureController {
     if (watching) return this.stopRun();
     showProfile();
     await this.stopLive();
+    if (this.state.input === "audio") return this.listen();
     if (!this.state.capturing) {
       if (this.wanted.startsWith("window:")) await this.loadSources(); // a game opened again has a new window
       if (!this.state.sourceId) return; // the message says what is missing

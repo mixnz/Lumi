@@ -41,6 +41,7 @@ export async function loadProfiles(): Promise<void> {
   const profile = await api<Profile>("/api/profile");
   activeProfile = profile;
   profileLoaded(); // the forms and the sidebar read the profile again
+  capture.setProfileInput(profile.input ?? "screen", !!profile.skip_backlog);
   await capture.loadRegions();
   await capture.loadSources();
   if (!capture.getState().capturing) capture.selectSavedSource(String(profile.source ?? ""));

@@ -45,6 +45,7 @@ function Chip({ label, value, onClick }: { label: string; value: { text: string;
 export function Header() {
   const watch = useWatch();
   const capture = usePageState("capture");
+  const input = usePageState("input");
   const { status: engine } = useEngine();
   const translators = useTranslators();
   const steps = useStartSteps(engine, translators?.count ?? null);
@@ -55,6 +56,7 @@ export function Header() {
     engineError: engine.error,
     pending: steps ? steps.filter((step) => !step.done).length : null,
     capture,
+    input,
   });
 
   return (

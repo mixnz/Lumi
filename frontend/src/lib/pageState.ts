@@ -20,13 +20,15 @@ export interface PageState {
   /** The glossary tab holds text that is not saved yet. */
   glossaryDirty: boolean;
   capture: CaptureView | null;
+  /** What the active profile reads. */
+  input: "screen" | "audio";
   /** Grows each time the active profile was (re)loaded: parts that show it read it again. */
   profileVersion: number;
   /** ``version`` grows with each note, so the same text twice is shown twice; 0 = none yet. */
   note: { text: string; version: number };
 }
 
-const INITIAL: PageState = { view: "profile", sub: "regions", settingsTab: "translate", glossaryDirty: false, capture: null, profileVersion: 0, note: { text: "", version: 0 } };
+const INITIAL: PageState = { view: "profile", sub: "regions", settingsTab: "translate", glossaryDirty: false, capture: null, input: "screen", profileVersion: 0, note: { text: "", version: 0 } };
 const store = createStore<PageState>(INITIAL);
 
 export const pageState = store.get;
