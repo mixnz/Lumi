@@ -44,11 +44,24 @@ def test_profile_from_data_fills_defaults_and_cleans_values():
         {"fast_poll_ms": 10},
         {"glossary": {"a": ""}},
         {"regions": "x"},
+        {"input": "microphone"},
+        {"skip_backlog": "yes"},
     ],
 )
 def test_invalid_profiles_are_rejected(over):
     with pytest.raises(ProfileError):
         profile_from_data(_data(**over), "abcd1234")
+
+
+def test_old_profile_file_loads_as_screen():
+    p = profile_from_data(_data(), "abcd1234")
+    assert (p.input_kind, p.skip_backlog) == ("screen", False)
+
+
+def test_input_kind_is_saved_as_input():
+    saved = profile_from_data(_data(input="audio", skip_backlog=True), "abcd1234").to_dict()
+    assert (saved["input"], saved["skip_backlog"]) == ("audio", True)
+    assert "input_kind" not in saved
 
 
 def test_valid_provider_chain_is_accepted():

@@ -8,30 +8,38 @@ from pydantic import BaseModel
 from lumi.screen.grabber import CaptureError
 from lumi.screen.capture_service import CaptureService, NoFrameError
 from lumi.ocr.engines import OcrUnavailableError
-from lumi.screen.ocr_source import OcrSource
 from lumi.screen.regions import RegionError, regions_from_data
+from lumi.listen.source import ListenError
+from lumi.watch import WatchSwitch
 
 
 class SourceIn(BaseModel):
     source_id: str
 
 
-def build_router(capture: CaptureService, ocr_source: OcrSource, local: list) -> APIRouter:
+class WatchIn(BaseModel):
+    source_id: str | None = None  # the window to hear (profiles that read sound)
+
+
+def build_router(capture: CaptureService, watch: WatchSwitch, local: list) -> APIRouter:
     router = APIRouter(dependencies=local)
 
     @router.get("/api/watch")
     def get_watch() -> dict:
-        return ocr_source.status()
+        return watch.status()
 
     @router.post("/api/watch")
-    def post_watch() -> dict:
-        ocr_source.start()
-        return ocr_source.status()
+    def post_watch(body: WatchIn | None = None) -> dict:
+        try:
+            watch.start(body.source_id if body else None)
+        except ListenError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return watch.status()
 
     @router.delete("/api/watch")
     def delete_watch() -> dict:
-        ocr_source.stop()
-        return ocr_source.status()
+        watch.stop()
+        return watch.status()
 
     @router.get("/api/sources")
     def get_sources() -> dict:

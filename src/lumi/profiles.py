@@ -18,6 +18,7 @@ MAX_SOURCE_CHARS = 300
 MAX_TERMS = 200
 MAX_TERM_CHARS = 60
 DEFAULT_NAME = "Default"
+INPUT_KINDS = ("screen", "audio")
 _ID = re.compile(r"^[0-9a-f]{8}$")
 
 
@@ -40,10 +41,13 @@ class Profile:
     poll_ms: int = 200  # how often the OCR source looks at the screen
     stable_ms: int = 350  # how long a region must stay unchanged before it is read
     fast_poll_ms: int = 75  # how often it looks while a region holds text (poll_ms otherwise)
+    input_kind: str = "screen"  # what is read: "screen" or "audio" (the sound of a window); saved as "input"
+    skip_backlog: bool = False  # far behind: show old lines without speaking them
 
     def to_dict(self) -> dict:
         data = asdict(self)
         data.pop("id")
+        data["input"] = data.pop("input_kind")
         data["regions"] = [r.to_dict() for r in self.regions]
         return data
 
@@ -87,6 +91,19 @@ def _provider(value: object) -> str:
     return ",".join(names)
 
 
+def _input(value: object) -> str:
+    if value not in INPUT_KINDS:
+        raise ProfileError(f"input must be one of: {', '.join(INPUT_KINDS)}.")
+    return value
+
+
+def _flag(data: dict, key: str) -> bool:
+    value = data.get(key, False)
+    if not isinstance(value, bool):
+        raise ProfileError(f"{key} must be true or false.")
+    return value
+
+
 def _source(value: object) -> str:
     if not isinstance(value, str) or len(value) > MAX_SOURCE_CHARS:
         raise ProfileError(f"source must be text of at most {MAX_SOURCE_CHARS} characters.")
@@ -126,6 +143,8 @@ def profile_from_data(data: object, profile_id: str) -> Profile:
         poll_ms=_number(data, "poll_ms", 200, 100, 2000),
         stable_ms=_number(data, "stable_ms", 350, 100, 3000),
         fast_poll_ms=_number(data, "fast_poll_ms", 75, 50, 1000),
+        input_kind=_input(data.get("input", "screen")),
+        skip_backlog=_flag(data, "skip_backlog"),
     )
 
 

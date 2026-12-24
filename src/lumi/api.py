@@ -22,6 +22,8 @@ from lumi.events import SkippedEvent, SubtitleEvent
 from lumi.hotkeys import HotkeyConfig
 from lumi.hub import EventHub
 from lumi.languages import get_language
+from lumi.listen import model_files as listen_models
+from lumi.listen.source import ListenSource
 from lumi.translate.local_llm import LocalLlm
 from lumi.screen.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
@@ -47,6 +49,7 @@ from lumi.state_monitor import ChangeCounter, StateMonitor
 from lumi.translate.translation_cache import TranslationCache
 from lumi.translate.translator import Translator
 from lumi.translate.translators import TranslatorHub
+from lumi.watch import AUDIO, WatchSwitch, overlay_locator
 from lumi.web_page import WEB_DIR, FreshStaticFiles
 
 logger = logging.getLogger(__name__)
@@ -64,6 +67,22 @@ def _real_overlay_window():
 
     ensure_dpi_aware()
     return LayeredWindow()
+
+
+def _real_listen_source(submit):
+    from lumi.listen.loopback_windows import LoopbackCapture
+    from lumi.screen import win32
+
+    def pid_of(source_id: str) -> int | None:
+        return win32.window_pid(int(source_id.partition(":")[2]))
+
+    return ListenSource(LoopbackCapture(), listen_models.load, submit, pid_of)
+
+
+def _source_area(source_id: str):
+    from lumi.screen.win32 import source_screen_area
+
+    return source_screen_area(source_id)
 
 
 def create_app(
@@ -85,8 +104,12 @@ def create_app(
     pair_func: Callable[[str, str], Any] | None = None,
     discovery: Discovery | None = None,
     info_func: Callable[[str], dict] | None = None,
+    listen_factory: Callable[[Callable], ListenSource] | None = None,
 ) -> FastAPI:
-    """``translator``, ``translator_factory`` and ``base_env``: see ``TranslatorHub``."""
+    """``translator``, ``translator_factory`` and ``base_env``: see ``TranslatorHub``.
+
+    ``listen_factory(submit)`` builds the source that hears a window.
+    """
     cache = TranslationCache(settings.data_dir / "translations.db")
     translators = TranslatorHub(
         cache, os.environ if base_env is None else base_env, translator, translator_factory, engine_config, local_llm
@@ -96,7 +119,8 @@ def create_app(
     hub = EventHub()
     window_factory = overlay_window_factory or _real_overlay_window
     overlay_config = OverlayConfig(settings.data_dir / "overlay.json")
-    overlay = SubtitleOverlay(overlay_config, capture.screen_boxes, window_factory)
+    listen = (listen_factory or _real_listen_source)(lambda *line: pipeline.submit(*line))  # built below
+    overlay = SubtitleOverlay(overlay_config, overlay_locator(capture.screen_boxes, listen, _source_area), window_factory)
     marker = RegionMarker(capture.screen_boxes, window_factory)
     hotkey_config = HotkeyConfig(settings.data_dir / "hotkeys.json")
     duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
@@ -122,11 +146,16 @@ def create_app(
     pipeline = Pipeline(translators.default, speech.router, publish, glossary={}, context_lines=3)
     ocr_source = OcrSource(capture.grabber, capture.engines, pipeline.submit, developer_config.enabled)
 
+    watch = WatchSwitch(ocr_source, listen)
+
     def apply_profile(profile: Profile) -> None:
         language = get_language(profile.source_language)
         # a read-only language needs no translator, so a missing one must not block the profile
         chosen = translators.for_profile(profile) if language.translate else translators.default  # may raise: nothing changes
         pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines, language.translate)
+        watch.select(profile.input_kind)
+        if profile.input_kind == AUDIO:
+            capture.stop()  # nothing is read from the screen
         capture.set_regions(profile.regions)
         capture.set_language(language.code)
         manual_scan.set_regions(profile.regions)
@@ -144,6 +173,7 @@ def create_app(
 
     def drop_waiting_lines() -> None:
         """Another profile: what the old one still had to say is out of date."""
+        listen.reset()  # before the pipeline, so nothing heard earlier is submitted after it was cleared
         pipeline.clear()  # first, so nothing reaches the speech queue after it was emptied
         speech.router.clear()
         overlay.clear()
@@ -164,7 +194,7 @@ def create_app(
         status = capture.status()
         frame = status["frame"]
         return {
-            "watch": ocr_source.status(),
+            "watch": watch.status(),
             "capture": {
                 "running": status["running"],
                 "source_id": status["source_id"],
@@ -195,7 +225,7 @@ def create_app(
         watcher = asyncio.create_task(monitor.run())
         yield
         watcher.cancel()
-        ocr_source.stop()
+        watch.stop()
         hotkeys.stop()
         marker.stop()
         overlay.stop()
@@ -210,7 +240,7 @@ def create_app(
     app.mount("/static", FreshStaticFiles(directory=WEB_DIR), name="static")
 
     local = local_only(settings)
-    app.include_router(page_routes.build_router(settings, hub, pipeline, profiles, speech, ocr_source, monitor))
+    app.include_router(page_routes.build_router(settings, hub, pipeline, profiles, speech, watch, monitor))
     app.include_router(speech_routes.build_router(speech, local))
     app.include_router(profile_routes.build_router(profiles, local))
     app.include_router(
@@ -221,5 +251,5 @@ def create_app(
     app.include_router(settings_routes.build_router(
         hotkey_config, apply_hotkeys, overlay_config, duck_config, developer_config, apply_developer, local
     ))
-    app.include_router(capture_routes.build_router(capture, ocr_source, local))
+    app.include_router(capture_routes.build_router(capture, watch, local))
     return app

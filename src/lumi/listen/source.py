@@ -56,6 +56,12 @@ class ListenSource:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._error: str | None = None
+        self._source_id: str | None = None
+
+    @property
+    def source_id(self) -> str | None:
+        """The window being heard, while it is."""
+        return self._source_id if self.status()["watching"] else None
 
     def start(self, source_id: str | None) -> None:
         with self._control:
@@ -70,6 +76,7 @@ class ListenSource:
             self._thread = threading.Thread(
                 target=self._run, args=(source_id, segmenter, self._stop), name="listen", daemon=True
             )
+            self._source_id = source_id
             self._thread.start()
 
     def _open(self, source_id: str | None) -> Segmenter:

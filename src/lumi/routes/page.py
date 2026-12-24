@@ -10,12 +10,12 @@ from pydantic import BaseModel
 from lumi import __version__
 from lumi.config import ENGINE_CHOICES, Settings
 from lumi.hub import EventHub
-from lumi.screen.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
 from lumi.profiles import ProfileManager
 from lumi.routes.guards import may_control
 from lumi.speech.speech_control import SpeechControl
 from lumi.state_monitor import StateMonitor
+from lumi.watch import WatchSwitch
 from lumi.web_page import WEB_DIR, render_index
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ class TextIn(BaseModel):
 
 def build_router(
     settings: Settings, hub: EventHub, pipeline: Pipeline, profiles: ProfileManager,
-    speech: SpeechControl, ocr_source: OcrSource, monitor: StateMonitor,
+    speech: SpeechControl, watch: WatchSwitch, monitor: StateMonitor,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -60,7 +60,7 @@ def build_router(
                 "configured": bool(settings.translator_model or settings.translator_provider),
             },
             "profile": {"id": active.id, "name": active.name, "startup_error": profiles.startup_error},
-            "watch": ocr_source.status(),
+            "watch": watch.status(),
             "speech": {"waiting": speech.router.waiting},
         }
 
