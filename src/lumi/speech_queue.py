@@ -70,8 +70,10 @@ class SpeechQueue:
         self._on_status = on_status
         self._on_skipped = on_skipped
         self._ducker = ducker or NullDucker()
-        self._lines: queue.Queue[str | None] = queue.Queue()
-        self._ready: queue.Queue[tuple[str, np.ndarray] | None] = queue.Queue(maxsize=1)
+        # Each line carries the generation it was queued in; ``clear`` starts a new one.
+        self._lines: queue.Queue[tuple[int, str] | None] = queue.Queue()
+        self._ready: queue.Queue[tuple[int, str, np.ndarray | None, int] | None] = queue.Queue(maxsize=1)
+        self._generation = 0
         self._lock = threading.Lock()
         self._pending = 0  # lines enqueued whose playback has not started yet
         self._playing = False
@@ -96,7 +98,12 @@ class SpeechQueue:
     def enqueue(self, text: str) -> None:
         with self._lock:
             self._pending += 1
-        self._lines.put(text)
+            self._lines.put((self._generation, text))
+
+    def clear(self) -> None:
+        """Drop the waiting lines without reporting them; the line being played is finished."""
+        with self._lock:
+            self._generation += 1
 
     @property
     def waiting(self) -> int:
@@ -105,10 +112,14 @@ class SpeechQueue:
 
     def _synth_loop(self) -> None:
         while True:
-            text = self._lines.get()
-            if text is None:
+            item = self._lines.get()
+            if item is None:
                 self._ready.put(None)
                 return
+            generation, text = item
+            if generation != self._generation:
+                self._ready.put((generation, text, None, 0))  # dropped: the play thread settles the count
+                continue
             if self._stopping.is_set():
                 self._skip(text, STOPPED)
                 continue
@@ -120,7 +131,8 @@ class SpeechQueue:
                 logger.warning("Speech synthesis failed", exc_info=True)
                 self._skip(text, str(exc))
                 continue
-            self._ready.put((text, audio, int(self._synth.sample_rate)))  # read now: a fallback engine may change it
+            rate = int(self._synth.sample_rate)  # read now: a fallback engine may change it
+            self._ready.put((generation, text, audio, rate))
 
     def _play_loop(self) -> None:
         lowered = False  # the other programs are turned down
@@ -130,7 +142,17 @@ class SpeechQueue:
                 if lowered:  # stopped with lines still waiting: the queue never became idle
                     self._ducker.release()
                 return
-            text, audio, rate = item
+            generation, text, audio, rate = item
+            if generation != self._generation:
+                with self._lock:
+                    self._pending -= 1
+                    idle = self._pending == 0
+                if idle:
+                    if lowered:
+                        self._ducker.release()
+                        lowered = False
+                    self._on_status(SpeechStatus("idle", 0, 1.0))
+                continue
             if self._stopping.is_set():
                 self._skip(text, STOPPED)
                 continue

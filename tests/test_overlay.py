@@ -189,3 +189,13 @@ def test_a_tall_subtitle_for_a_region_near_the_top_stays_next_to_it(tmp_path):
     overlay.step(1.0)
     (width, height), x, y = window.shown[-1]
     assert y == 120 + EDGE_GAP and height < 700  # right under the region, not pushed to the screen bottom
+
+
+def test_clearing_takes_every_line_off_the_screen(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay.show("Sub", "Xin chào", spoken=True)
+    overlay.step(0.0)
+    assert window.shown
+    overlay.clear()
+    assert overlay.step(0.1) is None
+    assert window.hidden

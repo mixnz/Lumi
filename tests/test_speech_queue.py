@@ -250,3 +250,24 @@ def test_stop_with_lines_still_waiting_gives_the_other_programs_their_volume_bac
     log = []
     _stop_while_the_first_line_plays(ducker=RecordingDucker(log))
     assert log[-1] == "release"
+
+
+def test_clearing_drops_the_waiting_lines_but_finishes_the_playing_one():
+    log, skipped, statuses = [], [], []
+    player = FakePlayer(hold=["line1"])
+    q = SpeechQueue(
+        TaggedSynth(), player, "v", 0.1, 1.5,
+        on_status=statuses.append, on_skipped=lambda text, error: skipped.append(text), ducker=RecordingDucker(log),
+    )
+    q.start()
+    for n in (1, 2, 3):
+        q.enqueue(f"line{n}")
+    assert wait_until(lambda: ("start", "line1") in player.events)
+    q.clear()
+    player.gates["line1"].set()
+    assert wait_until(lambda: q.waiting == 0 and log[-1] == "release")
+    assert statuses[-1].state == "idle" and skipped == []  # dropped on purpose, nothing failed
+    q.enqueue("line4")
+    assert wait_until(lambda: ("end", "line4") in player.events)
+    q.stop()
+    assert [text for kind, text in player.events if kind == "start"] == ["line1", "line4"]

@@ -69,6 +69,10 @@ class SubtitleOverlay:
     def speech_failed(self, text: str) -> None:
         self._post(("failed", text.strip(), 0.0))
 
+    def clear(self) -> None:
+        """Take every line off the screen (another profile: its regions are not these)."""
+        self._post(("clear",))
+
     def _post(self, item: tuple) -> None:
         if self._config.get().enabled:
             self._inbox.put(item)
@@ -136,6 +140,8 @@ class SubtitleOverlay:
             self._model.speech_finished(item[1], now)
         elif kind == "failed":
             self._model.speech_failed(item[1], now)
+        elif kind == "clear":
+            self._model.clear()
 
     def _drain(self) -> None:
         while not self._inbox.empty():

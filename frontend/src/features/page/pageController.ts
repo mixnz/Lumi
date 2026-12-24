@@ -48,6 +48,7 @@ export async function loadProfiles(): Promise<void> {
 }
 
 export async function switchProfile(id: string): Promise<void> {
+  sendNote(""); // what was said about the last action is out of date
   await capture.stopRun(); // another game or app: its own source is chosen below
   try {
     await api(`/api/profiles/${id}/activate`, { method: "POST", body: {} });

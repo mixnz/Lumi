@@ -85,6 +85,7 @@ class EngineHost:
     def _run(self, profile: str) -> None:
         try:
             synthesizer = self._factory(profile)
+            self._on_ready(synthesizer, profile)  # "ready" means lines can be spoken
         except Exception as exc:
             logger.exception("Loading the %s engine failed", profile)
             with self._lock:
@@ -93,5 +94,4 @@ class EngineHost:
             return
         with self._lock:
             self._state = "ready"
-        self._on_ready(synthesizer, profile)
         self._on_change(self.status())

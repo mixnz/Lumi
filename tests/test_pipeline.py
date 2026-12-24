@@ -1,3 +1,4 @@
+import threading
 import time
 
 from lumi.events import SubtitleEvent
@@ -146,3 +147,27 @@ def test_submitted_lines_carry_speak_and_source_to_the_worker():
     finally:
         p.stop()
     assert events[0].source == "Chat" and events[0].spoken is False
+
+
+def test_clearing_drops_queued_lines_and_the_one_being_translated():
+    started, release = threading.Event(), threading.Event()
+
+    class Slow(FakeTranslator):
+        def translate(self, text, recent):
+            if text == "Old one.":
+                started.set()
+                release.wait(3)
+            return super().translate(text, recent)
+
+    p, translator, speech, events = make(Slow())
+    p.start()
+    p.submit("Old one.")
+    p.submit("Old two.")
+    assert started.wait(3)
+    p.clear()
+    p.submit("New.")
+    release.set()
+    p.stop()
+    assert [e.english for e in events] == ["New."]
+    assert speech.lines == ["VI(New.)"]
+    assert [text for text, _ in translator.calls] == ["Old one.", "New."]

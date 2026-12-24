@@ -1,3 +1,4 @@
+import threading
 import time
 
 import numpy as np
@@ -212,3 +213,31 @@ def test_a_vietnamese_profile_is_read_without_translating(env):
     client.post("/api/capture", json={"source_id": "monitor:1"})
     (event,) = subtitles(client, 1, lambda: client.post("/api/watch"))
     assert event["vietnamese"] == event["english"] and not translator.texts
+
+
+def test_switching_profiles_drops_the_lines_still_waiting_from_the_old_one(env):
+    client, translator, *_ = env
+    started, release = threading.Event(), threading.Event()
+    translate = translator.translate
+
+    def slow(text, recent):
+        if text == "Ask one.":
+            started.set()
+            release.wait(3)
+        return translate(text, recent)
+
+    translator.translate = slow
+    first = client.get("/api/profiles").json()["active"]
+    other = client.post("/api/profiles", json={"name": "Other"}).json()["id"]
+
+    def action():
+        client.post("/api/text", json={"text": "Ask one."})
+        client.post("/api/text", json={"text": "Ask two."})
+        assert started.wait(3)
+        client.post(f"/api/profiles/{first}/activate")  # already active: nothing is dropped
+        client.post(f"/api/profiles/{other}/activate")
+        release.set()
+        client.post("/api/text", json={"text": "Ask three."})
+
+    assert [e["english"] for e in subtitles(client, 1, action)] == ["Ask three."]
+    assert "Ask two." not in translator.texts

@@ -26,6 +26,8 @@ deleted; deleting the active one activates another. A damaged file is skipped in
 ## Apply and reject
 Saving or activating the active profile first builds its translator (a provider without a key
 is an error); on any error nothing is saved or switched and the API answers 400.
+When another profile becomes active, the lines still waiting to be translated or spoken and the lines on the
+overlay are dropped. Saving the active profile keeps them.
 
 ## Not yet
 Choosing the profile from the running app or window; a voice and speech speed per profile.

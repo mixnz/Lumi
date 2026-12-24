@@ -134,7 +134,13 @@ def create_app(
         current = hotkey_config.get()
         return hotkeys.apply({"cycle": current.cycle, "scan": current.scan})
 
-    profiles = ProfileManager(ProfileStore(settings.data_dir), apply_profile)
+    def drop_waiting_lines() -> None:
+        """Another profile: what the old one still had to say is out of date."""
+        pipeline.clear()  # first, so nothing reaches the speech queue after it was emptied
+        speech.router.clear()
+        overlay.clear()
+
+    profiles = ProfileManager(ProfileStore(settings.data_dir), apply_profile, on_switch=drop_waiting_lines)
 
     def refresh_translators() -> str | None:
         """After the engine settings changed: rebuild translators and re-apply the profile."""

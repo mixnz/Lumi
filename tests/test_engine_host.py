@@ -74,3 +74,16 @@ def test_failing_unload_does_not_leave_the_host_stuck_loading():
     host2.load("cpu")  # a host with a healthy unload can load again
     host2.join()
     assert host2.status()["state"] == "ready"
+
+
+def test_an_engine_that_cannot_be_put_to_use_is_reported_as_failed():
+    def on_ready(synth, profile):
+        raise RuntimeError("no voices")
+
+    changes = []
+    host = EngineHost(lambda p: object(), on_ready=on_ready, on_change=lambda status: changes.append(status["state"]))
+    host.load("cpu")
+    host.join()
+    status = host.status()
+    assert status["state"] == "failed" and "no voices" in status["error"]
+    assert changes == ["loading", "failed"]

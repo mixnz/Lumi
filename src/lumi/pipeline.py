@@ -40,7 +40,9 @@ class Pipeline:
         self._glossary = dict(glossary)
         self._never_translate = list(never_translate or [])
         self._recent: deque[tuple[str, str]] = deque(maxlen=context_lines)
-        self._inbox: queue.Queue[tuple[str, bool, str | None] | None] = queue.Queue()
+        self._inbox: queue.Queue[tuple[str, bool, str | None, int] | None] = queue.Queue()
+        self._generation = 0  # ``clear`` starts a new one: lines of an older one are dropped
+        self._output = threading.Lock()  # a line is never half out when ``clear`` returns
         self._thread: threading.Thread | None = None
 
     def configure(
@@ -58,28 +60,40 @@ class Pipeline:
         self._recent = deque(maxlen=context_lines)
         self._translate = translate
 
-    def process(self, text: str, speak: bool = True, source: str | None = None) -> None:
+    def clear(self) -> None:
+        """Drop the lines still waiting and the one being translated (another profile, another game)."""
+        with self._output:
+            self._generation += 1
+
+    def process(self, text: str, speak: bool = True, source: str | None = None, generation: int | None = None) -> None:
         """Translate ``text`` now (blocking), publish the subtitle, then queue the speech."""
+        if generation is None:
+            generation = self._generation
         english = text.strip()
-        if not english:
+        if not english or generation != self._generation:
             return
         if not self._translate:  # already Vietnamese: show and speak it as read
-            self._publish(SubtitleEvent(english, english, spoken=speak, error=None, source=source))
-            if speak:
-                self._speech.enqueue(english)
+            self._emit(generation, SubtitleEvent(english, english, spoken=speak, error=None, source=source))
             return
+        recent = self._recent
         try:
             vietnamese = translate_keeping(
-                self._translator, english, self._never_translate, self._glossary, list(self._recent)
+                self._translator, english, self._never_translate, self._glossary, list(recent)
             )
         except TranslationError as exc:
             logger.warning("Translation failed: %s", exc)
-            self._publish(SubtitleEvent(english, "", spoken=False, error=str(exc), source=source))
+            self._emit(generation, SubtitleEvent(english, "", spoken=False, error=str(exc), source=source))
             return
-        self._recent.append((english, vietnamese))
-        self._publish(SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source))
-        if speak:
-            self._speech.enqueue(vietnamese)
+        recent.append((english, vietnamese))
+        self._emit(generation, SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source))
+
+    def _emit(self, generation: int, event: SubtitleEvent) -> None:
+        with self._output:
+            if generation != self._generation:
+                return
+            self._publish(event)
+            if event.spoken:
+                self._speech.enqueue(event.vietnamese)
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="lumi-pipeline", daemon=True)
@@ -92,7 +106,7 @@ class Pipeline:
 
     def submit(self, text: str, speak: bool = True, source: str | None = None) -> None:
         """Queue ``text`` for the worker thread (returns at once)."""
-        self._inbox.put((text, speak, source))
+        self._inbox.put((text, speak, source, self._generation))
 
     def _run(self) -> None:
         while True:

@@ -219,9 +219,13 @@ class ProfileManager:
     the change is then rejected and nothing is saved or switched.
     """
 
-    def __init__(self, store: ProfileStore, apply: Callable[[Profile], None]) -> None:
+    def __init__(
+        self, store: ProfileStore, apply: Callable[[Profile], None], on_switch: Callable[[], None] = lambda: None
+    ) -> None:
+        """``on_switch()`` runs when another profile becomes the active one (not when it is only applied again)."""
         self._store = store
         self._apply = apply
+        self._on_switch = on_switch
         self.startup_error: str | None = None
         active = self.active()
         try:
@@ -248,8 +252,11 @@ class ProfileManager:
 
     def activate(self, profile_id: str) -> Profile:
         profile = self._store.get(profile_id)
+        switching = profile_id != self._store.active_id()
         self._apply(profile)
         self._store.set_active(profile_id)
+        if switching:
+            self._on_switch()
         return profile
 
     def update(self, profile_id: str, data: object) -> Profile:
@@ -264,6 +271,7 @@ class ProfileManager:
         was_active = profile_id == self.active().id
         self._store.delete(profile_id)
         if was_active:
+            self._on_switch()  # the store already points at another profile
             self.activate(self._store.list()[0].id)
 
 

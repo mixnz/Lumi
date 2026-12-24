@@ -19,16 +19,18 @@ export function ProfileHead() {
   const [name, setName] = useState("Profile");
   const sub = usePageState("sub");
   const [message, show] = useMessage();
+  // Kept apart from the notes: reading the profile again must not wipe what an action has just said.
+  const [warning, setWarning] = useState("");
 
   const load = useCallback(async () => {
     try {
       const [profile, status] = await Promise.all([api<Profile>("/api/profile"), api<StatusResponse & { profile?: { startup_error?: string } }>("/api/status")]);
       setName(profile.name);
-      show(status.profile?.startup_error ? "Profile này chưa dùng được nhà cung cấp đã chọn: " + status.profile.startup_error : "");
+      setWarning(status.profile?.startup_error ? "Profile này chưa dùng được nhà cung cấp đã chọn: " + status.profile.startup_error : "");
     } catch {
       // the page loads again on the next change
     }
-  }, [show]);
+  }, []);
 
   const version = usePageState("profileVersion");
   useEffect(() => {
@@ -49,6 +51,11 @@ export function ProfileHead() {
           </button>
         ))}
       </nav>
+      {warning && (
+        <p className="message" role="alert">
+          {warning}
+        </p>
+      )}
       <Message message={message} />
     </div>
   );

@@ -9,6 +9,8 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
 - Two threads: one synthesizes the next line while the other plays the current one (one line
   of lookahead, no gap between lines).
 - A line in progress is never interrupted; `AudioPlayer.play` has no cancel.
+- `clear()` (another profile became active) drops the waiting lines without reporting them; the line being
+  played is finished.
 - `stop()` (engine switch, shutdown) finishes the line being played and reports the waiting ones through
   `on_skipped`. `SoundDevicePlayer` plays one line at a time, so an old queue and a new one cannot overlap.
 - `speed_for_waiting(waiting, step, cap)`: 0 or 1 waiting -> 1.0; each further waiting line
@@ -38,7 +40,7 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
   downloads only its own files. To upgrade, change the hash and run `pytest -m slow`.
 - `EngineHost`: loads an engine in a background thread, states `none|loading|ready|failed`,
   keeps the error on failure and keeps serving. Loading another engine first unloads the
-  old speech queue.
+  old speech queue. `ready` means lines can be spoken: a failure while the new queue is set up is `failed`.
 - Slow tests: `tests/test_tts_integration.py` (`pytest -m slow`; `LUMI_TEST_ENGINE=gpu|cpu|cpu-light`).
 
 ## Not brought in yet (add only when a milestone needs it)

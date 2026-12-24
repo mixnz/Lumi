@@ -40,6 +40,13 @@ class SpeechRouter:
         if queue is not None:
             queue.stop()
 
+    def clear(self) -> None:
+        """Drop the lines still waiting to be spoken."""
+        with self._lock:
+            queue = self._queue
+        if queue is not None:
+            queue.clear()
+
     def enqueue(self, text: str) -> None:
         with self._lock:
             queue = self._queue
