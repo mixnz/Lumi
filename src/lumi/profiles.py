@@ -11,7 +11,7 @@ from pathlib import Path
 from lumi.translate.glossary import GlossaryError, validate_glossary
 from lumi.languages import DEFAULT_LANGUAGE, LANGUAGES
 from lumi.translate.providers import PRESETS
-from lumi.regions import Region, RegionError, regions_from_data
+from lumi.screen.regions import Region, RegionError, regions_from_data
 
 MAX_NAME_CHARS = 40
 MAX_SOURCE_CHARS = 300

@@ -5,11 +5,11 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException, Response
 from pydantic import BaseModel
 
-from lumi.capture.grabber import CaptureError
-from lumi.capture_service import CaptureService, NoFrameError
+from lumi.screen.grabber import CaptureError
+from lumi.screen.capture_service import CaptureService, NoFrameError
 from lumi.ocr.engines import OcrUnavailableError
-from lumi.ocr_source import OcrSource
-from lumi.regions import RegionError, regions_from_data
+from lumi.screen.ocr_source import OcrSource
+from lumi.screen.regions import RegionError, regions_from_data
 
 
 class SourceIn(BaseModel):

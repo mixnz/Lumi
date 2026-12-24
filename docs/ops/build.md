@@ -19,7 +19,7 @@ One small zip with one folder. No installer: unzip anywhere and run `Lumi.exe`.
 - Contents: the app, the page, screen capture, the line locator, Windows OCR, translation by
   API. About 35 MB zipped. OpenCV is not shipped: the image operations OCR needs are in
   `ocr/image/imaging.py` (NumPy), and `windows-capture`, which imports OpenCV only to save images, gets an
-  empty stand-in module (`capture/grabber.py`).
+  empty stand-in module (`screen/grabber.py`).
 
 ## Optional components (`src/lumi/components.py`)
 Heavy parts are not in the zip. The page section "Thành phần tải thêm" lists them with size and

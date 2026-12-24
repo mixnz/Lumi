@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.regions import (
+from lumi.screen.regions import (
     MAX_REGIONS,
     Region,
     RegionError,

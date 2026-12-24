@@ -139,7 +139,7 @@ def source_screen_area(source_id: str) -> tuple[int, int, int, int] | None:
 
     A monitor is the whole monitor; a window is its content area. ``None`` if it is gone.
     """
-    from lumi.capture.sources import parse_source_id
+    from lumi.screen.sources import parse_source_id
 
     kind, number = parse_source_id(source_id)
     if kind == "monitor":

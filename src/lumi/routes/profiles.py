@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from lumi.languages import LANGUAGES
 from lumi.profiles import Profile, ProfileError, ProfileManager
-from lumi.regions import RegionError, regions_from_data
+from lumi.screen.regions import RegionError, regions_from_data
 
 
 class ProfileCreate(BaseModel):

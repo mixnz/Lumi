@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.capture.geometry import ClientCrop, client_crop
+from lumi.screen.geometry import ClientCrop, client_crop
 
 
 def test_matches_the_measured_window_with_a_title_bar():

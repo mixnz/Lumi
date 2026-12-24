@@ -14,7 +14,7 @@ from lumi.ocr.readings.hold import LineHold
 from lumi.ocr.readings.read_log import READS
 from lumi.ocr.readings.reader import read_region, reading_area
 from lumi.ocr.image.tracker import RegionTracker
-from lumi.regions import Region, crop_box
+from lumi.screen.regions import Region, crop_box
 
 logger = logging.getLogger(__name__)
 

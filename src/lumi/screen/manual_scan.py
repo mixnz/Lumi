@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from lumi.hotkeys import HotkeyConfig
 from lumi.overlay.overlay_marker import SELECTED_SECONDS, RegionMarker
-from lumi.regions import Region
+from lumi.screen.regions import Region
 
 logger = logging.getLogger(__name__)
 

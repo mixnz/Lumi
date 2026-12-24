@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from lumi.capture.grabber import CaptureError, ImageFileGrabber
-from lumi.capture.sources import SourceInfo, parse_source_id
+from lumi.screen.grabber import CaptureError, ImageFileGrabber
+from lumi.screen.sources import SourceInfo, parse_source_id
 
 
 @pytest.mark.parametrize(
@@ -47,7 +47,7 @@ def test_image_file_grabber_rejects_unknown_sources(tmp_path):
 def test_a_bad_frame_does_not_break_the_grabber():
     from types import SimpleNamespace
 
-    from lumi.capture.grabber import WindowsGrabber
+    from lumi.screen.grabber import WindowsGrabber
 
     grabber = WindowsGrabber()
     grabber._store(grabber._generation, "monitor", 1, SimpleNamespace(frame_buffer=None))  # must not raise

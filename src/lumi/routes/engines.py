@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from lumi.capture_service import CaptureService
+from lumi.screen.capture_service import CaptureService
 from lumi.components import ComponentError, ComponentManager
 from lumi.translate.engine_config import EngineConfigError, EngineConfigStore
 from lumi.translate.local_llm import LocalLlm, LocalLlmError

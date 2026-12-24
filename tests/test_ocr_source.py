@@ -1,12 +1,12 @@
 import numpy as np
 import pytest
 
-from lumi.capture.grabber import Frame
+from lumi.screen.grabber import Frame
 from lumi.ocr.base import OcrReading
 from lumi.ocr.readings.consensus import Deduper
 from lumi.ocr.engines import OcrUnavailableError
-from lumi.ocr_source import OcrSource
-from lumi.regions import Region
+from lumi.screen.ocr_source import OcrSource
+from lumi.screen.regions import Region
 
 
 class Grabber:

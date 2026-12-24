@@ -34,7 +34,7 @@ def parse_source_id(source_id: str) -> tuple[str, int]:
 
 class WindowsSourceLister:
     def list_sources(self) -> list[SourceInfo]:
-        from lumi.capture import win32
+        from lumi.screen import win32
 
         win32.ensure_dpi_aware()
         sources = [

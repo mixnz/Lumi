@@ -10,9 +10,9 @@ from typing import Any
 from fastapi import FastAPI
 
 from lumi.speech.audio_config import DuckConfig
-from lumi.capture.grabber import WindowsGrabber
-from lumi.capture.sources import WindowsSourceLister
-from lumi.capture_service import CaptureService
+from lumi.screen.grabber import WindowsGrabber
+from lumi.screen.sources import WindowsSourceLister
+from lumi.screen.capture_service import CaptureService
 from lumi.components import ComponentManager
 from lumi.config import Settings
 from lumi.developer import DeveloperConfig, overlay_rows
@@ -23,10 +23,10 @@ from lumi.hotkeys import HotkeyConfig
 from lumi.hub import EventHub
 from lumi.languages import get_language
 from lumi.translate.local_llm import LocalLlm
-from lumi.manual_scan import ManualScan
+from lumi.screen.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
 from lumi.ocr.readings.read_log import write_reads_to
-from lumi.ocr_source import OcrSource
+from lumi.screen.ocr_source import OcrSource
 from lumi.overlay.overlay import SubtitleOverlay
 from lumi.overlay.overlay_config import OverlayConfig
 from lumi.overlay.overlay_marker import RegionMarker
@@ -59,7 +59,7 @@ def _real_hotkeys(on_hotkey):
 
 
 def _real_overlay_window():
-    from lumi.capture.win32 import ensure_dpi_aware
+    from lumi.screen.win32 import ensure_dpi_aware
     from lumi.overlay.overlay_window import LayeredWindow
 
     ensure_dpi_aware()

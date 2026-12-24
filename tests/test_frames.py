@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from lumi.capture.grabber import Frame, WindowsGrabber
+from lumi.screen.grabber import Frame, WindowsGrabber
 from lumi.ocr.readings.reader import read_region, reading_area
 from lumi.ocr.image.tracker import signature
 

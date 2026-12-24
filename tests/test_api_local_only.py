@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import ConfigError, Settings
-from lumi.capture.grabber import ImageFileGrabber
-from lumi.capture_service import CaptureService
+from lumi.screen.grabber import ImageFileGrabber
+from lumi.screen.capture_service import CaptureService
 from lumi.ocr.engines import EngineRegistry
 
 

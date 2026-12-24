@@ -6,12 +6,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from lumi.api import create_app
-from lumi.capture.grabber import ImageFileGrabber
-from lumi.capture.sources import SourceInfo
-from lumi.capture_service import CaptureService
+from lumi.screen.grabber import ImageFileGrabber
+from lumi.screen.sources import SourceInfo
+from lumi.screen.capture_service import CaptureService
 from lumi.config import Settings
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
-from lumi.regions import Region
+from lumi.screen.regions import Region
 
 
 class FakeLister:

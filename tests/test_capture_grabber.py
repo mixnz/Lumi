@@ -6,14 +6,14 @@ import types
 import numpy as np
 import pytest
 
-from lumi.capture.grabber import Frame, WindowsGrabber
+from lumi.screen.grabber import Frame, WindowsGrabber
 
 
 def test_opencv_stand_in_is_installed_only_when_opencv_is_missing(monkeypatch):
     import importlib.util
     import sys
 
-    from lumi.capture import grabber
+    from lumi.screen import grabber
 
     monkeypatch.delitem(sys.modules, "cv2", raising=False)
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
@@ -42,7 +42,7 @@ class _FakeCapture:
 
 @pytest.fixture
 def fake_capture(monkeypatch):
-    from lumi.capture import win32
+    from lumi.screen import win32
 
     _FakeCapture.made = []
     monkeypatch.setitem(sys.modules, "windows_capture", types.SimpleNamespace(WindowsCapture=_FakeCapture))

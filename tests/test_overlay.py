@@ -143,10 +143,10 @@ def test_overlay_settings_api(tmp_path):
 
 
 def test_the_capture_service_turns_a_region_into_screen_pixels():
-    from lumi.capture.grabber import ImageFileGrabber
-    from lumi.capture_service import CaptureService
+    from lumi.screen.grabber import ImageFileGrabber
+    from lumi.screen.capture_service import CaptureService
     from lumi.ocr.engines import EngineRegistry
-    from lumi.regions import Region
+    from lumi.screen.regions import Region
 
     grabber = ImageFileGrabber({"monitor:1": __import__("pathlib").Path("x.png")})
     grabber._source_id = "monitor:1"

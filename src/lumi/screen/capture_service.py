@@ -6,11 +6,11 @@ from collections.abc import Callable
 
 from PIL import Image
 
-from lumi.capture.grabber import CaptureError, Frame, FrameGrabber
-from lumi.capture.sources import SourceInfo, SourceLister
+from lumi.screen.grabber import CaptureError, Frame, FrameGrabber
+from lumi.screen.sources import SourceInfo, SourceLister
 from lumi.languages import get_language
 from lumi.ocr.engines import EngineRegistry
-from lumi.regions import Region, crop_box, validate_regions
+from lumi.screen.regions import Region, crop_box, validate_regions
 
 PREVIEW_MAX_WIDTH = 1280
 PREVIEW_QUALITY = 80
@@ -126,7 +126,7 @@ class CaptureService:
         if region is None or source is None:
             return None
         if area_of is None:
-            from lumi.capture.win32 import source_screen_area as area_of
+            from lumi.screen.win32 import source_screen_area as area_of
         area = area_of(source)
         if area is None:
             return None

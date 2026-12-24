@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from lumi import __version__
 from lumi.config import ENGINE_CHOICES, Settings
 from lumi.hub import EventHub
-from lumi.ocr_source import OcrSource
+from lumi.screen.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
 from lumi.profiles import ProfileManager
 from lumi.routes.guards import may_control

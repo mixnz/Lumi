@@ -5,8 +5,8 @@ import time
 
 import pytest
 
-from lumi.capture.grabber import CaptureError, WindowsGrabber
-from lumi.capture.sources import WindowsSourceLister
+from lumi.screen.grabber import CaptureError, WindowsGrabber
+from lumi.screen.sources import WindowsSourceLister
 
 pytestmark = [pytest.mark.slow, pytest.mark.skipif(sys.platform != "win32", reason="Windows only")]
 

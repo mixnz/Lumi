@@ -5,7 +5,7 @@ from lumi.ocr.engines import EngineRegistry, OcrUnavailableError, RapidOcr
 from lumi.pipeline import Pipeline
 from lumi.profiles import ProfileError, profile_from_data
 from tests.test_ocr_source import SUB, Engine, Grabber, Registry, _settle
-from lumi.ocr_source import OcrSource
+from lumi.screen.ocr_source import OcrSource
 
 
 def test_only_english_and_vietnamese_are_offered_and_only_english_is_translated():

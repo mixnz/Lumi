@@ -7,7 +7,7 @@ from lumi.config import Settings
 from lumi.developer import DeveloperConfig, overlay_rows
 from lumi.events import ReadingInfo, SubtitleEvent
 from lumi.ocr.readings.read_log import READS
-from lumi.ocr_source import OcrSource
+from lumi.screen.ocr_source import OcrSource
 from lumi.overlay.overlay_model import OverlayModel
 from lumi.overlay.overlay_render import LineRenderer, Style
 from lumi.pipeline import Pipeline

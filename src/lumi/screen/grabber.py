@@ -11,7 +11,7 @@ from typing import Protocol
 
 import numpy as np
 
-from lumi.capture.sources import parse_source_id
+from lumi.screen.sources import parse_source_id
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +138,7 @@ class WindowsGrabber:
         self._generation = 0  # tells the events of the current capture from those of an earlier one
 
     def start(self, source_id: str) -> None:
-        from lumi.capture import win32
+        from lumi.screen import win32
 
         _stub_opencv_if_missing()
         try:
@@ -201,8 +201,8 @@ class WindowsGrabber:
             logger.warning("Could not read a captured frame", exc_info=True)
 
     def _store_frame(self, generation: int, kind: str, number: int, frame) -> None:
-        from lumi.capture import win32
-        from lumi.capture.geometry import client_crop
+        from lumi.screen import win32
+        from lumi.screen.geometry import client_crop
 
         buffer = frame.frame_buffer  # (H, W, 4) BGRA, reused by the library after this call
         top, left, height, width = 0, 0, buffer.shape[0], buffer.shape[1]

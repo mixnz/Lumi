@@ -1,6 +1,6 @@
 # OCR
 
-Status: implemented (`src/lumi/ocr/`, `ocr_source.py`): engines (Windows, RapidOCR, VietOCR), line locator, preprocessing,
+Status: implemented (`src/lumi/ocr/`, `screen/ocr_source.py`): engines (Windows, RapidOCR, VietOCR), line locator, preprocessing,
 consensus, change detection and dedupe. Tests: `tests/test_ocr_*.py`.
 
 ## Interface
