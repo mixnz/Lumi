@@ -13,8 +13,8 @@ const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
 /** The "Vùng đọc" tab: the picture with its regions, the source picker and one card per region. */
 export function RegionEditor() {
   const { regions, selected, live, snapshotBusy, message, engines, ocr } = useCapture();
-  const view = usePageState("view", "view-changed");
-  const sub = usePageState("sub", "sub-changed");
+  const view = usePageState("view");
+  const sub = usePageState("sub");
   const visible = view === "profile" && sub === "regions";
 
   useEffect(() => capture.setVisible(visible), [visible]);

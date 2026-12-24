@@ -1,7 +1,8 @@
-import { resetPageState, setPageState } from "../../lib/pageState";
+import { pageState, resetPageState, setPageState } from "../../lib/pageState";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { loadProfiles } from "../page/pageController";
 import { ProfileSettings } from "./ProfileSettings";
 import { applyDraft, draftFrom } from "./draft";
 
@@ -20,6 +21,9 @@ function mockApi(saved = profile) {
       if (path === "/api/profile") return new Response(JSON.stringify(saved));
       if (path === "/api/profiles") return new Response(JSON.stringify({ languages: [{ code: "en", title: "English" }] }));
       if (path === "/api/engines") return new Response(JSON.stringify({ translators: [{ name: "gemini", configured: true, local: false }], entries: [] }));
+      if (path === "/api/sources") return new Response(JSON.stringify({ sources: [], engines: { windows: true, rapidocr: true } }));
+      if (path === "/api/regions") return new Response("[]");
+      if (path === "/api/capture") return new Response(JSON.stringify({ running: false, frame: null }));
       return new Response("{}");
     }),
   );
@@ -55,19 +59,16 @@ describe("ProfileSettings", () => {
 
   it("saves the edits on top of the freshly read profile and tells the page", async () => {
     const calls = mockApi();
-    const saved = vi.fn();
-    window.addEventListener("lumi:profile-saved", saved);
     render(<ProfileSettings />);
     openTab("glossary");
     const never = (await screen.findByLabelText("Từ không bao giờ dịch")) as HTMLTextAreaElement;
     fireEvent.change(never, { target: { value: "Zorvath\nKel" } });
     await userEvent.setup().click(screen.getByRole("button", { name: "Lưu" }));
-    await waitFor(() => expect(saved).toHaveBeenCalled());
+    await waitFor(() => expect(pageState().profileVersion).toBe(1));
     const put = calls.find((c) => c.key === "PUT /api/profiles/p1");
     expect(put?.body.never_translate).toEqual(["Zorvath", "Kel"]);
     expect(put?.body.regions).toEqual([{ id: "r1" }]);
     expect(screen.getByRole("status").textContent).toBe("Đã lưu.");
-    window.removeEventListener("lumi:profile-saved", saved);
   });
 
   it("warns when a glossary term is also never translated", async () => {
@@ -89,18 +90,18 @@ describe("ProfileSettings", () => {
     expect(calls.some((c) => c.key.startsWith("PUT"))).toBe(false);
   });
 
-  it("asks the page to copy and delete the profile", async () => {
+  it("copies and deletes the profile after asking", async () => {
     mockApi();
-    const heard: string[] = [];
-    const listen = (name: string) => window.addEventListener("lumi:" + name, () => heard.push(name));
-    listen("profile-copy");
-    listen("profile-delete");
+    const prompt = vi.spyOn(window, "prompt").mockReturnValue(null);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await loadProfiles();
     render(<ProfileSettings />);
     openTab("advanced");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Nhân bản" }));
     await user.click(screen.getByRole("button", { name: "Xóa profile" }));
-    expect(heard).toEqual(["profile-copy", "profile-delete"]);
+    expect(prompt).toHaveBeenCalledWith("Tên profile:", "Default (bản sao)");
+    expect(confirm).toHaveBeenCalledWith("Xóa profile “Default”?");
   });
 });
 afterEach(resetPageState);

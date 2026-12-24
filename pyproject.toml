@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "opencv-python-headless", "watchfiles"]
+dev = ["pytest", "ruff", "opencv-python-headless", "watchfiles"]
 build = ["pyinstaller"]
 speed = ["pedalboard"]
 capture = ["windows-capture; sys_platform == 'win32'"]
@@ -49,3 +49,14 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 lumi = ["web/*", "components.json", "ocr/words_en.txt"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B"]  # likely mistakes, not style; formatting is not enforced
+ignore = ["B905", "E741"]  # zip() without strict= is intended; "l" as a name is only style
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Header"]

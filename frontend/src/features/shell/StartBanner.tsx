@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { usePageState } from "../../hooks/usePageState";
 import { api } from "../../lib/api";
-import { announce } from "../../lib/appEvents";
-import type { ComponentItem, Profile, StatusResponse } from "../../lib/types";
+import { useServerState } from "../../lib/serverState";
+import type { Profile } from "../../lib/types";
+import { openProfile, showSettingsView } from "../page/pageController";
+import { useEngine } from "../voice/useEngine";
 import { buildSteps } from "./steps";
 import { useTranslatorCount } from "./useTranslatorCount";
-
-const POLL_MS = 2000;
 
 interface Facts {
   voiceReady: boolean;
@@ -16,37 +16,32 @@ interface Facts {
   regions: number;
 }
 
+/** Voice and components are pushed by the server; the regions are read again when something changed. */
 function useFacts(): Facts | null {
-  const [facts, setFacts] = useState<Facts | null>(null);
+  const { status: engine } = useEngine();
+  const components = useServerState((state) => state?.components);
+  const revision = useServerState((state) => state?.revision);
+  const version = usePageState("profileVersion");
+  const [regions, setRegions] = useState<number | null>(null);
   useEffect(() => {
-    const refresh = async () => {
-      try {
-        const [status, components, profile] = await Promise.all([
-          api<StatusResponse>("/api/status"),
-          api<{ components: ComponentItem[] }>("/api/components"),
-          api<Profile>("/api/profile"),
-        ]);
-        setFacts({
-          voiceReady: status.engine.state === "ready",
-          speechInstalled: !components.components.some((c) => c.id === "speech-cpu" && c.state !== "ready"),
-          regions: Array.isArray(profile.regions) ? profile.regions.length : 0,
-        });
-      } catch {
-        // the next tick tries again
-      }
-    };
-    void refresh();
-    const timer = setInterval(refresh, POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return facts;
+    api<Profile>("/api/profile").then(
+      (profile) => setRegions(Array.isArray(profile.regions) ? profile.regions.length : 0),
+      () => undefined,
+    );
+  }, [revision, version]);
+  if (!components || regions === null) return null;
+  return {
+    voiceReady: engine.state === "ready",
+    speechInstalled: !components.some((c) => c.id === "speech-cpu" && c.state !== "ready"),
+    regions,
+  };
 }
 
 /** The checklist shown until voice, translation and a region are set up. */
 export function StartBanner() {
   const facts = useFacts();
   const translators = useTranslatorCount();
-  const view = usePageState("view", "view-changed");
+  const view = usePageState("view");
   if (!facts || translators === null) return null;
 
   const steps = buildSteps({ ...facts, translators, settingsOpen: view === "settings" });
@@ -62,7 +57,7 @@ export function StartBanner() {
             {!step.done && step.action && (
               <>
                 {" "}
-                <Button onClick={() => (step.action === "open-settings" ? announce("open-settings") : announce("open-profile", { regions: true }))}>{step.actionText}</Button>
+                <Button onClick={() => (step.action === "open-settings" ? showSettingsView() : openProfile({ regions: true }))}>{step.actionText}</Button>
               </>
             )}
           </li>

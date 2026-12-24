@@ -10,8 +10,8 @@ class Fake:
     def __init__(self, answer):
         self.answer, self.calls = answer, []
 
-    def translate(self, text, glossary, recent):
-        self.calls.append((text, dict(glossary)))
+    def translate(self, text, recent):
+        self.calls.append((text,))
         result = self.answer(text)
         if isinstance(result, Exception):
             raise result
@@ -82,7 +82,7 @@ def test_glossary_terms_always_come_out_as_the_configured_wording():
     fake = Fake(lambda t: "Hãy băng qua <keep>Cầu Cũ</keep> nào.")
     out = translate_keeping(fake, "Cross the Old Bridge.", [], {"Old Bridge": "Cầu Cũ"}, [])
     assert out == "Hãy băng qua Cầu Cũ nào."
-    assert fake.calls[0] == ("Cross the <keep>Cầu Cũ</keep>.", {})
+    assert fake.calls[0] == ("Cross the <keep>Cầu Cũ</keep>.",)
 
 
 def test_a_model_that_rewords_a_glossary_term_is_overruled():
@@ -114,6 +114,6 @@ def test_restore_terms_rules():
 
 
 def test_prompt_mentions_keep_tags_only_when_present():
-    with_tags = build_messages("Ask <keep>Lumi</keep>.", {}, [])[0]["content"]
-    without = build_messages("Ask Lumi.", {}, [])[0]["content"]
+    with_tags = build_messages("Ask <keep>Lumi</keep>.", [])[0]["content"]
+    without = build_messages("Ask Lumi.", [])[0]["content"]
     assert "<keep>" in with_tags and "<keep>" not in without

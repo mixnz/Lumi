@@ -1,6 +1,7 @@
 # Overview
 
-Status: design approved 2026-12-23; M0-M3 implemented (capture, OCR source, translate, speech, profiles). Remote backends are next.
+Status: M0-M3 and M6 done (capture, OCR, translate, speech, profiles, React UI); OCR tried on a real game.
+Remote backends are next (the speech server is done).
 
 ## Intent
 While playing a game, the owner sees English dialogue text on screen. The app reads that text from the screen, translates it to Vietnamese, shows the

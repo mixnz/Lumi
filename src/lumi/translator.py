@@ -16,9 +16,7 @@ class TranslationError(RuntimeError):
 
 
 class Translator(Protocol):
-    def translate(
-        self, text: str, glossary: dict[str, str], recent: list[tuple[str, str]]
-    ) -> str:
+    def translate(self, text: str, recent: list[tuple[str, str]]) -> str:
         """Return the Vietnamese translation of ``text``; raise ``TranslationError`` on failure.
 
         ``recent`` holds the latest ``(english, vietnamese)`` pairs, oldest first.
@@ -33,28 +31,13 @@ SYSTEM_PROMPT = (
 )
 
 
-def relevant_glossary(text: str, glossary: dict[str, str]) -> dict[str, str]:
-    """Return the glossary entries whose English term occurs in ``text`` as whole words."""
-    found = {}
-    for term, target in glossary.items():
-        if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, flags=re.IGNORECASE):
-            found[term] = target
-    return found
-
-
-def build_messages(
-    text: str, glossary: dict[str, str], recent: list[tuple[str, str]]
-) -> list[dict[str, str]]:
+def build_messages(text: str, recent: list[tuple[str, str]]) -> list[dict[str, str]]:
     system = SYSTEM_PROMPT
     if "<keep>" in text:
         system += (
             " Text inside <keep>...</keep> is a name or term that must stay exactly as written: "
             "copy it, with its tags, unchanged into the translation; never translate or alter it."
         )
-    terms = relevant_glossary(text, glossary)
-    if terms:
-        lines = "\n".join(f"- {en} -> {vi}" for en, vi in terms.items())
-        system += f"\n\nGlossary (use these translations):\n{lines}"
     if recent:
         lines = "\n".join(f"EN: {en}\nVI: {vi}" for en, vi in recent)
         system += f"\n\nPrevious lines, for consistency of names and pronouns:\n{lines}"
@@ -105,14 +88,12 @@ class OpenAICompatTranslator:
         self._extra_body = dict(extra_body or {})
         self._sleep = sleep
 
-    def translate(
-        self, text: str, glossary: dict[str, str], recent: list[tuple[str, str]]
-    ) -> str:
+    def translate(self, text: str, recent: list[tuple[str, str]]) -> str:
         if not text.strip():
             raise TranslationError("There is no text to translate.")
         payload = {
             "model": self._model,
-            "messages": build_messages(text, glossary, recent),
+            "messages": build_messages(text, recent),
             "temperature": 0.2,
             "stream": False,
             **self._extra_body,

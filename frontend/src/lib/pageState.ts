@@ -1,8 +1,9 @@
 /**
- * What the page controller knows and several parts need: which view and tab are open, and whether the Start
- * button's capture is running. The controller changes it with ``setPageState``, which also sends the matching
- * ``lumi:<event>`` so parts re-read it (``usePageState``); a part that mounts late reads the current value.
+ * What this window itself decides and several parts need: which view and tab are open, whether the Start button's
+ * capture is running, that the active profile was loaded again, and a note about the profile.
  */
+import { createStore } from "./store";
+
 export type View = "profile" | "settings";
 export type Sub = "regions" | "glossary" | "advanced";
 
@@ -15,24 +16,31 @@ export interface PageState {
   view: View;
   sub: Sub;
   capture: CaptureView | null;
+  /** Grows each time the active profile was (re)loaded: parts that show it read it again. */
+  profileVersion: number;
+  /** ``version`` grows with each note, so the same text twice is shown twice; 0 = none yet. */
+  note: { text: string; version: number };
 }
 
-const INITIAL: PageState = { view: "profile", sub: "regions", capture: null };
-let state: PageState = INITIAL;
+const INITIAL: PageState = { view: "profile", sub: "regions", capture: null, profileVersion: 0, note: { text: "", version: 0 } };
+const store = createStore<PageState>(INITIAL);
 
-export function pageState(): PageState {
-  return state;
-}
+export const pageState = store.get;
+export const subscribePageState = store.subscribe;
 
-const EVENTS: { [K in keyof PageState]: string } = { view: "view-changed", sub: "sub-changed", capture: "capture-changed" };
-
-/** Changes one value and tells the parts that watch it (``sub-changed`` carries the new tab as its detail). */
 export function setPageState<K extends keyof PageState>(key: K, value: PageState[K]): void {
-  state = { ...state, [key]: value };
-  window.dispatchEvent(new CustomEvent("lumi:" + EVENTS[key], { detail: value }));
+  store.set({ ...store.get(), [key]: value });
+}
+
+export function profileLoaded(): void {
+  setPageState("profileVersion", pageState().profileVersion + 1);
+}
+
+export function sendNote(text: string): void {
+  setPageState("note", { text, version: pageState().note.version + 1 });
 }
 
 /** For tests. */
 export function resetPageState(): void {
-  state = INITIAL;
+  store.set(INITIAL);
 }

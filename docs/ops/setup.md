@@ -38,6 +38,8 @@ them: `LUMI_TRANSLATOR_PROVIDER`, `LUMI_<NAME>_API_KEY` / `_MODEL` / `_BASE_URL`
 Without a translator model the page warns and lines are shown as translation errors.
 
 ## Tests
+Lint: `.venv\Scripts\python.exe -m ruff check src tests scripts packaging`. CI (`.github/workflows/ci.yml`) runs lint,
+both test suites and the web build on Windows.
 `.venv\Scripts\python.exe -X utf8 -m pytest` (fast, no model). `-m slow` loads the real TTS
 model (`LUMI_TEST_ENGINE=gpu|cpu|cpu-light`, default `cpu-light`), runs both OCR engines on a
 rendered subtitle and captures a real monitor and window.

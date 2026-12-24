@@ -4,7 +4,7 @@ from lumi.languages import LANGUAGES, clean_english, get_language
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError, RapidOcr
 from lumi.pipeline import Pipeline
 from lumi.profiles import ProfileError, profile_from_data
-from tests.test_ocr_source import SUB, Engine, Grabber, Registry, _frame, _settle
+from tests.test_ocr_source import SUB, Engine, Grabber, Registry, _settle
 from lumi.ocr_source import OcrSource
 
 

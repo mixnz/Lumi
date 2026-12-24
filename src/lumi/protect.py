@@ -65,12 +65,12 @@ def translate_keeping(
     parts = find_terms(text, never_translate, glossary)
     kept = [result for result, _ in parts if result is not None]
     if not kept:
-        return translator.translate(text, {}, recent)
+        return translator.translate(text, recent)
     if not any(_HAS_LETTER.search(piece) for result, piece in parts if result is None):
         return "".join(result or piece for result, piece in parts)  # only fixed words and punctuation
 
     marked = "".join(piece if result is None else f"<keep>{result}</keep>" for result, piece in parts)
-    restored = restore_terms(translator.translate(marked, {}, recent), kept)
+    restored = restore_terms(translator.translate(marked, recent), kept)
     if restored is not None:
         return restored
 
@@ -82,5 +82,5 @@ def translate_keeping(
             out.append(piece)
         else:
             lead, trail = piece[: len(piece) - len(piece.lstrip())], piece[len(piece.rstrip()) :]
-            out.append(lead + translator.translate(piece.strip(), {}, recent) + trail)
+            out.append(lead + translator.translate(piece.strip(), recent) + trail)
     return "".join(out)

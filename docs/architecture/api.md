@@ -1,11 +1,12 @@
 # API
 
-Status: implemented. Code: `src/lumi/api.py`, `capture_service.py`, `profiles.py`, `hub.py`, `config.py`.
+Status: implemented. Code: `src/lumi/api.py` (wiring), `routes/` (one module per topic), `translators.py`,
+`speech_control.py`, `request_guard.py`, `capture_service.py`, `profiles.py`, `hub.py`, `config.py`.
 Default bind `127.0.0.1:18765` (see `ops/build.md` for the port rule); there is no login, so keep it on localhost or a trusted network.
 Routes that show or control the owner's screen or setup (`/api/sources`, `/api/capture*`,
 `/api/regions`, `/api/ocr-test`, `/api/engine`, `/api/watch`, `/api/engines*`, changing profiles) answer 403 to any client that is not on the computer running
 Lumi (loopback address), even if the server is bound to the network. `LUMI_ALLOW_REMOTE_CONTROL=1`
-switches this off. The page, `/api/text`, `/api/status`, the glossary, never-translate words and the WebSocket stay open
+switches this off. The page, `/api/text`, `/api/status` and the WebSocket stay open
 to the trusted network, so another device can show the subtitles.
 
 Every request and WebSocket is also checked against other web sites (`request_guard.py`), whatever the client
@@ -20,8 +21,6 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `POST /api/text` `{text}` | queue an English line (1-2000 chars); 202, 400 if empty/too long |
 | `GET /api/status` | engine state, engine profiles, translator settings, speech queue length |
 | `POST /api/engine` `{profile}` | load a speech engine in the background; 400 unknown, 409 busy; once it is ready it is remembered in `data/voice.json` and loaded at the next start (`LUMI_ENGINE` wins when set) |
-| `GET/PUT /api/glossary` | the active profile's glossary (`{term: wording}`, always applied); 400 if invalid |
-| `GET/PUT /api/never-translate` | the active profile's never-translate words (list of text); 400 if invalid |
 | `GET /api/profiles` | `{active, profiles: [{id, name}]}` |
 | `GET /api/profile`, `GET /api/profiles/{id}` | the active / a profile in full (`modules/profiles.md`); 404 unknown |
 | `POST /api/profiles` `{name, copy_from?}` | create (optionally copy); 201; 400 bad or duplicate name |
@@ -51,7 +50,12 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `POST /api/ocr-test` `{region}` | read one region (saved or not) from the latest frame: `{text, ms, box}`; 400 bad region, 409 no frame yet, 503 engine unavailable |
 
 ## WebSocket `/ws`
-Server -> client JSON events. The first message is the current `engine` state.
+Server -> client JSON events. The first message is the current `engine` state, the second the current `state`.
+`state` goes only to clients that may use the guarded routes (see above).
+- `state`: `{watch: {watching, error}, capture: {running, source_id, frame: {width, height} | null},
+  local_models: [{id, state, error}], components: [{id, state}], revision}`. Sent on connect, then only when it
+  changed (checked every second and right after a request that changed something). `revision` changes after every
+  successful request other than GET and after a restart: the page reads settings again when it does.
 - `engine`: `{state, profile, error}` (`none|loading|ready|failed`)
 - `subtitle`: `{english, vietnamese, spoken, error, source}` (`source` = region name or null); on translator failure `vietnamese` is
   empty, `spoken` false and `error` set (the page shows the error and the English line)

@@ -69,7 +69,7 @@ class _Fake:
     def __init__(self, result):
         self.result, self.calls = result, 0
 
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         self.calls += 1
         if isinstance(self.result, Exception):
             raise self.result
@@ -79,7 +79,7 @@ class _Fake:
 def test_failover_uses_the_next_translator_after_a_failure():
     bad, good = _Fake(TranslationError("down")), _Fake("Xin chào.")
     chain = FailoverTranslator([bad, good])
-    assert chain.translate("Hi", {}, []) == "Xin chào."
+    assert chain.translate("Hi", []) == "Xin chào."
     assert (bad.calls, good.calls) == (1, 1)
 
 
@@ -87,18 +87,18 @@ def test_failover_skips_a_failed_translator_for_a_cool_down():
     clock = [0.0]
     bad, good = _Fake(TranslationError("down")), _Fake("ok")
     chain = FailoverTranslator([bad, good], cool_down=30.0, clock=lambda: clock[0])
-    chain.translate("a", {}, [])
-    chain.translate("b", {}, [])
+    chain.translate("a", [])
+    chain.translate("b", [])
     assert bad.calls == 1  # skipped while cooling down
     clock[0] = 31.0
-    chain.translate("c", {}, [])
+    chain.translate("c", [])
     assert bad.calls == 2
 
 
 def test_failover_raises_when_every_translator_fails():
     chain = FailoverTranslator([_Fake(TranslationError("a")), _Fake(TranslationError("b"))])
     with pytest.raises(TranslationError):
-        chain.translate("Hi", {}, [])
+        chain.translate("Hi", [])
 
 
 def test_each_provider_can_have_its_own_address():
@@ -127,7 +127,7 @@ def test_nothing_configured_gives_an_empty_chain_and_a_translator_that_explains(
     translator = build_translator(_settings(), {})
     assert isinstance(translator, UnconfiguredTranslator)
     with pytest.raises(TranslationError, match="Engines"):
-        translator.translate("Hi", {}, [])
+        translator.translate("Hi", [])
 
 
 def test_provider_status_tells_what_is_configured():

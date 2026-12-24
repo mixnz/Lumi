@@ -33,7 +33,7 @@ class RecordingEngine:
 
 
 class FakeTranslator:
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         return text
 
 

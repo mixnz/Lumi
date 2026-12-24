@@ -1,8 +1,9 @@
 import json
+from pathlib import Path
 
 import pytest
 
-from lumi.profiles import Profile, ProfileError, ProfileManager, ProfileStore, profile_from_data
+from lumi.profiles import ProfileError, ProfileManager, ProfileStore, profile_from_data
 
 
 def _data(**over):
@@ -185,3 +186,19 @@ def test_source_is_kept_and_validated():
     for bad in ("file:x", 5, "monitor:" + "x" * 400):
         with pytest.raises(ProfileError):
             profile_from_data({"name": "A", "source": bad}, "0" * 8)
+
+
+def test_finding_the_active_profile_reads_only_that_profile(tmp_path, monkeypatch):
+    store = ProfileStore(tmp_path)
+    wanted = store.create("Game A")
+    store.set_active(wanted.id)
+    read = []
+    original = Path.read_text
+
+    def spy(path, *args, **kwargs):
+        read.append(path.name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", spy)
+    assert store.active_id() == wanted.id
+    assert [n for n in read if n.endswith(".json")] == [f"{wanted.id}.json"]

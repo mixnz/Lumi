@@ -1,8 +1,9 @@
+import hashlib
+
 from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.providers import build_translator
 from lumi.translation_cache import CachedTranslator, TranslationCache, cache_key
 from lumi.translator import TranslationError
 from tests.test_api_engines import Synth
@@ -12,7 +13,7 @@ class Counting:
     def __init__(self, answer="Xin chào."):
         self.calls, self.answer = 0, answer
 
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         self.calls += 1
         return self.answer
 
@@ -25,36 +26,39 @@ class Player:
 def test_a_repeated_line_is_answered_from_the_cache():
     inner, cache = Counting(), TranslationCache(None)
     translator = CachedTranslator(inner, cache, "deepseek", "m1", lambda: True)
-    assert translator.translate("Hello.", {}, []) == translator.translate("Hello.", {}, [("a", "b")]) == "Xin chào."
+    assert translator.translate("Hello.", []) == translator.translate("Hello.", [("a", "b")]) == "Xin chào."
     assert inner.calls == 1 and cache.count() == 1
 
 
 def test_switched_off_neither_reads_nor_writes():
     inner, cache = Counting(), TranslationCache(None)
     translator = CachedTranslator(inner, cache, "deepseek", "m1", lambda: False)
-    translator.translate("Hello.", {}, [])
-    translator.translate("Hello.", {}, [])
+    translator.translate("Hello.", [])
+    translator.translate("Hello.", [])
     assert inner.calls == 2 and cache.count() == 0
 
 
-def test_each_provider_model_and_glossary_match_has_its_own_entry():
-    assert cache_key("a", "m", "Hello", {}) != cache_key("b", "m", "Hello", {})
-    assert cache_key("a", "m1", "Hello", {}) != cache_key("a", "m2", "Hello", {})
-    assert cache_key("a", "m", "Hello", {"hello": "chào"}) != cache_key("a", "m", "Hello", {})
-    assert cache_key("a", "m", "Hello", {"unrelated": "x"}) == cache_key("a", "m", "Hello", {})
+def test_each_provider_and_model_has_its_own_entry():
+    assert cache_key("a", "m", "Hello") != cache_key("b", "m", "Hello")
+    assert cache_key("a", "m1", "Hello") != cache_key("a", "m2", "Hello")
+
+
+def test_the_key_of_a_line_is_stable_so_saved_translations_stay_valid():
+    saved = hashlib.sha256('["a", "m", "Xin", []]'.encode("utf-8")).hexdigest()
+    assert cache_key("a", "m", "Xin") == saved
 
 
 def test_a_failure_and_an_empty_answer_are_not_remembered():
     class Failing:
-        def translate(self, text, glossary, recent):
+        def translate(self, text, recent):
             raise TranslationError("down")
 
     cache = TranslationCache(None)
     try:
-        CachedTranslator(Failing(), cache, "p", "m", lambda: True).translate("Hi", {}, [])
+        CachedTranslator(Failing(), cache, "p", "m", lambda: True).translate("Hi", [])
     except TranslationError:
         pass
-    CachedTranslator(Counting("  "), cache, "p", "m", lambda: True).translate("Hi", {}, [])
+    CachedTranslator(Counting("  "), cache, "p", "m", lambda: True).translate("Hi", [])
     assert cache.count() == 0
 
 

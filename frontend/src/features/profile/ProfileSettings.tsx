@@ -7,7 +7,7 @@ import { useProfileSettings } from "./useProfileSettings";
 
 /** The "Từ điển" and "Nâng cao" tabs of the profile view; the page says which tab is open ("regions" is not ours). */
 export function ProfileSettings() {
-  const sub = usePageState("sub", "sub-changed");
+  const sub = usePageState("sub");
   const [message, show] = useMessage();
   const { draft, setDraft, languages, engines, save } = useProfileSettings(show);
 

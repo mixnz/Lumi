@@ -1,6 +1,6 @@
 import time
 
-from lumi.events import SkippedEvent, SubtitleEvent
+from lumi.events import SubtitleEvent
 from lumi.pipeline import Pipeline
 from lumi.translator import TranslationError
 
@@ -10,8 +10,8 @@ class FakeTranslator:
         self.calls = []
         self.fail_on = set(fail_on)
 
-    def translate(self, text, glossary, recent):
-        self.calls.append((text, dict(glossary), list(recent)))
+    def translate(self, text, recent):
+        self.calls.append((text, list(recent)))
         if text in self.fail_on:
             raise TranslationError("down")
         return f"VI({text})"
@@ -64,22 +64,22 @@ def test_recent_context_is_limited_and_only_holds_successful_lines():
     p, translator, speech, events = make(FakeTranslator(fail_on={"two"}), context_lines=2)
     for text in ("one", "two", "three", "four"):
         p.process(text)
-    assert translator.calls[0][2] == []
-    assert translator.calls[2][2] == [("one", "VI(one)")]  # "two" failed: not in context
-    assert translator.calls[3][2] == [("one", "VI(one)"), ("three", "VI(three)")]
+    assert translator.calls[0][1] == []
+    assert translator.calls[2][1] == [("one", "VI(one)")]  # "two" failed: not in context
+    assert translator.calls[3][1] == [("one", "VI(one)"), ("three", "VI(three)")]
 
 
 def test_zero_context_lines_sends_no_context():
     p, translator, *_ = make(context_lines=0)
     p.process("a")
     p.process("b")
-    assert translator.calls[1][2] == []
+    assert translator.calls[1][1] == []
 
 
-def test_glossary_terms_are_fixed_in_the_text_and_can_be_replaced():
+def test_glossary_terms_are_fixed_in_the_text_and_replaced_by_a_new_setup():
     p, translator, *_ = make(glossary={"x": "y"})
     p.process("a x b")
-    p.set_glossary({"k": "v"})
+    p.configure(translator, {"k": "v"}, [], context_lines=2)
     p.process("a x k")
     assert translator.calls[0][0] == "a <keep>y</keep> b"
     assert translator.calls[1][0] == "a x <keep>v</keep>"
@@ -89,12 +89,6 @@ def test_blank_text_is_ignored():
     p, translator, speech, events = make()
     p.process("   \n")
     assert translator.calls == [] and events == [] and speech.lines == []
-
-
-def test_report_skipped_publishes_an_event():
-    p, translator, speech, events = make()
-    p.report_skipped("VI line", "engine failed")
-    assert events == [SkippedEvent(text="VI line", error="engine failed")]
 
 
 def test_submit_processes_in_order_on_a_worker_thread():
@@ -120,7 +114,7 @@ def test_subtitle_only_lines_are_not_spoken():
 
 def test_never_translate_terms_are_kept_through_the_translator():
     class Echo:
-        def translate(self, text, glossary, recent):
+        def translate(self, text, recent):
             return text.replace("Ask", "Hỏi")  # keeps the <keep> tags, like a good model
 
     speech, events = FakeSpeech(), []
@@ -136,7 +130,7 @@ def test_configure_swaps_translator_glossary_terms_and_forgets_context():
     p.configure(translator=second, glossary={"g": "h"}, never_translate=[], context_lines=1)
     p.process("Two g.")
     (call,) = second.calls
-    assert call == ("Two <keep>h</keep>.", {}, [])  # new translator, new glossary, no old context
+    assert call == ("Two <keep>h</keep>.", [])  # new translator, new glossary, no old context
     assert first.calls[0][0] == "One."
 
 

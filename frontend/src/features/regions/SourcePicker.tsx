@@ -10,7 +10,7 @@ export function SourcePicker() {
     <div className="source-row">
       <Select
         aria-label="Nguồn"
-        options={sources.map((source) => ({ value: source.id, label: sourceLabel(source) }))}
+        options={[...(sourceId ? [] : [{ value: "", label: "— Chọn nguồn —" }]), ...sources.map((source) => ({ value: source.id, label: sourceLabel(source) }))]}
         value={sourceId}
         disabled={capturing}
         onChange={(event) => void capture.chooseSource(event.target.value)}

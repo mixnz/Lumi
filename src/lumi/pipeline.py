@@ -11,7 +11,7 @@ from collections import deque
 from collections.abc import Callable
 from typing import Protocol
 
-from lumi.events import SkippedEvent, SubtitleEvent
+from lumi.events import SubtitleEvent
 from lumi.protect import translate_keeping
 from lumi.translator import TranslationError, Translator
 
@@ -42,12 +42,6 @@ class Pipeline:
         self._recent: deque[tuple[str, str]] = deque(maxlen=context_lines)
         self._inbox: queue.Queue[tuple[str, bool, str | None] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
-
-    def set_glossary(self, glossary: dict[str, str]) -> None:
-        self._glossary = dict(glossary)
-
-    def set_never_translate(self, terms: list[str]) -> None:
-        self._never_translate = list(terms)
 
     def configure(
         self,
@@ -86,9 +80,6 @@ class Pipeline:
         self._publish(SubtitleEvent(english, vietnamese, spoken=speak, error=None, source=source))
         if speak:
             self._speech.enqueue(vietnamese)
-
-    def report_skipped(self, text: str, error: str) -> None:
-        self._publish(SkippedEvent(text, error))
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="lumi-pipeline", daemon=True)

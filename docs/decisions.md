@@ -20,11 +20,8 @@ decided by (owner / author).
 - Translator backend is one OpenAI-compatible HTTP client. The same protocol covers a local
   LLM server, another machine, and cloud. A small offline MT model is a fallback
   backend, added later. Reason: three deployment modes, one code path. Author.
-- Per-game glossary (names, terms) is passed to the translator. Reason: fantasy proper nouns.
-  Author.
-- Stack: Python backend (FastAPI) + plain HTML/JS web UI, same style as the earlier TTS prototype. Not Qt,
-  not Electron/Tauri. Reason: owner worries about UI effort; web UI is simple here, reuses
-  the TTS app's patterns and keeps the browser client path open. Author, owner agreed.
+- Stack: Python backend (FastAPI) + web UI (React, below). Not Qt, not Electron/Tauri. Reason: owner worries
+  about UI effort; a web UI is simple here and keeps the browser client path open. Author, owner agreed.
 - Subtitle is shown inside the app window and, when switched on, in a transparent click-through window over the game (borderless or windowed; not exclusive fullscreen). Only Vietnamese, near the scanned region (above it, below when no room), at least the last 2 lines, newer lines push older ones up, each line fades out on its own after a time that grows with its length. Drawn with Pillow into a layered Win32 window (no extra dependency). Owner decided the behaviour, author chose the drawing method. A spoken line stays until its audio ends (+2 s), a line that cannot be spoken hides after 5 s, and a line waiting for its turn is not hidden early (owner chose 2 s; author refined the waiting rule).
 - Stages are Python Protocols, in-process in phase 1; remote variants are HTTP clients
   implementing the same Protocol. Capture always runs on the machine with the screen.
@@ -35,12 +32,11 @@ decided by (owner / author).
 - Several regions per setup: the frame is captured once and cropped per region; each region has
   a name, an action (subtitle + speech, or subtitle only) and an OCR engine. Reason: story text
   and help boxes need different handling. Owner agreed, author designed.
-- The preview is a JPEG polled over HTTP, not a WebSocket stream. M2 keeps one global region
-  list. Regions now live in profiles (below). Author.
+- The preview is a JPEG fetched over HTTP only when needed, not a WebSocket stream. Author.
 - Routes that expose the screen or load engines are limited to the local computer, even when the
   server listens on the network; a setting lifts the limit. Reason: the preview is a live view
   of the owner's screen. Author.
-- Git: repo initialised, nothing committed until the owner asks. Owner.
+- Nothing is committed or pushed until the owner asks. Owner.
 - App name: Lumi (package `lumi`, env prefix `LUMI_`). Owner.
 - M1: lines are translated one at a time in arrival order on one worker thread (translation
   uses previous lines as context). On translator failure the subtitle event carries the error
@@ -61,10 +57,8 @@ decided by (owner / author).
 - Offline MT (`opus-mt-en-vi`) is not good enough for story text (mangles proper nouns), so the
   LLM + glossary backend is the default; a small offline model stays a possible fallback.
   Author.
-- Translators are chosen by provider preset (`LUMI_TRANSLATOR_PROVIDER`, comma list =
-  failover chain); API keys only from the environment, never in the repo. Local default:
-  Hy-MT3 (1.8B or 7B) through llama.cpp; cloud: `deepseek-flash`. Reason: measured, see
-  `modules/translation.md`. Author.
+- There is no default translator: the user ticks the cloud keys and local models they have. Provider presets
+  (`LUMI_TRANSLATOR_PROVIDER`, comma list = failover chain) serve profiles and scripted setups. Owner decided.
 - OCR uses up to 3 readings per line with a medoid pick, then dedupe against the last 5
   lines. Reason: +2 mean / +26 worst score for ~75 ms. Author.
 - Profiles (`modules/profiles.md`): several saved setups, one active, switched at once; they
@@ -101,9 +95,10 @@ decided by (owner / author).
 - UI is a sidebar of profiles (one per game or app) with one Start button and an always-visible subtitle dock; general settings are one page; regions are edited in place (move, resize). Owner decided.
 - Regions can be `manual`: read only for N seconds after a hotkey (default `Ctrl+Alt+[` cycles, `Ctrl+Alt+]` scans, user can rebind); auto regions rest during a scan. Reason: help boxes appear between dialogue lines and need no constant reading. Owner decided.
 - Speech server: a separate terminal program (CPU-light first, GPU/CPU selectable, Ubuntu from source, no Linux binary yet), paired by a 6-digit code, found by mDNS with manual address as fallback; the game PC never loads a speech model because of it, and uses an already loaded local engine only as a fallback. Owner decided Design approved 2026-12-23.
-- UI moves to React + Vite + TypeScript one part at a time (islands inside the Python page, dark theme kept, small reusable components), built into the package; Node only for UI work. Reason: the page grew past what plain JS keeps tidy, and a big rewrite would risk the working app. Owner decided 2026-12-24.
+- The UI is React + Vite + TypeScript (one root, dark theme, small reusable components), built into the package; Node only for UI work. Reason: the page grew past what plain JS keeps tidy, and a big rewrite would risk the working app. Owner decided 2026-12-24.
 - One entry point for developers: `uv run scripts/dev.py <command>` (setup, dev, run, test, build). `dev` restarts the backend on Python changes and Vite hot-reloads the page. Owner approved 2026-12-24.
 - Requests with a foreign `Host` or `Origin` are refused (`architecture/api.md`). Reason: the loopback rule
   alone let any page in the owner's browser control Lumi and, by DNS rebinding, see the screen. Author.
 - Stopping or switching the speech engine drops the waiting lines and reports them as skipped. Reason: the old
   voice must not keep reading a backlog over the new one. Author.
+- 2026-12-24: the server pushes the state the page shows over `/ws`; the page does not poll. Reason: several timers asked for the same things every few seconds, in every open window.

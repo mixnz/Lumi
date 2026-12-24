@@ -201,8 +201,10 @@ class ProfileStore:
             wanted = self._active_file.read_text(encoding="utf-8").strip()
         except OSError:
             wanted = ""
-        ids = [p.id for p in self.list()]
-        return wanted if wanted in ids else ids[0]
+        try:
+            return self.get(wanted).id  # only this one is read: this runs on many requests
+        except ProfileError:
+            return self.list()[0].id  # nothing chosen yet, or that profile is gone or broken
 
     def set_active(self, profile_id: str) -> None:
         self.get(profile_id)

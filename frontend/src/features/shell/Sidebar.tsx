@@ -1,13 +1,13 @@
 import { Button } from "../../components/ui";
 import { usePageState } from "../../hooks/usePageState";
-import { announce } from "../../lib/appEvents";
+import { createProfile, openProfile, showSettingsView } from "../page/pageController";
 import { useProfileList } from "./useProfileList";
 import { useWatch } from "./useWatch";
 
 /** The profiles (one per game or app) and the entry to the general settings. */
 export function Sidebar() {
   const { profiles, active } = useProfileList();
-  const view = usePageState("view", "view-changed");
+  const view = usePageState("view");
   const { watching } = useWatch();
 
   return (
@@ -24,7 +24,7 @@ export function Sidebar() {
                 title={profile.name}
                 aria-current={current && view === "profile" ? "true" : undefined}
                 className={current && watching ? "running" : undefined}
-                onClick={() => announce("open-profile", { id: profile.id })}
+                onClick={() => openProfile({ id: profile.id })}
               >
                 {profile.name}
               </button>
@@ -32,11 +32,11 @@ export function Sidebar() {
           );
         })}
       </ul>
-      <Button className="side-add" onClick={() => announce("profile-add")}>
+      <Button className="side-add" onClick={() => void createProfile(false)}>
         + Thêm
       </Button>
       <div className="spacer" />
-      <Button id="nav-settings" className="side-item" aria-current={view === "settings" ? "true" : undefined} onClick={() => announce("open-settings")}>
+      <Button id="nav-settings" className="side-item" aria-current={view === "settings" ? "true" : undefined} onClick={showSettingsView}>
         ⚙ Thiết lập
       </Button>
     </aside>

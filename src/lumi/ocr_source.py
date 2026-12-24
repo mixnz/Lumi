@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 MIN_LETTERS = 2  # fewer letters than this is noise, not a line
 READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
 BLANK_FORGET_S = 2.0  # a line seen again after the region was empty this long is a new line
-SOURCE_CLOSED = "The captured source was closed. Stop, choose it again and start."
+SOURCE_CLOSED = "The captured source was closed. Stop, then start again."
 _LETTER = re.compile(r"[^\W\d_]")
 
 

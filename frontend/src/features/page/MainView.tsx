@@ -13,7 +13,7 @@ import { VoiceCard } from "../voice/VoiceCard";
 
 /** The main area: one profile (its tabs) or the general settings. Both stay mounted; the other is hidden. */
 export function MainView() {
-  const view = usePageState("view", "view-changed");
+  const view = usePageState("view");
   return (
     <main>
       <div id="view-profile" hidden={view !== "profile"}>

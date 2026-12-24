@@ -6,13 +6,13 @@ Tests: `tests/test_translator.py`, `tests/test_providers.py`, `tests/test_engine
 `tests/test_api_engines.py`, `tests/test_glossary.py`.
 
 ## Interface
-`Translator.translate(text, glossary, recent_lines) -> str` (Vietnamese). Raises on failure;
+`Translator.translate(text, recent_lines) -> str` (Vietnamese); fixed words are already in `text` (below). Raises on failure;
 the pipeline falls back to showing English (see `architecture/system.md`).
 
 ## M0 baseline (offline MT, `opus-mt-en-vi` on GPU)
 ~144 ms per line (60-300 ms), ~284 MiB VRAM. Quality is not enough for story text: proper
 nouns are mangled or dropped, and some idioms and terms come out wrong. This is why the LLM
-backend with a glossary is the default plan.
+backend with fixed words is used.
 
 ## Model evaluation (same 13 clean + 6 OCR-noisy lines, glossary + 3 lines of context)
 Local models run in llama.cpp `llama-server` (Vulkan build, all layers on GPU). VRAM is the
@@ -71,7 +71,7 @@ model. Without a provider, `LUMI_TRANSLATOR_BASE_URL` / `_MODEL` describe one cu
   unconfigured one is rejected.
 - Translation cache (`translation_cache.py`): every entry's translator is wrapped by `CachedTranslator`,
   so a line that comes back is answered from `data/translations.db` (SQLite, 20000 lines, oldest used go
-  first). The key is provider + model + the exact text + the glossary entries matching it, and it ignores
+  first). The key is provider + model + the exact text (which already holds the fixed words), and it ignores
   the earlier lines (that is the trade-off of a cache). Failures and empty answers are never stored.
   A line is read from and written to the cache only when the entry's own `cache` tick is on (default on);
   a change applies at once.
@@ -113,16 +113,15 @@ never-translate word beats a glossary term):
    less fluent; rare with a good model).
 4. A line that is only fixed words and punctuation needs no translator call.
 Checked with a real cloud model: one call per line, all fixed results present. Limits: matching
-is exact, so an OCR misread of a term is not recognized; the translator's own glossary hint is
-no longer used by the pipeline.
+is exact, so an OCR misread of a term is not recognized.
 
 ## Glossary
 Stored in the profile (`modules/profiles.md`), edited in the UI as `English = Vietnamese` lines.
 Real terms are the owner's data and are never committed.
 
 ## Latency and GPU
-A local LLM competes with the game for VRAM, so the settings page shows that cost and the
-default model must fit alongside the TTS engine. Remote/cloud avoids it. Measured in the spike.
+A local LLM competes with the game for VRAM and must fit alongside the TTS engine. Remote/cloud avoids it.
+There is no default translator: the user ticks the keys and local models they have.
 
 ## Tests
 Fake HTTP server for the client (success, timeout, retries, bad JSON). `tests/test_protect.py`:

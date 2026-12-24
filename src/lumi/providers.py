@@ -161,7 +161,7 @@ def provider_status(env: Mapping[str, str]) -> list[dict]:
 class UnconfiguredTranslator:
     """Stands in until a translator is chosen: every line reports what to do."""
 
-    def translate(self, text: str, glossary: dict[str, str], recent: list[tuple[str, str]]) -> str:
+    def translate(self, text: str, recent: list[tuple[str, str]]) -> str:
         raise TranslationError("No translator is configured: open Engines and add one.")
 
 
@@ -198,11 +198,11 @@ class FailoverTranslator:
             ready = [i for i in order if now - self._failed_at.get(i, -self._cool_down) >= self._cool_down]
         return ready or order
 
-    def translate(self, text: str, glossary: dict[str, str], recent: list[tuple[str, str]]) -> str:
+    def translate(self, text: str, recent: list[tuple[str, str]]) -> str:
         last_error: TranslationError | None = None
         for i in self._order():
             try:
-                return self._translators[i].translate(text, glossary, recent)
+                return self._translators[i].translate(text, recent)
             except TranslationError as exc:
                 with self._lock:
                     self._failed_at[i] = self._clock()

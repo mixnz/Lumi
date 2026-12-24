@@ -12,7 +12,7 @@ class Named:
     def __init__(self, name, fail=False):
         self.name, self.fail, self.calls = name, fail, 0
 
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         self.calls += 1
         if self.fail:
             raise TranslationError("limit")
@@ -25,29 +25,29 @@ class Clock:
 
 def test_rotation_goes_through_every_translator_then_starts_over():
     rotating = FailoverTranslator([Named("a"), Named("b"), Named("c")], rotate=True)
-    assert [rotating.translate("x", {}, []) for _ in range(7)] == list("abcabca")
+    assert [rotating.translate("x", []) for _ in range(7)] == list("abcabca")
 
 
 def test_without_rotation_the_first_one_keeps_working():
     a, b = Named("a"), Named("b")
     plain = FailoverTranslator([a, b])
-    assert {plain.translate("x", {}, []) for _ in range(4)} == {"a"} and b.calls == 0
+    assert {plain.translate("x", []) for _ in range(4)} == {"a"} and b.calls == 0
 
 
 def test_a_failing_one_is_skipped_and_comes_back_after_the_cool_down():
     clock = Clock()
     a, b = Named("a", fail=True), Named("b")
     rotating = FailoverTranslator([a, b], cool_down=30, clock=lambda: clock.now, rotate=True)
-    assert [rotating.translate("x", {}, []) for _ in range(3)] == ["b", "b", "b"]
+    assert [rotating.translate("x", []) for _ in range(3)] == ["b", "b", "b"]
     assert a.calls == 1  # tried once, then left alone
     clock.now = 31
     a.fail = False
-    assert "a" in {rotating.translate("x", {}, []) for _ in range(2)}
+    assert "a" in {rotating.translate("x", []) for _ in range(2)}
 
 
 def test_every_one_failing_reports_the_error():
     with pytest.raises(TranslationError):
-        FailoverTranslator([Named("a", True), Named("b", True)], rotate=True).translate("x", {}, [])
+        FailoverTranslator([Named("a", True), Named("b", True)], rotate=True).translate("x", [])
 
 
 def entry(provider, label, key="k" * 12, **extra):

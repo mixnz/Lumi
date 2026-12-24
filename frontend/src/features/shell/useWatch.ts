@@ -1,24 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useServerState } from "../../lib/serverState";
+import type { ServerState } from "../../lib/serverState";
 
-import { usePageEvent } from "../../hooks/usePageEvent";
-import { api } from "../../lib/api";
+export type WatchStatus = ServerState["watch"];
 
-const POLL_MS = 3000;
+const IDLE: WatchStatus = { watching: false, error: null };
 
-export interface WatchStatus {
-  watching: boolean;
-  error: string | null;
-}
-
-/** Whether the app is reading the screen, refreshed every few seconds and whenever the page starts or stops it. */
+/** Whether the app is reading the screen. */
 export function useWatch(): WatchStatus {
-  const [status, setStatus] = useState<WatchStatus>({ watching: false, error: null });
-  const refresh = useCallback(() => api<WatchStatus>("/api/watch").then(setStatus, () => undefined), []);
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(refresh, POLL_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
-  usePageEvent("watch-changed", () => void refresh());
-  return status;
+  return useServerState((state) => state?.watch ?? IDLE);
 }

@@ -138,3 +138,48 @@ describe("Start / Stop", () => {
     expect(calls.some((c) => c.key === "DELETE /api/watch")).toBe(true);
   });
 });
+
+describe("a saved window that was closed or opened again", () => {
+  const reopened: Source = { ...game, id: "window:901" };
+  const engines = { windows: true, rapidocr: true };
+  const frame = { width: 10, height: 10 };
+  const region = { name: "A", x: 0, y: 0, w: 1, h: 1, action: "speak", engine: "windows" } as const;
+
+  it("is not replaced by the first screen while the window is not there", async () => {
+    const calls = mockApi({ "GET /api/sources": { sources: [screen1], engines } });
+    const controller = new CaptureController();
+    await controller.loadSources();
+    controller.selectSavedSource("window:Some Game");
+    await controller.loadSources();
+    expect(controller.getState().sourceId).toBe("");
+    expect(controller.getState().message).toContain("Some Game");
+    controller.setVisible(true);
+    expect(calls.some((c) => c.key === "POST /api/capture/snapshot")).toBe(false);
+  });
+
+  it("is found again by its title when Start is pressed", async () => {
+    const calls = mockApi({
+      "GET /api/watch": { watching: false },
+      "GET /api/sources": { sources: [screen1, reopened], engines },
+      "POST /api/capture": { running: true, frame },
+      "GET /api/capture": { running: true, frame },
+      "GET /api/profile": { id: "p", source: "window:Some Game - v1.2" },
+      "POST /api/watch": {},
+    });
+    const controller = new CaptureController();
+    controller.set({ sources: [screen1, game], sourceId: game.id, regions: [region] });
+    controller.selectSavedSource("window:Some Game - v1.2");
+    await controller.runToggle(() => undefined);
+    expect(calls.find((c) => c.key === "POST /api/capture")?.body).toEqual({ source_id: "window:901" });
+  });
+
+  it("stops Start with a message while it is still closed", async () => {
+    const calls = mockApi({ "GET /api/watch": { watching: false }, "GET /api/sources": { sources: [screen1], engines } });
+    const controller = new CaptureController();
+    controller.set({ sources: [screen1, game], sourceId: game.id, regions: [region] });
+    controller.selectSavedSource("window:Some Game");
+    await controller.runToggle(() => undefined);
+    expect(calls.some((c) => c.key === "POST /api/capture")).toBe(false);
+    expect(controller.getState().message).toContain("Some Game");
+  });
+});

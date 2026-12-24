@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Kind } from "../../components/ui";
-import { usePageEvent } from "../../hooks/usePageEvent";
+import { usePageState } from "../../hooks/usePageState";
 import { api, errorMessage } from "../../lib/api";
-import { announce } from "../../lib/appEvents";
+import { useServerState } from "../../lib/serverState";
 import type { EnginesView, Language, Profile } from "../../lib/types";
+import { loadProfiles } from "../page/pageController";
 import { applyDraft, clashNotice, draftFrom } from "./draft";
 import type { Draft } from "./draft";
 
@@ -36,16 +37,16 @@ export function useProfileSettings(show: Show) {
     }
   }, [show]);
 
+  const version = usePageState("profileVersion"); // another profile became active, or this one was saved
   useEffect(() => {
     void load();
-  }, [load]);
-  usePageEvent("profile-changed", () => void load()); // another profile became active, or this one was saved
+  }, [load, version]);
 
+  // Only the translators: reading the profile again here would throw away what is being edited.
+  const revision = useServerState((state) => state?.revision);
   useEffect(() => {
-    const refresh = () => api<EnginesView>("/api/engines").then(setEngines, () => undefined);
-    window.addEventListener("lumi:engines-changed", refresh);
-    return () => window.removeEventListener("lumi:engines-changed", refresh);
-  }, []);
+    if (revision) api<EnginesView>("/api/engines").then(setEngines, () => undefined);
+  }, [revision]);
 
   const save = async () => {
     if (!profile || !draft) return;
@@ -53,7 +54,7 @@ export function useProfileSettings(show: Show) {
       const fresh = await api<Profile>("/api/profile"); // regions may have changed since the page loaded
       const { body, clash } = applyDraft(fresh, draft);
       await api(`/api/profiles/${fresh.id}`, { method: "PUT", body });
-      announce("profile-saved");
+      void loadProfiles();
       if (clash.length) show(clashNotice(clash));
       else show("Đã lưu.", "ok");
     } catch (error) {

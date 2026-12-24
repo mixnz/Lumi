@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Kind } from "../../components/ui";
-import { announce } from "../../lib/appEvents";
 import { api, errorMessage } from "../../lib/api";
 import type { ComponentItem } from "../../lib/types";
 
@@ -18,7 +17,6 @@ export function useComponents(show: (text: string, kind?: Kind) => void) {
       setItems(data.components);
       const installing = data.components.some((item) => item.state === "installing");
       if (wasInstalling.current && !installing) {
-        announce("components-changed"); // the OCR engine list may have changed
         const failed = data.components.find((item) => item.state === "failed");
         if (failed) show(`${failed.title}: ${failed.error}`);
         else show("Đã cài xong.", "ok");
@@ -54,7 +52,6 @@ export function useComponents(show: (text: string, kind?: Kind) => void) {
     try {
       await api(`/api/components/${item.id}`, { method: "DELETE" });
       await load();
-      announce("components-changed");
     } catch (error) {
       show(errorMessage(error, "Không gỡ được."));
     }

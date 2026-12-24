@@ -10,7 +10,7 @@ Needs `uv` and, for the web page, Node 20+. Every command is one line: `uv run s
 uv run scripts/dev.py setup     # .venv, Python and web dependencies (once)
 uv run scripts/dev.py dev       # live: backend restarts on Python changes, the page reloads on web changes
 uv run scripts/dev.py run       # run from source, no watching
-uv run scripts/dev.py test      # Python tests + web typecheck + web tests (--slow: real models and OCR)
+uv run scripts/dev.py test      # ruff, Python tests, web typecheck and tests (--slow: real models and OCR)
 uv run scripts/dev.py build     # web parts, then dist\Lumi and its zip (stops a running Lumi.exe first)
 uv run scripts/dev.py build-speech   # dist\LumiSpeech and its zip
 ```

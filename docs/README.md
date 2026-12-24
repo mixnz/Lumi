@@ -1,6 +1,6 @@
 # Docs index
 
-Status: design approved 2026-12-23; M1 (core pipeline) implemented.
+Status: core app done; current milestones in `plan/README.md`.
 
 Read this file first. Open only what the task needs.
 

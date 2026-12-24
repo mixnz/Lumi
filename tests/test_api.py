@@ -13,7 +13,7 @@ class FakeTranslator:
     def __init__(self):
         self.fail = False
 
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         if self.fail:
             raise TranslationError("translator down")
         return f"VI({text})"
@@ -120,14 +120,6 @@ def test_full_flow_loads_engine_then_speaks(env):
 def test_unknown_engine_is_rejected(env):
     client, *_ = env
     assert client.post("/api/engine", json={"profile": "banana"}).status_code == 400
-
-
-def test_glossary_can_be_saved_and_read_and_bad_input_is_rejected(env):
-    client, *_ = env
-    assert client.get("/api/glossary").json() == {}
-    assert client.put("/api/glossary", json={"Term": "Thuật ngữ"}).status_code == 200
-    assert client.get("/api/glossary").json() == {"Term": "Thuật ngữ"}
-    assert client.put("/api/glossary", json={"Term": ""}).status_code == 400
 
 
 def test_engine_from_settings_loads_at_startup(tmp_path):

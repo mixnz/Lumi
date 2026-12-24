@@ -1,7 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { receiveServerState, resetServerState } from "../../lib/serverState";
+import { stateWith } from "../../lib/testState";
 import { EnginesCard, summary } from "./EnginesCard";
+
+afterEach(resetServerState);
 
 const translators = [{ name: "gemini", local: false, configured: true, default_model: "g-1" }];
 const cloud = { id: "k1", kind: "cloud", label: "Gemini 1", provider: "gemini", model: "g-1", base_url: "", has_key: true, key_hint: "…abcd", enabled: false, cache: true };
@@ -15,7 +19,6 @@ function mockApi() {
       const key = `${init?.method ?? "GET"} ${path}`;
       calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (key === "PUT /api/engines/entries/k1") return new Response(JSON.stringify({ translators, entries: [{ ...cloud, enabled: true }, local], warning: null }));
-      if (key === "GET /api/local-llm") return new Response(JSON.stringify({ models: [] }));
       return new Response(JSON.stringify({ translators, entries: [cloud, local] }));
     }),
   );
@@ -39,16 +42,21 @@ describe("EnginesCard", () => {
     expect(screen.getByText("Đang tắt")).toBeTruthy();
   });
 
-  it("switches a row on and tells the rest of the page", async () => {
+  it("follows a local model from the server's state", async () => {
     const calls = mockApi();
-    const heard = vi.fn();
-    window.addEventListener("lumi:engines-changed", heard);
+    render(<EnginesCard />);
+    await screen.findByText("Đang tắt");
+    act(() => receiveServerState(stateWith({ local_models: [{ id: "m", state: "running", error: null }] })));
+    expect(await screen.findByText("Đang chạy")).toBeTruthy();
+    expect(calls.map((c) => c.key)).toEqual(["GET /api/engines"]);
+  });
+
+  it("switches a row on", async () => {
+    const calls = mockApi();
     render(<EnginesCard />);
     await userEvent.setup().click(await screen.findByLabelText("Dùng để dịch: Gemini 1"));
-    await waitFor(() => expect(heard).toHaveBeenCalled());
     expect(calls.find((c) => c.key === "PUT /api/engines/entries/k1")?.body).toEqual({ enabled: true });
     expect(await screen.findByText(/^2 dòng đang dịch/)).toBeTruthy();
-    window.removeEventListener("lumi:engines-changed", heard);
   });
 
   it("sends a new key only when one is typed", async () => {

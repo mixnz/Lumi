@@ -115,3 +115,12 @@ describe("RegionEditor", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Xóa" }));
   });
 });
+
+describe("SourcePicker without a source", () => {
+  it("shows that nothing is chosen instead of the first listed one", () => {
+    mockApi();
+    capture.set({ sources: [{ id: "monitor:1", kind: "monitor", title: "Main", width: 10, height: 10 }], sourceId: "" });
+    render(<RegionEditor />);
+    expect((screen.getByLabelText("Nguồn") as HTMLSelectElement).selectedOptions[0].textContent).toContain("Chọn nguồn");
+  });
+});

@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { resetPageState, setPageState } from "../../lib/pageState";
+import { pageState, resetPageState, setPageState } from "../../lib/pageState";
+import { receiveServerState, resetServerState } from "../../lib/serverState";
+import { stateWith } from "../../lib/testState";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { captureBadge, speechBadge, translatorBadge, watchBadge } from "./badges";
@@ -10,7 +12,9 @@ import { buildSteps } from "./steps";
 function mockApi(overrides: Record<string, unknown> = {}) {
   const routes: Record<string, unknown> = {
     "/api/profiles": { profiles: [{ id: "a", name: "Game A" }, { id: "b", name: "Game B" }], active: "a", languages: [] },
-    "/api/watch": { watching: false, error: null },
+    "/api/watch": { watching: false },
+    "/api/regions": [],
+    "/api/sources": { sources: [], engines: { windows: true, rapidocr: true } },
     "/api/engines": { translators: [], entries: [{ enabled: true }, { enabled: true }] },
     "/api/status": { engine: { state: "ready", profile: "cpu-light", error: null }, profiles: ["cpu-light"] },
     ...overrides,
@@ -18,13 +22,10 @@ function mockApi(overrides: Record<string, unknown> = {}) {
   vi.stubGlobal("fetch", vi.fn(async (path: string) => new Response(JSON.stringify(routes[path] ?? {}))));
 }
 
-function hear(name: string): { calls: CustomEvent[] } {
-  const calls: CustomEvent[] = [];
-  window.addEventListener("lumi:" + name, (event) => calls.push(event as CustomEvent), { once: false });
-  return { calls };
-}
-
-afterEach(resetPageState);
+afterEach(() => {
+  resetPageState();
+  resetServerState();
+});
 
 vi.mock("../../lib/events", () => ({
   eventStream: () => ({ on: () => () => undefined, onReconnect: () => () => undefined, onStatus: (handler: (c: boolean) => void) => (handler(true), () => undefined) }),
@@ -56,14 +57,13 @@ describe("buildSteps", () => {
 });
 
 describe("Sidebar", () => {
-  it("marks the active profile and asks the page to open one", async () => {
+  it("marks the active profile and switches to the clicked one", async () => {
     mockApi();
-    const opened = hear("open-profile");
     render(<Sidebar />);
     const current = await screen.findByRole("button", { name: "Game A" });
     expect(current.getAttribute("aria-current")).toBe("true");
     await userEvent.setup().click(screen.getByRole("button", { name: "Game B" }));
-    expect(opened.calls.at(-1)?.detail).toEqual({ id: "b" });
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/profiles/b/activate", expect.anything()));
   });
 
   it("marks the settings entry instead when settings are open", async () => {
@@ -76,19 +76,20 @@ describe("Sidebar", () => {
 });
 
 describe("TopBar", () => {
-  it("shows the Start button and the badges, and asks the page to toggle", async () => {
+  it("shows the Start button and the badges, and Start opens the profile", async () => {
     mockApi();
-    const toggled = hear("run-toggle");
+    setPageState("view", "settings");
     render(<TopBar />);
     expect(await screen.findByText("Dịch: 2 mô hình luân phiên")).toBeTruthy();
     expect(screen.getByText("Đã kết nối")).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: "▶ Bắt đầu" }));
-    expect(toggled.calls.length).toBe(1);
+    await waitFor(() => expect(pageState().view).toBe("profile"));
   });
 
   it("turns into Stop while reading and follows capture changes", async () => {
-    mockApi({ "/api/watch": { watching: true, error: null } });
+    mockApi();
     render(<TopBar />);
+    act(() => receiveServerState(stateWith({ watch: { watching: true, error: null } })));
     expect(await screen.findByRole("button", { name: "■ Dừng" })).toBeTruthy();
     act(() => {
       setPageState("capture", { running: true, frame: { width: 800, height: 600 } });

@@ -1,49 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { Kind } from "../../components/ui";
-import { announce } from "../../lib/appEvents";
 import { api, errorMessage } from "../../lib/api";
+import { useServerState } from "../../lib/serverState";
+import type { ServerState } from "../../lib/serverState";
 import type { EngineEntry, EnginesView } from "../../lib/types";
-
-const LOCAL_POLL_MS = 2000;
 
 type Show = (text: string, kind?: Kind) => void;
 type Changed = EnginesView & { warning?: string | null };
 
-interface LocalModel {
-  id: string;
-  state: EngineEntry["state"];
-  error: string | null;
+/** Local models start and stop on their own time: their rows show the state the server last pushed. */
+function withLocalStates(view: EnginesView | null, models: ServerState["local_models"] | undefined): EnginesView | null {
+  if (!view || !models) return view;
+  return {
+    ...view,
+    entries: view.entries.map((entry) => {
+      const model = entry.kind === "local" ? models.find((m) => m.id === entry.model) : undefined;
+      return model ? { ...entry, state: model.state, error: model.error } : entry;
+    }),
+  };
 }
 
 /** The translators list and everything done to it: switch on/off, edit, add, remove, test, start a local model. */
 export function useEngines(show: Show) {
-  const [view, setView] = useState<EnginesView | null>(null);
+  const [loaded, setView] = useState<EnginesView | null>(null);
+  const view = withLocalStates(loaded, useServerState((state) => state?.local_models));
 
   useEffect(() => {
     api<EnginesView>("/api/engines").then(setView, (error) => show(errorMessage(error, "Không đọc được danh sách engine.")));
   }, [show]);
-
-  // Local models start and stop on their own time: follow their state.
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      try {
-        const { models } = await api<{ models: LocalModel[] }>("/api/local-llm");
-        setView((current) =>
-          current && {
-            ...current,
-            entries: current.entries.map((entry) => {
-              const model = entry.kind === "local" ? models.find((m) => m.id === entry.model) : undefined;
-              return model ? { ...entry, state: model.state, error: model.error } : entry;
-            }),
-          },
-        );
-      } catch {
-        // the next tick tries again
-      }
-    }, LOCAL_POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
 
   /** Runs a change; the server answers with the new list (and a warning when it cannot be used yet). */
   const change = useCallback(
@@ -51,7 +36,6 @@ export function useEngines(show: Show) {
       try {
         const data = await request();
         setView({ translators: data.translators, entries: data.entries });
-        announce("engines-changed");
         if (data.warning) show(`${done}, nhưng: ${data.warning}`);
         else show(done + ".", "ok");
         return true;
@@ -93,7 +77,6 @@ export function useEngines(show: Show) {
     try {
       await (running ? api(path, { method: "DELETE" }) : api(path, { method: "POST", body: {} }));
       setView(await api<EnginesView>("/api/engines"));
-      announce("engines-changed");
     } catch (error) {
       show(errorMessage(error, "Không bật được."));
     }

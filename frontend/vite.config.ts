@@ -1,8 +1,8 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// The page itself is served by the Python app (src/lumi/web/index.html); React fills the places marked
-// with data-island. Built files go next to the page's own files under /static/react/.
+// The page itself is served by the Python app (src/lumi/web/index.html); React renders into its #app.
+// Built files go next to the page's own files under /static/react/.
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   base: command === "build" ? "/static/react/" : "/",
@@ -14,9 +14,9 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       input: "src/main.tsx",
       output: {
-        entryFileNames: "islands.js",
+        entryFileNames: "page.js",
         chunkFileNames: "chunks/[name]-[hash].js",
-        assetFileNames: (asset) => (asset.names.some((name) => name.endsWith(".css")) ? "islands.css" : "assets/[name]-[hash][extname]"),
+        assetFileNames: (asset) => (asset.names.some((name) => name.endsWith(".css")) ? "page.css" : "assets/[name]-[hash][extname]"),
       },
     },
   },

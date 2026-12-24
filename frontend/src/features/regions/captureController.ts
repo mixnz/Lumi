@@ -51,6 +51,7 @@ export class CaptureController {
   private listeners = new Set<Listener>();
   private visible = false;
   private pictureSource = "";
+  private wanted = ""; // the saved key of the source this profile uses ("" = none yet)
   private liveTimer: ReturnType<typeof setTimeout> | undefined;
   private liveOwnsCapture = false;
 
@@ -76,20 +77,39 @@ export class CaptureController {
   async loadSources(): Promise<void> {
     try {
       const data = await api<{ sources: Source[]; engines: EngineAvailability }>("/api/sources");
+      this.set({ sources: data.sources, engines: data.engines });
       const keep = data.sources.some((source) => source.id === this.state.sourceId);
-      this.set({ sources: data.sources, engines: data.engines, sourceId: keep ? this.state.sourceId : (data.sources[0]?.id ?? "") });
+      if (!keep) this.pickSource();
     } catch (error) {
       this.say(errorMessage(error, "Không lấy được danh sách nguồn."));
     }
   }
 
   selectSavedSource(saved: string): void {
-    const found = findSavedSource(this.state.sources, saved);
-    if (found) this.set({ sourceId: found.id });
+    this.wanted = saved;
+    this.pickSource();
+  }
+
+  /**
+   * Selects the profile's source. A saved window that is not listed leaves nothing selected: taking another
+   * source in its place would end up saved over it.
+   */
+  private pickSource(): void {
+    const { sources, sourceId } = this.state;
+    if (!this.wanted) {
+      const keep = sources.some((source) => source.id === sourceId);
+      this.set({ sourceId: keep ? sourceId : (sources[0]?.id ?? "") });
+      return;
+    }
+    const found = findSavedSource(sources, this.wanted);
+    this.set({ sourceId: found?.id ?? "" });
+    if (!found) this.say(`Không thấy “${this.wanted.replace(/^\w+:/, "")}”. Mở game rồi bấm ↻ hoặc Bắt đầu, hoặc chọn nguồn khác.`);
   }
 
   /** The picker changed: take a still picture of the new source. */
   async chooseSource(id: string): Promise<void> {
+    const chosen = this.state.sources.find((source) => source.id === id);
+    if (chosen) this.wanted = sourceKey(chosen);
     this.set({ sourceId: id });
     await this.takeSnapshot();
   }
@@ -284,13 +304,6 @@ export class CaptureController {
     const { watching } = await api<{ watching: boolean }>("/api/watch");
     if (watching) await api("/api/watch", { method: "DELETE" });
     if (this.state.capturing) await this.stopCapture();
-    await this.refresh();
-  }
-
-  /** Tells the page the reading state may have changed, and notices a capture that ended by itself. */
-  async refresh(): Promise<void> {
-    await this.refreshCaptureStatus().catch(() => undefined);
-    window.dispatchEvent(new CustomEvent("lumi:watch-changed"));
   }
 
   /** One button: capture the profile's source, then read it. Stopping ends both. */
@@ -300,6 +313,8 @@ export class CaptureController {
     showProfile();
     await this.stopLive();
     if (!this.state.capturing) {
+      if (this.wanted.startsWith("window:")) await this.loadSources(); // a game opened again has a new window
+      if (!this.state.sourceId) return; // the message says what is missing
       await this.startCapture();
       for (let i = 0; i < FRAME_WAIT_ROUNDS && this.state.capturing; i++) {
         // wait for the first frame (up to 4 s)
@@ -321,7 +336,6 @@ export class CaptureController {
       await this.stopCapture();
       this.say(errorMessage(error, "Không bắt đầu đọc được."));
     }
-    await this.refresh();
   }
 }
 

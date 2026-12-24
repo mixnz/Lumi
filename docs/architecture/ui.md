@@ -4,31 +4,30 @@ Status: the whole page is React (Vite + TypeScript, `frontend/`) served by FastA
 `index.html` and `app.css`. Dark theme kept from the earlier plain page.
 
 ## How the page is built
-- `index.html` is a skeleton of `<div data-island="sidebar|topbar|banner|main|dock">`; the marker
-  `<!--ISLANDS-->` is replaced by `api.render_index` with the script tag: the built bundle
-  `/static/react/islands.js` (output of `npm run build`, git-ignored, shipped in the package), or, with
-  `LUMI_DEV=1`, the Vite dev server at `http://127.0.0.1:5173` (hot reload). A missing bundle shows a message.
-  `/static` is served with `Cache-Control: no-cache`. `[data-island]` is `display: contents`, so the element a
-  part renders is the one the layout styles.
-- `frontend/src/main.tsx` mounts the five parts, then calls `startPageController()`.
+- `index.html` is an empty `<div id="app">`; the marker `<!--SCRIPTS-->` is replaced by `web_page.render_index`
+  with the script tag: the built bundle `/static/react/page.js` (output of `npm run build`, git-ignored, shipped in
+  the package), or, with `LUMI_DEV=1`, the Vite dev server at `http://127.0.0.1:5173` (hot reload). A missing
+  bundle shows a message. `/static` is served with `Cache-Control: no-cache`.
+- `frontend/src/main.tsx` renders `App` (sidebar, top bar, checklist, main area, dock) as the one React root, then
+  calls `startPageController()`.
 - Layers: `components/ui/` (small reusable pieces that reuse the global CSS classes), `features/<name>/` (a card or
-  part with its hook and sub-components), `hooks/`, `lib/` (`api`, one shared `/ws` stream, API types, helpers).
+  part with its hook and sub-components), `hooks/`, `lib/` (`api`, one shared `/ws` stream, the two stores, API
+  types, helpers).
 - Tests: Vitest + Testing Library next to the code (`*.test.ts(x)`). `npm ci --ignore-scripts` (lock file, no
   install scripts) keeps the supply chain small. Node is needed only to change the page.
 
 ## How the parts talk
-- **Command events.** A part asks for something with `announce("<name>")` (`lib/appEvents.ts`, a `lumi:<name>`
-  window event): `open-settings`, `open-profile` ({id?, regions?}), `open-sub`, `profile-add|copy|delete|saved`,
-  `run-toggle`, `engines-changed`, `components-changed`. `features/page/pageController.ts` is the one listener that
-  does the work (switch, create, copy, delete a profile, Start / Stop); the cards listen to the `*-changed` ones.
-- **Page state.** What several parts need (`view`, `sub` tab, Start capture) lives in `lib/pageState.ts`;
-  `setPageState` also sends `lumi:view-changed|sub-changed|capture-changed`, read with `usePageState`, so a part
-  that mounts late still starts right. Other events from the controller: `profile-changed`, `profile-message`,
-  `watch-changed`.
+- **Actions** are plain functions of `features/page/pageController.ts` (open a view, tab or profile; create, copy,
+  delete a profile; Start / Stop) that parts call directly.
+- **Page state** (`lib/pageState.ts`, read with `usePageState`): what this window decides, namely `view`, `sub`
+  tab, Start capture, `profileVersion` (the active profile was loaded again) and the profile `note`.
+- **Server state** (`lib/serverState.ts`, read with `useServerState`): the last `state` event of `/ws` (reading,
+  capture, local models, components, `revision`). Nothing polls: parts read the API again when the value they
+  depend on changes (`revision` after any change, in this window or another). The controller uses it to notice a
+  capture that ended by itself and to reload the sources when a component changes.
 - **Capture state.** `features/regions/captureController.ts` (one instance, read with `useCapture`) owns the source
   list, the still picture, "Chụp thêm ảnh" (live), the regions and the Start / Stop work.
-- Parts read the API themselves (watch every 3 s, translators and checklist facts every 2 s); the dock and the
-  badges listen to the `/ws` stream (`subtitle`, `skipped`, `speech`, `engine`).
+- The dock and the badges also listen to the other `/ws` events (`subtitle`, `skipped`, `speech`, `engine`).
 
 ## Parts
 - `features/shell/`: sidebar (profiles, settings entry), top bar (Start/Stop and six badges), start checklist,
@@ -62,8 +61,8 @@ at once. The picture is as wide as its column (the page scrolls when it is talle
 
 ## Components section
 A table of the optional downloads (`ops/build.md`): title and description, size, state, and one
-button (download and install, retry, or remove). It polls once a second while something installs
-and reloads the OCR engine list when done. A component that needs another one (a translation model
+button (download and install, retry, or remove). It polls once a second while something installs (for the
+progress); the OCR engine list is reloaded when a component's state changes. A component that needs another one (a translation model
 needs the llama.cpp server) installs it first and shows the total size.
 
 ## Translators table
@@ -82,16 +81,10 @@ the saved list and shows the reason. The picture is a still: nothing is streamed
 Pick the profile -> pick source (a picture is taken) -> drag one or more regions -> Test OCR -> Start. While running, the picture stays as it was until "Chụp thêm ảnh" is pressed.
 
 ## Notes
-- Microphone/capture permissions are not needed for OCR phase.
 - Regions are saved at once in the active profile.
-- Section "Engines": one row per translation provider with status, API key (password field; a
-  saved key shows only as "saved"), model, address, Save / Test / Remove, and the application
-  default (primary + fallback). Provider lists elsewhere show configured engines only; the
-  region OCR list shows installed engines only (`web/engines.js`).
-- Header: profile picker with New / Copy / Delete. Section "profile settings": name,
-  never-translate words (one per line), glossary (`English = Vietnamese` per line), translator
-  provider and model, context lines, scan interval, settle time (`features/profile/`).
-- "Start reading the screen" turns on the OCR source for the captured source; a badge shows
-  whether it runs and any OCR error.
-- Settings also has a card for the two hotkeys of the manual regions: focus a box and press the combination (Backspace clears, Escape cancels), plus the scan seconds.
-- The in-game subtitle is a separate transparent window (`modules/overlay.md`), switched on in Settings ("Phụ đề đè lên màn hình").
+- Provider lists show configured providers only; the region OCR list shows installed engines only.
+- The *Từ điển* and *Nâng cao* forms are saved with their own "Lưu" button (`features/profile/`).
+- Settings also has a card for the two hotkeys of the manual regions: focus a box and press the combination
+  (Backspace clears, Escape cancels), plus the scan seconds.
+- The in-game subtitle is a separate transparent window (`modules/overlay.md`), switched on in Settings
+  ("Phụ đề đè lên màn hình").

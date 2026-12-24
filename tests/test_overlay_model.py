@@ -1,7 +1,7 @@
 import pytest
 
 from lumi.overlay_model import (
-    ENTER_SHIFT, FADE_IN_S, FADE_OUT_S, GAP, HOLD_MAX_S, SLIDE_S, OverlayModel, hold_seconds,
+    ENTER_SHIFT, FADE_OUT_S, GAP, HOLD_MAX_S, SLIDE_S, OverlayModel, hold_seconds,
 )
 
 H = 40

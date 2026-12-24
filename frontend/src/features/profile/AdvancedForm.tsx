@@ -1,7 +1,7 @@
 import { Button, Field, Row, Select } from "../../components/ui";
 import type { Option } from "../../components/ui";
-import { announce } from "../../lib/appEvents";
 import type { EnginesView, Language } from "../../lib/types";
+import { createProfile, deleteProfile } from "../page/pageController";
 import type { Draft } from "./draft";
 
 export function providerOptions(engines: EnginesView | null, current: string): Option[] {
@@ -61,10 +61,10 @@ export function AdvancedForm({
         <Button primary onClick={onSave}>
           Lưu
         </Button>
-        <Button title="Nhân bản profile đang chọn" onClick={() => announce("profile-copy")}>
+        <Button title="Nhân bản profile đang chọn" onClick={() => void createProfile(true)}>
           Nhân bản
         </Button>
-        <Button title="Xóa profile đang chọn" onClick={() => announce("profile-delete")}>
+        <Button title="Xóa profile đang chọn" onClick={() => void deleteProfile()}>
           Xóa profile
         </Button>
       </Row>

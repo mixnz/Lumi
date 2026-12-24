@@ -4,19 +4,19 @@
 own tick; ``CachedTranslator`` puts that decision around one translator.
 
 The answer to a line is remembered per provider and model, and it does not depend on the lines
-spoken before it (the point of a cache); a line with a different glossary match is a different entry.
+spoken before it (the point of a cache). Fixed words are part of the text itself (``protect.py``), so a
+line with another glossary wording is a different entry.
 """
 
 import hashlib
 import json
-import os
 import sqlite3
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 
-from lumi.translator import Translator, relevant_glossary
+from lumi.translator import Translator
 
 MAX_ENTRIES = 20000
 
@@ -76,8 +76,8 @@ class TranslationCache:
             self._db.close()
 
 
-def cache_key(provider: str, model: str, text: str, glossary: dict[str, str]) -> str:
-    material = json.dumps([provider, model, text, sorted(relevant_glossary(text, glossary).items())], ensure_ascii=False)
+def cache_key(provider: str, model: str, text: str) -> str:
+    material = json.dumps([provider, model, text, []], ensure_ascii=False)  # the [] keeps saved entries valid
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -91,14 +91,14 @@ class CachedTranslator:
         self._model = model
         self._is_on = is_on
 
-    def translate(self, text: str, glossary: dict[str, str], recent: list[tuple[str, str]]) -> str:
+    def translate(self, text: str, recent: list[tuple[str, str]]) -> str:
         if not self._is_on():
-            return self._inner.translate(text, glossary, recent)
-        key = cache_key(self._provider, self._model, text, glossary)
+            return self._inner.translate(text, recent)
+        key = cache_key(self._provider, self._model, text)
         known = self._cache.get(key)
         if known is not None:
             return known
-        answer = self._inner.translate(text, glossary, recent)
+        answer = self._inner.translate(text, recent)
         if answer.strip():
             self._cache.put(key, self._provider, answer)
         return answer

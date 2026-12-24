@@ -110,7 +110,9 @@ def test_jittered_crops_stay_inside_the_frame():
 def test_read_region_cuts_a_doubled_reading_down_to_the_good_copy():
     from lumi.languages import get_language
 
-    quality = lambda text: get_language("en").quality(text, [])
+    def quality(text):
+        return get_language("en").quality(text, [])
+
     good = "A war from which no lord arose."
     doubled = f"A war from whidtnalordaose {good}"
     engine = Engine([doubled, good, doubled])

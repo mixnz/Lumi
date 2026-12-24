@@ -14,7 +14,7 @@ Each stage is a Protocol; the pipeline only knows the Protocol.
   -> RGB content area): always run where the screen is (`modules/capture.md`).
 - `Region`: name, `(x, y, w, h)` ratios 0..1 of the content area, action, OCR engine.
 - `OcrEngine.recognize(rgb) -> str` takes a raw crop and preprocesses it itself.
-- `Translator`: `translate(text, glossary, recent_lines) -> str`.
+- `Translator`: `translate(text, recent_lines) -> str`.
 - `Synthesizer`: brought in from the earlier TTS prototype (`synthesize(text, voice_key) -> ndarray`).
 - `AudioPlayer`: plays an array on the chosen output device.
 - Later `TextInput` also covers STT: anything that yields `(text, timestamp)`.

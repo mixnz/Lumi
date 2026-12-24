@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { usePageEvent } from "../../hooks/usePageEvent";
+import { usePageState } from "../../hooks/usePageState";
 import { api } from "../../lib/api";
 
 export interface ProfileItem {
@@ -12,9 +12,9 @@ export interface ProfileItem {
 export function useProfileList(): { profiles: ProfileItem[]; active: string } {
   const [state, setState] = useState<{ profiles: ProfileItem[]; active: string }>({ profiles: [], active: "" });
   const load = useCallback(() => api<{ profiles: ProfileItem[]; active: string }>("/api/profiles").then(setState, () => undefined), []);
+  const version = usePageState("profileVersion");
   useEffect(() => {
     void load();
-  }, [load]);
-  usePageEvent("profile-changed", () => void load());
+  }, [load, version]);
   return state;
 }

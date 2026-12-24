@@ -25,7 +25,7 @@ def test_the_profile_own_terms_count_as_words_even_when_short_or_invented():
 
 
 def test_the_ocr_source_drops_noise_and_still_reads_the_real_line_afterwards():
-    from tests.test_ocr_source import SUB, _settle, make
+    from tests.test_ocr_source import _settle, make
 
     source, grabber, engine, lines = make(text="MIXXADNX")
     t = _settle(source, grabber, 120, 0.0)

@@ -74,6 +74,7 @@ def cmd_test(args: argparse.Namespace) -> None:
     pytest = ["-m", "pytest", "-q"]
     if args.slow:
         pytest += ["-m", "slow"]
+    py("-m", "ruff", "check", "src", "tests", "scripts", "packaging")
     py(*pytest, *args.rest)
     run([NPM, "run", "typecheck"], cwd=FRONTEND)
     run([NPM, "test"], cwd=FRONTEND)

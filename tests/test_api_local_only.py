@@ -15,7 +15,7 @@ class Lister:
 
 
 class Translator:
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         return text
 
 

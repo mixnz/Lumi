@@ -19,7 +19,7 @@ class Echo:
     def __init__(self):
         self.texts = []
 
-    def translate(self, text, glossary, recent):
+    def translate(self, text, recent):
         self.texts.append(text)
         return text.replace("Ask", "Hỏi")
 
@@ -103,23 +103,32 @@ def test_a_default_profile_exists_and_is_active(env):
     assert client.get("/api/status").json()["profile"]["name"] == "Default"
 
 
+def change_active(client, **changes):
+    """Save the active profile with ``changes``, as the page does."""
+    profile = client.get("/api/profile").json()
+    return client.put(f"/api/profiles/{profile['id']}", json={**profile, **changes})
+
+
+def words(client):
+    profile = client.get("/api/profile").json()
+    return profile["glossary"], profile["never_translate"]
+
+
 def test_profiles_keep_separate_settings(env):
     client, *_ = env
     default_id = client.get("/api/profiles").json()["active"]
-    assert client.put("/api/glossary", json={"Old Bridge": "Cầu Cũ"}).status_code == 200
-    assert client.put("/api/never-translate", json=["Lumi"]).json() == ["Lumi"]
+    assert change_active(client, glossary={"Old Bridge": "Cầu Cũ"}, never_translate=["Lumi"]).status_code == 200
     other = client.post("/api/profiles", json={"name": "Other"}).json()
     assert other["glossary"] == {} and other["never_translate"] == []
     assert client.post(f"/api/profiles/{other['id']}/activate").status_code == 200
-    assert client.get("/api/glossary").json() == {} and client.get("/api/never-translate").json() == []
+    assert words(client) == ({}, [])
     client.post(f"/api/profiles/{default_id}/activate")
-    assert client.get("/api/glossary").json() == {"Old Bridge": "Cầu Cũ"}
-    assert client.get("/api/never-translate").json() == ["Lumi"]
+    assert words(client) == ({"Old Bridge": "Cầu Cũ"}, ["Lumi"])
 
 
 def test_a_copied_profile_starts_with_the_same_settings(env):
     client, *_ = env
-    client.put("/api/never-translate", json=["Lumi"])
+    change_active(client, never_translate=["Lumi"])
     default_id = client.get("/api/profiles").json()["active"]
     copy = client.post("/api/profiles", json={"name": "Copy", "copy_from": default_id}).json()
     assert copy["never_translate"] == ["Lumi"]
@@ -127,8 +136,7 @@ def test_a_copied_profile_starts_with_the_same_settings(env):
 
 def test_never_translate_and_glossary_hold_through_the_whole_pipeline(env):
     client, translator, *_ = env
-    client.put("/api/never-translate", json=["Lumi"])
-    client.put("/api/glossary", json={"now": "ngay"})
+    change_active(client, never_translate=["Lumi"], glossary={"now": "ngay"})
     (event,) = subtitles(client, 1, lambda: client.post("/api/text", json={"text": "Ask Lumi now."}))
     assert event["vietnamese"] == "Hỏi Lumi ngay."
     assert translator.texts == ["Ask <keep>Lumi</keep> <keep>ngay</keep>."]
@@ -136,8 +144,8 @@ def test_never_translate_and_glossary_hold_through_the_whole_pipeline(env):
 
 def test_bad_input_is_a_400_and_unknown_profile_a_404(env):
     client, *_ = env
-    assert client.put("/api/never-translate", json="Lumi").status_code == 400
-    assert client.put("/api/glossary", json={"a": ""}).status_code == 400
+    assert change_active(client, never_translate="Lumi").status_code == 400
+    assert change_active(client, glossary={"a": ""}).status_code == 400
     assert client.post("/api/profiles", json={"name": "  "}).status_code == 400
     assert client.post("/api/profiles", json={"name": "default"}).status_code == 400  # duplicate
     assert client.get("/api/profiles/deadbeef").status_code == 404
@@ -177,7 +185,7 @@ def test_regions_belong_to_the_profile(env):
 def test_watching_reads_the_screen_and_translates_new_lines_once(env):
     client, translator, engine, _ = env
     region = {"name": "Sub", "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.2, "action": "subtitle", "engine": "windows"}
-    client.put("/api/never-translate", json=["Lumi"])
+    change_active(client, never_translate=["Lumi"])
     client.put("/api/regions", json=[region])
     active = client.get("/api/profile").json()
     client.put(f"/api/profiles/{active['id']}", json={**active, "poll_ms": 100, "stable_ms": 100})

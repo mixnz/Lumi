@@ -34,15 +34,11 @@ describe("ComponentsCard", () => {
     expect(calls).toContain("POST /api/components/ocr/install");
   });
 
-  it("tells the rest of the page when an install finishes", async () => {
+  it("says when an install finishes", async () => {
     mockApi([[item("installing")], [item("ready")]]);
-    const heard = vi.fn();
-    window.addEventListener("lumi:components-changed", heard);
     render(<ComponentsCard />);
     expect(await screen.findByText("Đã cài", {}, { timeout: 3000 })).toBeTruthy();
-    expect(heard).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toBe("Đã cài xong.");
-    window.removeEventListener("lumi:components-changed", heard);
   });
 
   it("asks before removing", async () => {
