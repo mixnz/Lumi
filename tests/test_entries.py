@@ -3,9 +3,9 @@ import json
 import pytest
 
 from lumi.config import ConfigError, Settings
-from lumi.providers import FailoverTranslator, build_translator, resolve_chain
-from lumi.translation_cache import CachedTranslator, TranslationCache
-from lumi.translator import OpenAICompatTranslator, TranslationError
+from lumi.translate.providers import FailoverTranslator, build_translator, resolve_chain
+from lumi.translate.translation_cache import CachedTranslator, TranslationCache
+from lumi.translate.translator import OpenAICompatTranslator, TranslationError
 
 
 class Named:

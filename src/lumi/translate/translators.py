@@ -5,12 +5,12 @@ import time
 from collections.abc import Callable
 
 from lumi.config import ConfigError, Settings
-from lumi.engine_config import EngineConfigStore
-from lumi.local_llm import LocalLlm
+from lumi.translate.engine_config import EngineConfigStore
+from lumi.translate.local_llm import LocalLlm
 from lumi.profiles import Profile, ProfileError
-from lumi.providers import UnconfiguredTranslator, build_translator, provider_status
-from lumi.translation_cache import TranslationCache
-from lumi.translator import TranslationError, Translator
+from lumi.translate.providers import UnconfiguredTranslator, build_translator, provider_status
+from lumi.translate.translation_cache import TranslationCache
+from lumi.translate.translator import TranslationError, Translator
 
 
 class TranslatorHub:

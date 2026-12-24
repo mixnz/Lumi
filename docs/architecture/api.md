@@ -1,6 +1,6 @@
 # API
 
-Status: implemented. Code: `src/lumi/api.py` (wiring), `routes/` (one module per topic), `translators.py`,
+Status: implemented. Code: `src/lumi/api.py` (wiring), `routes/` (one module per topic), `translate/translators.py`,
 `speech_control.py`, `request_guard.py`, `capture_service.py`, `profiles.py`, `hub.py`, `config.py`.
 Default bind `127.0.0.1:18765` (see `ops/build.md` for the port rule); there is no login, so keep it on localhost or a trusted network.
 Routes that show or control the owner's screen or setup (`/api/sources`, `/api/capture*`,

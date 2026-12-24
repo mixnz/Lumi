@@ -8,10 +8,10 @@ from pydantic import BaseModel
 
 from lumi.capture_service import CaptureService
 from lumi.components import ComponentError, ComponentManager
-from lumi.engine_config import EngineConfigError, EngineConfigStore
-from lumi.local_llm import LocalLlm, LocalLlmError
-from lumi.translation_cache import TranslationCache
-from lumi.translators import TranslatorHub
+from lumi.translate.engine_config import EngineConfigError, EngineConfigStore
+from lumi.translate.local_llm import LocalLlm, LocalLlmError
+from lumi.translate.translation_cache import TranslationCache
+from lumi.translate.translators import TranslatorHub
 
 
 class EntryIn(BaseModel):

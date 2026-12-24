@@ -4,7 +4,7 @@ import time
 import pytest
 
 from lumi.components import ComponentManager, ComponentSpec, Part
-from lumi.local_llm import PORT, LocalLlm, LocalLlmError
+from lumi.translate.local_llm import PORT, LocalLlm, LocalLlmError
 
 
 class FakeProcess:

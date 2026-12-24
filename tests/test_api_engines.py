@@ -9,7 +9,7 @@ from lumi.capture.grabber import ImageFileGrabber
 from lumi.capture.sources import SourceInfo
 from lumi.capture_service import CaptureService
 from lumi.config import Settings
-from lumi.engine_config import EngineConfigStore
+from lumi.translate.engine_config import EngineConfigStore
 from lumi.ocr.engines import EngineRegistry
 
 

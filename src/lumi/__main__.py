@@ -19,10 +19,10 @@ from lumi.api import create_app
 from lumi import components
 from lumi.components import ComponentManager, load_manifest
 from lumi.config import ConfigError, Settings
-from lumi.engine_config import EngineConfigStore
+from lumi.translate.engine_config import EngineConfigStore
 from lumi.audio_config import DuckConfig
 from lumi.ducking import NullDucker, VolumeDucker
-from lumi.local_llm import LocalLlm
+from lumi.translate.local_llm import LocalLlm
 from lumi.player import SoundDevicePlayer
 from lumi.runtime import app_root, pick_port
 

@@ -8,9 +8,9 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from lumi.glossary import GlossaryError, validate_glossary
+from lumi.translate.glossary import GlossaryError, validate_glossary
 from lumi.languages import DEFAULT_LANGUAGE, LANGUAGES
-from lumi.providers import PRESETS
+from lumi.translate.providers import PRESETS
 from lumi.regions import Region, RegionError, regions_from_data
 
 MAX_NAME_CHARS = 40

@@ -4,7 +4,7 @@
 own tick; ``CachedTranslator`` puts that decision around one translator.
 
 The answer to a line is remembered per provider and model, and it does not depend on the lines
-spoken before it (the point of a cache). Fixed words are part of the text itself (``protect.py``), so a
+spoken before it (the point of a cache). Fixed words are part of the text itself (``translate/protect.py``), so a
 line with another glossary wording is a different entry.
 """
 
@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from lumi.translator import Translator
+from lumi.translate.translator import Translator
 
 MAX_ENTRIES = 20000
 

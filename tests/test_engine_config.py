@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from lumi.engine_config import EngineConfigError, EngineConfigStore, key_hint
+from lumi.translate.engine_config import EngineConfigError, EngineConfigStore, key_hint
 
 
 def test_an_empty_store_has_no_entries_and_no_env(tmp_path):

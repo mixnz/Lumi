@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.engine_config import EngineConfigStore
+from lumi.translate.engine_config import EngineConfigStore
 from tests.test_api_engines import Player, Synth
 from tests.test_local_llm import make, wait_for
 

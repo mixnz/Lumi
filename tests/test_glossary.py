@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.glossary import GlossaryError, validate_glossary
+from lumi.translate.glossary import GlossaryError, validate_glossary
 
 
 @pytest.mark.parametrize("bad", [[], "x", {"a": 1}, {1: "a"}, {"": "a"}, {"a": " "}])

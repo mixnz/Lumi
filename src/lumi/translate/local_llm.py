@@ -2,7 +2,7 @@
 
 The ``llama-server`` component holds the program; a ``translate-*`` component holds one model
 (``model.gguf``). Lumi starts the server on a fixed local port, waits until it answers, and the
-translator entry of that model (``providers.py``) talks to it like to any OpenAI-compatible server.
+translator entry of that model (``translate/providers.py``) talks to it like to any OpenAI-compatible server.
 Every model has its own server and port, so several can run together. The models that were
 running are remembered and started again when Lumi starts.
 """

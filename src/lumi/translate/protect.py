@@ -10,7 +10,7 @@ around the matches instead, so the fixed wording survives by construction.
 import re
 from collections import Counter
 
-from lumi.translator import Translator
+from lumi.translate.translator import Translator
 
 _TAG = re.compile(r"</?keep>", re.IGNORECASE)
 _KEPT = re.compile(r"<keep>(.*?)</keep>", re.DOTALL | re.IGNORECASE)

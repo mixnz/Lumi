@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.translator import TranslationError
+from lumi.translate.translator import TranslationError
 
 
 class FakeTranslator:

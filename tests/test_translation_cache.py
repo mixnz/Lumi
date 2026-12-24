@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.translation_cache import CachedTranslator, TranslationCache, cache_key
-from lumi.translator import TranslationError
+from lumi.translate.translation_cache import CachedTranslator, TranslationCache, cache_key
+from lumi.translate.translator import TranslationError
 from tests.test_api_engines import Synth
 
 

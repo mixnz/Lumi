@@ -1,7 +1,7 @@
 # Translation
 
 Status: `openai_compat` client, provider presets and failover are implemented
-(`src/lumi/translator.py`, `providers.py`, `glossary.py`); translation on this PC runs downloaded models in `llama-server` (`src/lumi/local_llm.py`).
+(`src/lumi/translate/translator.py`, `translate/providers.py`, `translate/glossary.py`); translation on this PC runs downloaded models in `llama-server` (`src/lumi/translate/local_llm.py`).
 Tests: `tests/test_translator.py`, `tests/test_providers.py`, `tests/test_engine_config.py`,
 `tests/test_api_engines.py`, `tests/test_glossary.py`.
 
@@ -42,7 +42,7 @@ Takeaways:
   another machine, cloud). `<think>`/`<thought>` blocks are removed from the answer;
   timeouts, 408, 429 and 5xx are retried (2 retries, 0.5 s doubling, `Retry-After`
   honoured up to 5 s; a longer one fails at once so the next translator can take the line); other 4xx fail at once; `extra_body` carries provider-specific parameters.
-- Translation on this PC (`src/lumi/local_llm.py`): components `llama-server` (the llama.cpp Vulkan build,
+- Translation on this PC (`src/lumi/translate/local_llm.py`): components `llama-server` (the llama.cpp Vulkan build,
   `files/server/`) and `translate-hymt3-1.8b` / `translate-hymt3-7b` (`files/model.gguf`). Every model has
   its own `llama-server -ngl 99 -c 4096 --alias <component id>` on its own fixed port (18780 + the model's
   position in the sorted list), started hidden and waited for on `/health`, so several models can run at
@@ -54,14 +54,14 @@ Takeaways:
   a short line in ~100-145 ms. The Hy-MT3 licence is the model owner's; it is shown by the model host when
   the file is downloaded.
 
-## Providers (`src/lumi/providers.py`)
+## Providers (`src/lumi/translate/providers.py`)
 `LUMI_TRANSLATOR_PROVIDER` names a preset: `deepseek`, `gemini`, `openai`, `openrouter`,
 `groq`, `mistral`, `together`, `ollama`, `lmstudio`, `llamacpp`. A preset gives the base URL
 and, only where it was tried (`deepseek`, `gemini`), a default model; for the others set the
 model. Without a provider, `LUMI_TRANSLATOR_BASE_URL` / `_MODEL` describe one custom endpoint.
 - Settings per provider: `LUMI_<NAME>_API_KEY`, `_MODEL`, `_BASE_URL` (the first provider also
   accepts `LUMI_TRANSLATOR_API_KEY` / `_MODEL` / `_BASE_URL`). They come from the process
-  environment and from `data/engines.json` (`src/lumi/engine_config.py`), which is written by
+  environment and from `data/engines.json` (`src/lumi/translate/engine_config.py`), which is written by
   the Engines section of the page and wins over the environment. Keys are never returned by
   the API and never stored in a profile or the repo.
 - `custom` is any other OpenAI-compatible server: set its address.
@@ -69,7 +69,7 @@ model. Without a provider, `LUMI_TRANSLATOR_BASE_URL` / `_MODEL` describe one cu
   for cloud providers, a key. Only configured providers can be chosen in a profile or as the
   application default (`LUMI_TRANSLATOR_PROVIDER` / the page); a profile that names an
   unconfigured one is rejected.
-- Translation cache (`translation_cache.py`): every entry's translator is wrapped by `CachedTranslator`,
+- Translation cache (`translate/translation_cache.py`): every entry's translator is wrapped by `CachedTranslator`,
   so a line that comes back is answered from `data/translations.db` (SQLite, 20000 lines, oldest used go
   first). The key is provider + model + the exact text (which already holds the fixed words), and it ignores
   the earlier lines (that is the trade-off of a cache). Failures and empty answers are never stored.
@@ -80,7 +80,7 @@ model. Without a provider, `LUMI_TRANSLATOR_BASE_URL` / `_MODEL` describe one cu
   is configured. Changing the engine settings rebuilds the translators at once.
 - A comma list (`deepseek,llamacpp`) is a failover chain: providers are tried in order; one
   that failed is skipped for 30 s; all failing raises `TranslationError`.
-- Entries (`engine_config.py`, `providers.py`): every saved API key or server address is one entry with
+- Entries (`translate/engine_config.py`, `translate/providers.py`): every saved API key or server address is one entry with
   its own label, provider, model, address and two ticks, `enabled` (translates) and `cache`; saving a key
   never turns it on. A model of this PC is an entry too (see above). The enabled entries, in list order,
   take turns (`FailoverTranslator(rotate=True)`: every line starts at the next entry, after the last the
@@ -97,7 +97,7 @@ System prompt: translate game dialogue from English to natural Vietnamese; keep 
 pairs are added as context (profile setting, default 3). When the text contains `<keep>` tags
 (below) the prompt also tells the model to copy their content unchanged.
 
-## Fixed words (`src/lumi/protect.py`)
+## Fixed words (`src/lumi/translate/protect.py`)
 Two lists per profile, both guaranteed, not hints:
 - Never-translate words: stay exactly as written in the source (casing of the source kept).
 - Glossary terms `English term -> Vietnamese`: always come out as that one wording.

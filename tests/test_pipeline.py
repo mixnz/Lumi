@@ -3,7 +3,7 @@ import time
 
 from lumi.events import SubtitleEvent
 from lumi.pipeline import Pipeline
-from lumi.translator import TranslationError
+from lumi.translate.translator import TranslationError
 
 
 class FakeTranslator:

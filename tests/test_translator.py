@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from lumi.translator import (
+from lumi.translate.translator import (
     OpenAICompatTranslator,
     TranslationError,
     build_messages,

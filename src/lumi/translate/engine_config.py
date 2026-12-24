@@ -15,7 +15,7 @@ import os
 import uuid
 from pathlib import Path
 
-from lumi.providers import PRESETS
+from lumi.translate.providers import PRESETS
 
 MAX_KEY_CHARS = 500
 MAX_LABEL_CHARS = 60

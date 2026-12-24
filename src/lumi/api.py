@@ -17,12 +17,12 @@ from lumi.components import ComponentManager
 from lumi.config import Settings
 from lumi.developer import DeveloperConfig, overlay_rows
 from lumi.ducking import Ducker
-from lumi.engine_config import EngineConfigStore
+from lumi.translate.engine_config import EngineConfigStore
 from lumi.events import SkippedEvent, SubtitleEvent
 from lumi.hotkeys import HotkeyConfig
 from lumi.hub import EventHub
 from lumi.languages import get_language
-from lumi.local_llm import LocalLlm
+from lumi.translate.local_llm import LocalLlm
 from lumi.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
 from lumi.ocr.readings.read_log import write_reads_to
@@ -44,9 +44,9 @@ from lumi.speech_control import SpeechControl
 from lumi.speech_discovery import Discovery
 from lumi.speech_queue import AudioPlayer
 from lumi.state_monitor import ChangeCounter, StateMonitor
-from lumi.translation_cache import TranslationCache
-from lumi.translator import Translator
-from lumi.translators import TranslatorHub
+from lumi.translate.translation_cache import TranslationCache
+from lumi.translate.translator import Translator
+from lumi.translate.translators import TranslatorHub
 from lumi.web_page import WEB_DIR, FreshStaticFiles
 
 logger = logging.getLogger(__name__)

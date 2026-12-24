@@ -1,8 +1,8 @@
 import pytest
 
 from lumi.config import ConfigError, Settings
-from lumi.providers import PRESETS, FailoverTranslator, build_translator, resolve_chain
-from lumi.translator import OpenAICompatTranslator, TranslationError
+from lumi.translate.providers import PRESETS, FailoverTranslator, build_translator, resolve_chain
+from lumi.translate.translator import OpenAICompatTranslator, TranslationError
 
 
 def _settings(**env):
@@ -121,7 +121,7 @@ def test_custom_provider_needs_an_address():
 
 
 def test_nothing_configured_gives_an_empty_chain_and_a_translator_that_explains():
-    from lumi.providers import UnconfiguredTranslator
+    from lumi.translate.providers import UnconfiguredTranslator
 
     assert resolve_chain(_settings(), {}) == []
     translator = build_translator(_settings(), {})
@@ -131,7 +131,7 @@ def test_nothing_configured_gives_an_empty_chain_and_a_translator_that_explains(
 
 
 def test_provider_status_tells_what_is_configured():
-    from lumi.providers import provider_status
+    from lumi.translate.providers import provider_status
 
     env = {"LUMI_DEEPSEEK_API_KEY": "k", "LUMI_OLLAMA_MODEL": "m"}
     by_name = {s["name"]: s for s in provider_status(env)}

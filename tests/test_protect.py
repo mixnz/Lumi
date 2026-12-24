@@ -1,7 +1,7 @@
 import pytest
 
-from lumi.protect import find_terms, restore_terms, translate_keeping
-from lumi.translator import TranslationError, build_messages
+from lumi.translate.protect import find_terms, restore_terms, translate_keeping
+from lumi.translate.translator import TranslationError, build_messages
 
 
 class Fake:

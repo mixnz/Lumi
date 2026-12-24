@@ -12,8 +12,8 @@ from collections.abc import Callable
 from typing import Protocol
 
 from lumi.events import ReadingInfo, SubtitleEvent
-from lumi.protect import translate_keeping
-from lumi.translator import TranslationError, Translator
+from lumi.translate.protect import translate_keeping
+from lumi.translate.translator import TranslationError, Translator
 
 logger = logging.getLogger(__name__)
 
