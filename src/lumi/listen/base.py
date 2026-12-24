@@ -17,6 +17,8 @@ class Word:
 
 
 class AudioCapture(Protocol):
+    error: str  # why a running capture stopped by itself; empty while it runs
+
     def start(self, pid: int, on_block: Callable[[np.ndarray], None]) -> None:
         """Deliver the sound of one process tree until ``stop``."""
 

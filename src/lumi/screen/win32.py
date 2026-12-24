@@ -10,6 +10,7 @@ dwmapi = ctypes.windll.dwmapi
 user32.IsWindow.argtypes = [wt.HWND]
 user32.IsWindowVisible.argtypes = [wt.HWND]
 user32.IsIconic.argtypes = [wt.HWND]
+user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
 user32.GetWindowTextLengthW.argtypes = [wt.HWND]
 user32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
 user32.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
@@ -57,6 +58,14 @@ def list_monitors() -> list[MonitorRect]:
 
     user32.EnumDisplayMonitors(None, None, callback_type(callback), 0)
     return found
+
+
+def window_pid(hwnd: int) -> int | None:
+    """The process that owns a window; None if the window is gone."""
+    pid = wt.DWORD(0)
+    if not user32.IsWindow(hwnd) or not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+        return None
+    return pid.value or None
 
 
 def window_geometry(hwnd: int) -> WindowGeometry | None:
