@@ -4,7 +4,6 @@ import { wholeNumber } from "../../lib/validate";
 
 /** What the profile forms hold while being edited: everything as the text typed. */
 export interface Draft {
-  name: string;
   never: string;
   glossary: string;
   provider: string;
@@ -16,9 +15,10 @@ export interface Draft {
   fastPoll: string;
 }
 
+export type CustomKey = Exclude<keyof Draft, "never" | "glossary">;
+
 export function draftFrom(profile: Profile): Draft {
   return {
-    name: profile.name,
     never: profile.never_translate.join("\n"),
     glossary: glossaryText(profile.glossary),
     provider: profile.translator_provider,
@@ -31,31 +31,32 @@ export function draftFrom(profile: Profile): Draft {
   };
 }
 
-/**
- * The saved profile with the draft's values on top. Starts from a freshly read profile because the regions
- * and the source are saved by other parts of the page. Throws an Error with the reason when a value is wrong.
- */
-export function applyDraft(saved: Profile, draft: Draft): { body: Omit<Profile, "id">; clash: string[] } {
-  if (!draft.name.trim()) throw new Error("Tên profile phải có từ 1 đến 40 ký tự.");
+/** The saved profile with the draft's glossary on top; the other fields stay as saved. */
+export function applyGlossary(saved: Profile, draft: Draft): { body: Omit<Profile, "id">; clash: string[] } {
   const glossary = parseGlossary(draft.glossary);
   const never = lines(draft.never);
   const { id: _id, ...rest } = saved;
-  return {
-    body: {
-      ...rest,
-      name: draft.name,
-      never_translate: never,
-      glossary,
-      translator_provider: draft.provider.trim(),
-      translator_model: draft.model.trim(),
-      source_language: draft.language,
-      context_lines: wholeNumber(draft.context, "Ngữ cảnh", 0, 10),
-      poll_ms: wholeNumber(draft.poll, "Thời gian quét", 100, 2000),
-      stable_ms: wholeNumber(draft.stable, "Thời gian chờ ổn định", 100, 3000),
-      fast_poll_ms: wholeNumber(draft.fastPoll, "Thời gian quét nhanh", 50, 1000),
-    },
-    clash: clashingTerms(glossary, never),
-  };
+  return { body: { ...rest, never_translate: never, glossary }, clash: clashingTerms(glossary, never) };
+}
+
+/** One custom field as the profile stores it. Throws an Error with the reason when the value is wrong. */
+export function customPatch(key: CustomKey, value: string): Partial<Profile> {
+  switch (key) {
+    case "provider":
+      return { translator_provider: value.trim() };
+    case "model":
+      return { translator_model: value.trim() };
+    case "language":
+      return { source_language: value };
+    case "context":
+      return { context_lines: wholeNumber(value, "Ngữ cảnh", 0, 10) };
+    case "poll":
+      return { poll_ms: wholeNumber(value, "Thời gian quét", 100, 2000) };
+    case "stable":
+      return { stable_ms: wholeNumber(value, "Thời gian chờ ổn định", 100, 3000) };
+    case "fastPoll":
+      return { fast_poll_ms: wholeNumber(value, "Thời gian quét nhanh", 50, 1000) };
+  }
 }
 
 export function clashNotice(clash: string[]): string {

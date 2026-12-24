@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import { capture } from "./captureController";
 import { CURSORS, MIN_DRAG_RATIO, dragBox, editedBox, hitTest, toRatio } from "./geometry";
@@ -21,6 +21,7 @@ export function Preview() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const interaction = useRef<Interaction>({ drag: null, edit: null });
   const [, redraw] = useReducer((tick: number) => tick + 1, 0);
+  const [ratio, setRatio] = useState(16 / 9);
 
   const current = interaction.current;
   const shown = regions.map((region, index) => (current.edit?.index === index ? { ...region, ...current.edit.box } : region));
@@ -89,13 +90,28 @@ export function Preview() {
     redraw();
   };
 
+  // As large as fits in the stage without losing the picture's shape, so the canvas is exactly over the picture.
+  const fit = hasFrame ? { aspectRatio: String(ratio), width: `min(100cqw, calc(100cqh * ${ratio}))` } : undefined;
+
   return (
-    <div id="preview-box" ref={boxElement} className={hasFrame ? "preview-box live" : "preview-box"}>
-      <img id="preview" alt="Xem trước nguồn" draggable={false} src={pictureUrl || undefined} onLoad={redraw} />
-      <canvas id="overlay" ref={canvas} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
-      <p id="preview-hint" className="hint">
-        Chọn nguồn để chụp một ảnh tĩnh (bấm “Chụp thêm ảnh” khi cảnh đổi, ảnh sẽ chạy cho đến khi bạn kéo xong một vùng). Kéo chuột trên ảnh để vẽ vùng chứa chữ; bấm vào vùng để chọn, kéo để di chuyển, kéo cạnh hoặc góc để đổi cỡ.
-      </p>
+    <div className="stage">
+      <div id="preview-box" ref={boxElement} className={hasFrame ? "picture live" : "picture"} style={fit}>
+        <img
+          id="preview"
+          alt="Xem trước nguồn"
+          draggable={false}
+          src={pictureUrl || undefined}
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget;
+            if (naturalWidth && naturalHeight) setRatio(naturalWidth / naturalHeight);
+            redraw();
+          }}
+        />
+        <canvas id="overlay" ref={canvas} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+        <p id="preview-hint" className="hint">
+          Chọn nguồn để chụp ảnh, rồi kéo chuột trên ảnh để vẽ vùng chứa chữ.
+        </p>
+      </div>
     </div>
   );
 }

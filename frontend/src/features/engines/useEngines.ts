@@ -58,7 +58,7 @@ export function useEngines(show: Show) {
       : Promise.resolve(false);
 
   const add = (body: object) =>
-    change(() => api<Changed>("/api/engines/entries", { method: "POST", body }), "Đã thêm. Tick “Dịch” ở dòng đó để dùng", "Không thêm được.");
+    change(() => api<Changed>("/api/engines/entries", { method: "POST", body }), "Đã thêm. Bật công tắc “Dịch” ở dòng đó để dùng", "Không thêm được.");
 
   const test = async (entry: EngineEntry) => {
     show(`Đang thử ${entry.label}…`);
@@ -78,7 +78,7 @@ export function useEngines(show: Show) {
       await (running ? api(path, { method: "DELETE" }) : api(path, { method: "POST", body: {} }));
       setView(await api<EnginesView>("/api/engines"));
     } catch (error) {
-      show(errorMessage(error, "Không bật được."));
+      show(errorMessage(error, running ? "Không tắt được." : "Không bật được."));
     }
   };
 

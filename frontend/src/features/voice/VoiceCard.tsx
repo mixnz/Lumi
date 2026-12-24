@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Badge, Button, Card, Message, Row, Select } from "../../components/ui";
+import { Badge, Button, Card, Message, Select, SettingRow } from "../../components/ui";
 import type { Kind } from "../../components/ui";
 import { useMessage } from "../../hooks/useMessage";
 import { api, errorMessage } from "../../lib/api";
@@ -23,8 +23,7 @@ const STATE_TEXT: Record<EngineStatus["state"], string> = {
 
 export function engineBadge(status: EngineStatus): { text: string; kind: Kind } {
   const kind: Kind = status.state === "ready" ? "ok" : status.state === "failed" ? "bad" : "";
-  const label = status.profile && status.state !== "none" ? ` (${PROFILE_LABELS[status.profile] ?? status.profile})` : "";
-  return { text: STATE_TEXT[status.state] + label, kind };
+  return { text: STATE_TEXT[status.state], kind };
 }
 
 export function VoiceCard() {
@@ -50,18 +49,14 @@ export function VoiceCard() {
 
   const badge = engineBadge(status);
   return (
-    <Card
-      id="voice"
-      title="Giọng đọc"
-      hint="Nạp giọng một lần mỗi lần mở app. “CPU nhẹ” chạy ở mọi máy; “GPU” cần card NVIDIA và PyTorch."
-    >
-      <Row>
+    <Card id="voice">
+      <SettingRow label="Giọng đọc" help="Nạp giọng một lần mỗi lần mở app. “CPU nhẹ” chạy ở mọi máy; “GPU” cần card NVIDIA và PyTorch.">
+        <Badge kind={badge.kind}>{badge.text}</Badge>
         <Select aria-label="Giọng đọc" options={options} value={choice} onChange={(event) => setChoice(event.target.value)} />
-        <Button primary onClick={load} disabled={status.state === "loading" || !choice}>
+        <Button variant="primary" onClick={load} disabled={status.state === "loading" || !choice}>
           Nạp giọng
         </Button>
-        <Badge kind={badge.kind}>{badge.text}</Badge>
-      </Row>
+      </SettingRow>
       <Message message={status.error ? { text: "Lỗi giọng đọc: " + status.error, kind: "", version: 0 } : message} />
     </Card>
   );

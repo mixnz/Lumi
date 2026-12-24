@@ -1,4 +1,4 @@
-/** A range with its value shown next to the label: "Các app khác còn 25%". ``onCommit`` fires when the drag ends. */
+/** A range with its value beside it. ``onCommit`` fires when the drag ends. */
 export function Slider({
   label,
   unit = "",
@@ -21,11 +21,10 @@ export function Slider({
   onCommit: (value: number) => void;
 }) {
   return (
-    <label>
-      {label} <output>{value}</output>
-      {unit}{" "}
+    <>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}
@@ -35,6 +34,10 @@ export function Slider({
         onPointerUp={(event) => onCommit(Number((event.target as HTMLInputElement).value))}
         onKeyUp={(event) => onCommit(Number((event.target as HTMLInputElement).value))}
       />
-    </label>
+      <output>
+        {value}
+        {unit}
+      </output>
+    </>
   );
 }

@@ -5,7 +5,8 @@
 import { createStore } from "./store";
 
 export type View = "profile" | "settings";
-export type Sub = "regions" | "glossary" | "advanced";
+export type Sub = "regions" | "glossary" | "custom";
+export type SettingsTab = "translate" | "voice" | "screen" | "extra";
 
 export interface CaptureView {
   running: boolean;
@@ -15,6 +16,9 @@ export interface CaptureView {
 export interface PageState {
   view: View;
   sub: Sub;
+  settingsTab: SettingsTab;
+  /** The glossary tab holds text that is not saved yet. */
+  glossaryDirty: boolean;
   capture: CaptureView | null;
   /** Grows each time the active profile was (re)loaded: parts that show it read it again. */
   profileVersion: number;
@@ -22,7 +26,7 @@ export interface PageState {
   note: { text: string; version: number };
 }
 
-const INITIAL: PageState = { view: "profile", sub: "regions", capture: null, profileVersion: 0, note: { text: "", version: 0 } };
+const INITIAL: PageState = { view: "profile", sub: "regions", settingsTab: "translate", glossaryDirty: false, capture: null, profileVersion: 0, note: { text: "", version: 0 } };
 const store = createStore<PageState>(INITIAL);
 
 export const pageState = store.get;

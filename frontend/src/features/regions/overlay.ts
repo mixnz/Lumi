@@ -3,6 +3,14 @@ import type { Box } from "./geometry";
 
 const HANDLES: [number, number][] = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]];
 
+/** The text, cut with "…" until it is no wider than ``width``, so that neighbouring labels stay readable. */
+export function fitLabel(ctx: Pick<CanvasRenderingContext2D, "measureText">, text: string, width: number): string {
+  if (ctx.measureText(text).width <= width) return text;
+  let cut = text.length;
+  while (cut > 0 && ctx.measureText(text.slice(0, cut) + "…").width > width) cut -= 1;
+  return text.slice(0, cut) + "…";
+}
+
 /** Draws every region over the picture, handles on the selected one, and the rectangle being dragged. */
 export function drawOverlay(
   canvas: HTMLCanvasElement,
@@ -28,8 +36,13 @@ export function drawOverlay(
     ctx.fillStyle = color + "22";
     ctx.fillRect(r.x * width, r.y * height, r.w * width, r.h * height);
     ctx.strokeRect(r.x * width, r.y * height, r.w * width, r.h * height);
+    const label = fitLabel(ctx, `${i + 1} · ${r.name}`, Math.max(r.w * width - 10, 90));
+    const top = Math.max(0, r.y * height - 18);
     ctx.fillStyle = color;
-    ctx.fillText(r.name, r.x * width + 4, Math.max(14, r.y * height - 5));
+    ctx.fillRect(r.x * width, top, ctx.measureText(label).width + 10, 18);
+    ctx.fillStyle = "#0b0d10";
+    ctx.fillText(label, r.x * width + 5, top + 13);
+    ctx.fillStyle = color;
     if (i === selected) {
       for (const [hx, hy] of HANDLES) ctx.fillRect((r.x + r.w * hx) * width - 4, (r.y + r.h * hy) * height - 4, 8, 8);
     }

@@ -43,13 +43,21 @@ describe("Dock", () => {
     expect(screen.getByText("Không đọc được: garbage")).toBeTruthy();
   });
 
+  it("shows the speech queue only while speaking", () => {
+    render(<Dock />);
+    emit("speech", { state: "speaking", waiting: 2, speed: 1.25 });
+    expect(screen.getByText("Đang phát giọng · còn 2 câu chờ · ×1.3")).toBeTruthy();
+    emit("speech", { state: "idle" });
+    expect(screen.queryByText(/Đang phát giọng/)).toBeNull();
+  });
+
   it("opens and closes the drawer", async () => {
     const { container } = render(<Dock />);
     const drawer = container.querySelector("#drawer") as HTMLElement;
     expect(drawer.hidden).toBe(true);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Lịch sử ▴" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Lịch sử và thử câu" }));
     expect(drawer.hidden).toBe(false);
-    expect(screen.getByRole("button", { name: "Lịch sử ▾" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lịch sử và thử câu" }).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("sends the quick test sentence with Ctrl+Enter and clears the box", async () => {

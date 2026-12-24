@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Card, Checkbox, Message, Row, Slider } from "../../components/ui";
+import { Card, Message, SettingRow, Slider, Switch } from "../../components/ui";
 import { useMessage } from "../../hooks/useMessage";
 import { api, errorMessage } from "../../lib/api";
 import type { DuckingConfig } from "../../lib/types";
@@ -23,27 +23,27 @@ export function DuckingCard() {
     }
   };
 
+  const label = "Giảm âm lượng ứng dụng khác khi đọc";
   return (
-    <Card
-      id="ducking"
-      title="Giảm âm lượng máy khi đọc"
-      hint="Khi Lumi đọc, âm lượng các ứng dụng khác giảm xuống rồi tăng lại từ từ khi đọc xong."
-    >
-      <Row>
-        <Checkbox label="Bật" checked={config.enabled} onChange={(enabled) => void save({ ...config, enabled })} />
-        <Slider
-          label="Các app khác còn"
-          unit="%"
-          min={0}
-          max={100}
-          step={5}
-          value={config.level}
-          disabled={!config.enabled}
-          onChange={(level) => setConfig({ ...config, level })}
-          onCommit={(level) => void save({ ...config, level })}
-        />
-        <Message message={message} />
-      </Row>
+    <Card id="ducking">
+      <SettingRow label={label} help="Khi Lumi đọc, âm lượng các ứng dụng khác giảm xuống rồi tăng lại từ từ khi đọc xong.">
+        <Switch label={label} checked={config.enabled} onChange={(enabled) => void save({ ...config, enabled })} />
+      </SettingRow>
+      {config.enabled && (
+        <SettingRow label="Các ứng dụng khác còn">
+          <Slider
+            label="Các ứng dụng khác còn"
+            unit="%"
+            min={0}
+            max={100}
+            step={5}
+            value={config.level}
+            onChange={(level) => setConfig({ ...config, level })}
+            onCommit={(level) => void save({ ...config, level })}
+          />
+        </SettingRow>
+      )}
+      <Message message={message} />
     </Card>
   );
 }

@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { Button } from "../../components/ui";
 import { useStreamEvent } from "../../hooks/useStreamEvent";
+import { speechText } from "../shell/badges";
+import type { SpeechStatus } from "../shell/badges";
 import { QuickTest } from "./QuickTest";
 import { pushHistory, skippedHistory, subtitleHistory, subtitleLines } from "./subtitle";
 import type { HistoryItem, SkippedEvent, SubtitleEvent } from "./subtitle";
@@ -11,6 +13,8 @@ export function Dock() {
   const [subtitle, setSubtitle] = useState<SubtitleEvent | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [open, setOpen] = useState(false);
+  const [speech, setSpeech] = useState<SpeechStatus>({ state: "idle" });
+  useStreamEvent<SpeechStatus>("speech", setSpeech);
 
   useStreamEvent<SubtitleEvent>("subtitle", (event) => {
     setSubtitle(event);
@@ -38,11 +42,12 @@ export function Dock() {
       </aside>
       <footer id="dock" aria-live="polite">
         <div className="dock-text">
-          <p className={lines.failed ? "vi error" : "vi"}>{lines.vi}</p>
+          <p className={lines.failed ? "vi error" : subtitle ? "vi" : "vi idle"}>{lines.vi}</p>
           <p className="en">{lines.en}</p>
         </div>
-        <Button title="Lịch sử và thử nhanh" onClick={() => setOpen(!open)}>
-          {open ? "Lịch sử ▾" : "Lịch sử ▴"}
+        {speechText(speech) && <span className="badge ok">{speechText(speech)}</span>}
+        <Button variant="ghost" icon="list" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Lịch sử và thử câu
         </Button>
       </footer>
     </>

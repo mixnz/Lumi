@@ -3,25 +3,45 @@ import userEvent from "@testing-library/user-event";
 
 import { OverlayCard } from "./OverlayCard";
 
+function mockApi(enabled: boolean) {
+  const puts: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "PUT") puts.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ enabled, font_size: 30, background: 60, offset: 0 }));
+    }),
+  );
+  return puts;
+}
+
 describe("OverlayCard", () => {
-  it("saves the values as the API names them", async () => {
-    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) =>
-      new Response(JSON.stringify(init?.method === "PUT" ? {} : { enabled: false, font_size: 30, background: 60, offset: 0 })));
-    vi.stubGlobal("fetch", fetchMock);
+  it("shows the numbers only when on, and switching saves at once", async () => {
+    const puts = mockApi(false);
+    render(<OverlayCard />);
+    expect(screen.queryByLabelText("Cỡ chữ")).toBeNull();
+    await userEvent.setup().click(await screen.findByRole("switch", { name: "Phụ đề đè lên game" }));
+    expect(await screen.findByLabelText("Cỡ chữ")).toBeTruthy();
+    await waitFor(() => expect(puts).toEqual([{ enabled: true, font_size: 30, background: 60, offset: 0 }]));
+  });
+
+  it("saves a number when the field is left", async () => {
+    const puts = mockApi(true);
     render(<OverlayCard />);
     const font = await screen.findByDisplayValue("30");
     fireEvent.change(font, { target: { value: "40" } });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Lưu" }));
-    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
-    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ enabled: false, font_size: 40, background: 60, offset: 0 });
+    fireEvent.blur(font);
+    await waitFor(() => expect(puts).toEqual([{ enabled: true, font_size: 40, background: 60, offset: 0 }]));
   });
 
-  it("names the field that is out of range", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ enabled: false, font_size: 30, background: 60, offset: 0 }))));
+  it("sends nothing for a number out of range and names it", async () => {
+    const puts = mockApi(true);
     render(<OverlayCard />);
-    fireEvent.change(await screen.findByDisplayValue("30"), { target: { value: "5" } });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Lưu" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Cỡ chữ");
+    const font = await screen.findByDisplayValue("30");
+    fireEvent.change(font, { target: { value: "5" } });
+    fireEvent.blur(font);
+    expect((await screen.findByRole("alert")).textContent).toContain("Cỡ chữ");
+    expect((font as HTMLInputElement).value).toBe("5");
+    expect(puts).toEqual([]);
   });
 });

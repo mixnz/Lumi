@@ -20,7 +20,8 @@ describe("SpeechServerCard", () => {
   it("shows the pairing form when nothing is paired", async () => {
     mockApi({ "GET /api/speech-server": UNPAIRED });
     render(<SpeechServerCard />);
-    expect(await screen.findByRole("button", { name: "Ghép cặp" })).toBeTruthy();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Ghép cặp…" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("fills the address from a found server and pairs", async () => {
@@ -32,12 +33,14 @@ describe("SpeechServerCard", () => {
     });
     const user = userEvent.setup();
     render(<SpeechServerCard />);
-    await user.click(await screen.findByRole("button", { name: "Tìm máy chủ" }));
+    await user.click(await screen.findByRole("button", { name: "Ghép cặp…" }));
+    await user.click(screen.getByRole("button", { name: "Tìm máy chủ" }));
     await user.click(await screen.findByRole("button", { name: /Mini PC/ }));
     expect((screen.getByLabelText("Địa chỉ máy chủ") as HTMLInputElement).value).toBe("10.0.0.5:8765");
     await user.type(screen.getByLabelText("Mã ghép cặp"), "123456");
     await user.click(screen.getByRole("button", { name: "Ghép cặp" }));
     expect(await screen.findByText("Sẵn sàng")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
     const pairCall = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
     expect(JSON.parse(String(pairCall?.[1]?.body))).toEqual({ address: "10.0.0.5:8765", code: "123456" });
   });
@@ -46,7 +49,8 @@ describe("SpeechServerCard", () => {
     mockApi({ "GET /api/speech-server": UNPAIRED });
     const user = userEvent.setup();
     render(<SpeechServerCard />);
-    await user.click(await screen.findByRole("button", { name: "Ghép cặp" }));
+    await user.click(await screen.findByRole("button", { name: "Ghép cặp…" }));
+    await user.click(screen.getByRole("button", { name: "Ghép cặp" }));
     expect(screen.getByRole("status").textContent).toContain("Nhập địa chỉ");
   });
 
@@ -60,6 +64,6 @@ describe("SpeechServerCard", () => {
     render(<SpeechServerCard />);
     expect(await screen.findByText("Không kết nối được")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Bỏ ghép cặp" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Ghép cặp" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ghép cặp…" })).toBeTruthy());
   });
 });

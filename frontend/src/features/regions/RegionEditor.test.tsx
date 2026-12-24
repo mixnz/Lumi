@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { resetPageState } from "../../lib/pageState";
 import { RegionEditor } from "./RegionEditor";
-import { engineOptions } from "./RegionCard";
+import { engineOptions } from "./RegionForm";
 import { capture } from "./captureController";
 
 const region = { name: "Dialogue", x: 0.1, y: 0.6, w: 0.5, h: 0.2, action: "speak", engine: "rapidocr", mode: "auto" } as const;
@@ -108,10 +108,10 @@ describe("RegionEditor", () => {
 
   it("shows the OCR result and the live button label", async () => {
     mockApi();
-    capture.set({ regions: [{ ...region }], ocr: { Dialogue: { text: "Hello", bad: false } }, live: true });
+    capture.set({ regions: [{ ...region }], ocr: { Dialogue: { text: "Hello", bad: false } }, live: true, selected: 0 });
     render(<RegionEditor />);
     expect(screen.getByText("Hello")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hủy" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dừng" })).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: "Xóa" }));
   });
 });

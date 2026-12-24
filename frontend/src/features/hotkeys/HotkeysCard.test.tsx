@@ -40,7 +40,7 @@ describe("HotkeysCard", () => {
     const seconds = await screen.findByDisplayValue("5");
     fireEvent.change(seconds, { target: { value: "99" } });
     fireEvent.blur(seconds);
-    expect((await screen.findByRole("status")).textContent).toContain("từ 2 đến 15");
+    expect((await screen.findByRole("alert")).textContent).toContain("từ 2 đến 15");
     expect(fetchMock.mock.calls.every(([, init]) => init?.method !== "PUT")).toBe(true);
   });
 });

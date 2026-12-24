@@ -4,18 +4,21 @@ import { Button } from "../../components/ui";
 import { usePageState } from "../../hooks/usePageState";
 import { capture } from "./captureController";
 import { Preview } from "./Preview";
-import { RegionCard } from "./RegionCard";
+import { RegionForm } from "./RegionForm";
+import { RegionNumbers } from "./RegionNumbers";
 import { SourcePicker } from "./SourcePicker";
+import { UndoToast } from "./UndoToast";
 import { useCapture } from "./useCapture";
 
 const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
 
-/** The "Vùng đọc" tab: the picture with its regions, the source picker and one card per region. */
+/** The "Vùng đọc" tab: the picture with its regions on the left, the selected region's form on the right. */
 export function RegionEditor() {
   const { regions, selected, live, snapshotBusy, message, engines, ocr } = useCapture();
   const view = usePageState("view");
   const sub = usePageState("sub");
   const visible = view === "profile" && sub === "regions";
+  const region = regions[selected];
 
   useEffect(() => capture.setVisible(visible), [visible]);
 
@@ -31,29 +34,34 @@ export function RegionEditor() {
 
   return (
     <section id="sub-regions" className="regions-layout" hidden={sub !== "regions"}>
-      <Preview />
-      <aside className="regions-side">
-        <Button
-          id="capture-snapshot"
-          className="wide"
-          title="Cập nhật ảnh liên tục để kéo vùng; ảnh đứng yên lại khi kéo xong hoặc bấm Hủy"
-          disabled={snapshotBusy}
-          onClick={() => void capture.toggleLive()}
-        >
-          {live ? "Hủy" : "Chụp thêm ảnh"}
-        </Button>
-        <SourcePicker />
-        {regions.length > 0 && (
-          <div id="regions" className="region-list">
-            {regions.map((region, index) => (
-              <RegionCard key={index} region={region} index={index} selected={index === selected} engines={engines} result={ocr[region.name]} />
-            ))}
-          </div>
-        )}
+      <div className="regions-main">
+        <div className="toolbar">
+          <SourcePicker />
+          <Button
+            id="capture-snapshot"
+            title="Cập nhật ảnh liên tục để kéo vùng; ảnh đứng yên lại khi kéo xong"
+            disabled={snapshotBusy}
+            onClick={() => void capture.toggleLive()}
+          >
+            {live ? "Dừng" : "Làm mới ảnh"}
+          </Button>
+          <span className="sp" />
+          <span className="muted small">Kéo trên ảnh để thêm vùng</span>
+        </div>
         <p id="regions-message" className="message" role="status">
           {message}
         </p>
+        <Preview />
+      </div>
+      <aside className="panel">
+        <RegionNumbers regions={regions} selected={selected} />
+        {region ? (
+          <RegionForm key={selected} region={region} index={selected} engines={engines} result={ocr[region.name]} />
+        ) : (
+          <p className="muted">{regions.length ? "Chọn một vùng để sửa." : "Chưa có vùng nào. Kéo chuột trên ảnh để vẽ vùng chứa chữ."}</p>
+        )}
       </aside>
+      {visible && <UndoToast />}
     </section>
   );
 }

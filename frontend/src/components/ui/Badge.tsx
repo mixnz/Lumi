@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 export type Kind = "ok" | "bad" | "";
 
-/** A small status pill. With ``onClick`` it is a button-like badge. */
-export function Badge({ kind = "", title, onClick, children }: { kind?: Kind; title?: string; onClick?: () => void; children: ReactNode }) {
+/** A small status pill. */
+export function Badge({ kind = "", title, children }: { kind?: Kind; title?: string; children: ReactNode }) {
   return (
-    <span className={kind ? `badge ${kind}` : "badge"} title={title} onClick={onClick} style={onClick ? { cursor: "pointer" } : undefined}>
+    <span className={kind ? `badge ${kind}` : "badge"} title={title}>
       {children}
     </span>
   );

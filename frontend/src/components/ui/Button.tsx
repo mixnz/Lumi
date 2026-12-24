@@ -1,5 +1,22 @@
 import type { ButtonHTMLAttributes } from "react";
 
-export function Button({ primary = false, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
-  return <button type="button" className={[primary ? "primary" : "", className].filter(Boolean).join(" ") || undefined} {...props} />;
+import { Icon } from "./Icon";
+import type { IconName } from "./Icon";
+
+export type Variant = "primary" | "secondary" | "ghost" | "danger";
+
+export function Button({
+  variant = "secondary",
+  icon,
+  className = "",
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: IconName }) {
+  const classes = ["btn", variant === "secondary" ? "" : variant, icon && !children ? "square" : "", className].filter(Boolean).join(" ");
+  return (
+    <button type="button" className={classes} {...props}>
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  );
 }

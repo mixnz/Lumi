@@ -5,18 +5,17 @@ import { useMessage } from "../../hooks/useMessage";
 import { usePageState } from "../../hooks/usePageState";
 import { api } from "../../lib/api";
 import type { Sub } from "../../lib/pageState";
-import type { Profile, StatusResponse } from "../../lib/types";
+import type { StatusResponse } from "../../lib/types";
 import { showSub } from "../page/pageController";
 
 const TABS: { sub: Sub; label: string }[] = [
   { sub: "regions", label: "Vùng đọc" },
   { sub: "glossary", label: "Từ điển" },
-  { sub: "advanced", label: "Nâng cao" },
+  { sub: "custom", label: "Tùy chỉnh" },
 ];
 
-/** The profile's name, its three tabs, and the page's notes about the profile (for example a provider that cannot be used). */
+/** The profile's three tabs, and the page's notes about the profile (for example a provider that cannot be used). */
 export function ProfileHead() {
-  const [name, setName] = useState("Profile");
   const sub = usePageState("sub");
   const [message, show] = useMessage();
   // Kept apart from the notes: reading the profile again must not wipe what an action has just said.
@@ -24,8 +23,7 @@ export function ProfileHead() {
 
   const load = useCallback(async () => {
     try {
-      const [profile, status] = await Promise.all([api<Profile>("/api/profile"), api<StatusResponse & { profile?: { startup_error?: string } }>("/api/status")]);
-      setName(profile.name);
+      const status = await api<StatusResponse & { profile?: { startup_error?: string } }>("/api/status");
       setWarning(status.profile?.startup_error ? "Profile này chưa dùng được nhà cung cấp đã chọn: " + status.profile.startup_error : "");
     } catch {
       // the page loads again on the next change
@@ -42,21 +40,22 @@ export function ProfileHead() {
   }, [note, show]);
 
   return (
-    <div className="profile-head">
-      <h2 id="profile-title">{name}</h2>
-      <nav id="subnav">
+    <>
+      <nav className="tabs" role="tablist">
         {TABS.map((tab) => (
-          <button key={tab.sub} type="button" aria-selected={sub === tab.sub} onClick={() => showSub(tab.sub)}>
+          <button key={tab.sub} type="button" role="tab" className="tab" aria-selected={sub === tab.sub} onClick={() => showSub(tab.sub)}>
             {tab.label}
           </button>
         ))}
       </nav>
-      {warning && (
-        <p className="message" role="alert">
-          {warning}
-        </p>
-      )}
-      <Message message={message} />
-    </div>
+      <div className="note">
+        {warning && (
+          <p className="message" role="alert">
+            {warning}
+          </p>
+        )}
+        <Message message={message} />
+      </div>
+    </>
   );
 }

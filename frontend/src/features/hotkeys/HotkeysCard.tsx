@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Card, HotkeyInput, Message, NumberField, Row } from "../../components/ui";
+import { Card, HotkeyInput, Message, NumberField, SettingRow } from "../../components/ui";
 import { useMessage } from "../../hooks/useMessage";
 import { api, errorMessage } from "../../lib/api";
 import { wholeNumber } from "../../lib/validate";
@@ -17,11 +17,14 @@ const FIELD_NAMES: Record<string, string> = { cycle: "Phím chuyển vùng", sca
 export function HotkeysCard() {
   const [keys, setKeys] = useState({ cycle: "", scan: "" });
   const [seconds, setSeconds] = useState("");
+  const [saved, setSaved] = useState("");
+  const [wrong, setWrong] = useState("");
   const [message, show] = useMessage();
 
   const apply = (data: Hotkeys): boolean => {
     setKeys({ cycle: data.cycle, scan: data.scan });
     setSeconds(String(data.seconds));
+    setSaved(String(data.seconds));
     const problems = Object.entries(data.errors ?? {}).filter(([, text]) => text);
     if (problems.length) show(problems.map(([key, text]) => `${FIELD_NAMES[key] ?? key}: ${text}`).join(" "));
     return problems.length === 0;
@@ -37,9 +40,10 @@ export function HotkeysCard() {
     try {
       secondsValue = wholeNumber(seconds, "Thời gian đọc", 2, 15);
     } catch (error) {
-      show((error as Error).message);
+      setWrong((error as Error).message);
       return;
     }
+    setWrong("");
     try {
       const data = await api<Hotkeys>("/api/hotkeys", { method: "PUT", body: { ...keys, seconds: secondsValue, ...changes } });
       if (apply(data)) show("Đã lưu.", "ok");
@@ -51,15 +55,19 @@ export function HotkeysCard() {
   return (
     <Card
       id="hotkey-settings"
-      title="Phím tắt cho vùng “Bấm phím”"
-      hint="Vùng có chế độ “Bấm phím” không được quét liên tục. Phím thứ nhất chuyển qua lại giữa các vùng đó (một khung hiện lên màn hình), phím thứ hai đọc vùng đang chọn trong vài giây. Hoạt động khi game đang mở, sau khi bấm “Bắt đầu”. Bấm vào ô rồi nhấn tổ hợp phím để gán; Backspace để tắt phím đó."
+      title="Phím tắt cho vùng “Khi bấm phím”"
+      help="Vùng “Khi bấm phím” không được quét liên tục. Phím thứ nhất chuyển qua lại giữa các vùng đó, phím thứ hai đọc vùng đang chọn trong vài giây. Hoạt động sau khi bấm “Bắt đầu”. Bấm vào ô rồi nhấn tổ hợp phím để gán; Backspace để tắt phím đó."
     >
-      <Row>
+      <SettingRow label="Chuyển vùng">
         <HotkeyInput label="Chuyển vùng" value={keys.cycle} onChange={(cycle) => void save({ cycle })} />
+      </SettingRow>
+      <SettingRow label="Đọc vùng">
         <HotkeyInput label="Đọc vùng" value={keys.scan} onChange={(scan) => void save({ scan })} />
-        <NumberField label="Đọc trong (giây)" min={2} max={15} step={1} value={seconds} onChange={setSeconds} onCommit={() => void save({})} />
-        <Message message={message} />
-      </Row>
+      </SettingRow>
+      <SettingRow label="Đọc trong (giây)" description={wrong && <span className="field-error" role="alert">{wrong}</span>}>
+        <NumberField label="Đọc trong (giây)" min={2} max={15} step={1} value={seconds} onChange={setSeconds} onCommit={() => seconds !== saved && void save({})} />
+      </SettingRow>
+      <Message message={message} />
     </Card>
   );
 }

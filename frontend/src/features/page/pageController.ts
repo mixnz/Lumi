@@ -1,6 +1,6 @@
 import { api, errorMessage } from "../../lib/api";
-import { profileLoaded, sendNote, setPageState } from "../../lib/pageState";
-import type { Sub } from "../../lib/pageState";
+import { pageState, profileLoaded, sendNote, setPageState } from "../../lib/pageState";
+import type { SettingsTab, Sub } from "../../lib/pageState";
 import { serverState, subscribeServerState } from "../../lib/serverState";
 import type { Profile } from "../../lib/types";
 import { capture } from "../regions/captureController";
@@ -12,8 +12,9 @@ export function showProfileView(): void {
   setPageState("view", "profile");
 }
 
-export function showSettingsView(): void {
+export function showSettingsView(tab?: SettingsTab): void {
   void capture.stopLive();
+  if (tab) setPageState("settingsTab", tab);
   setPageState("view", "settings");
 }
 
@@ -47,8 +48,17 @@ export async function loadProfiles(): Promise<void> {
   await capture.refreshCaptureStatus().catch(() => undefined);
 }
 
+/** Unsaved glossary text is lost when the profile changes: ask first. */
+function mayDiscard(): boolean {
+  if (pageState().glossaryDirty && !window.confirm("Từ điển chưa lưu. Đổi profile và bỏ phần đang sửa?")) return false;
+  setPageState("glossaryDirty", false);
+  return true;
+}
+
 export async function switchProfile(id: string): Promise<void> {
+  if (!mayDiscard()) return;
   sendNote(""); // what was said about the last action is out of date
+  capture.dismissUndo(); // a region of this profile must not be put into the next one
   await capture.stopRun(); // another game or app: its own source is chosen below
   try {
     await api(`/api/profiles/${id}/activate`, { method: "POST", body: {} });
@@ -58,7 +68,21 @@ export async function switchProfile(id: string): Promise<void> {
   await loadProfiles();
 }
 
+export async function renameProfile(): Promise<void> {
+  if (!activeProfile) return;
+  const name = window.prompt("Tên profile:", activeProfile.name)?.trim();
+  if (!name) return;
+  try {
+    const { id, ...fresh } = await api<Profile>("/api/profile"); // regions may have changed since the page loaded
+    await api(`/api/profiles/${id}`, { method: "PUT", body: { ...fresh, name } });
+  } catch (error) {
+    sendNote(errorMessage(error, "Không đổi tên được."));
+  }
+  await loadProfiles();
+}
+
 export async function createProfile(copy: boolean): Promise<void> {
+  if (!mayDiscard()) return;
   const suggestion = copy && activeProfile ? activeProfile.name + " (bản sao)" : "Profile mới";
   const name = window.prompt("Tên profile:", suggestion);
   if (!name) return;

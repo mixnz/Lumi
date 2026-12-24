@@ -18,11 +18,14 @@ export interface CaptureState {
   pictureUrl: string;
   regions: Region[];
   selected: number;
+  /** The region removed last, while it can still be put back. */
+  removed: { region: Region; index: number } | null;
   ocr: Record<string, OcrResult>;
   message: string;
   snapshotBusy: boolean;
 }
 
+export const MAX_REGIONS = 10; // the server's limit
 const LIVE_GAP_MS = 120;
 const FRAME_WAIT_ROUNDS = 20;
 const FRAME_WAIT_MS = 200;
@@ -44,6 +47,7 @@ export class CaptureController {
     pictureUrl: "",
     regions: [],
     selected: -1,
+    removed: null,
     ocr: {},
     message: "",
     snapshotBusy: false,
@@ -247,7 +251,8 @@ export class CaptureController {
 
   async loadRegions(): Promise<void> {
     try {
-      this.set({ regions: await api<Region[]>("/api/regions") });
+      const regions = await api<Region[]>("/api/regions");
+      this.set({ regions, selected: regions.length ? 0 : -1, removed: null });
     } catch {
       // keeps the list it has
     }
@@ -280,8 +285,30 @@ export class CaptureController {
     return this.saveRegions(this.state.regions.map((region, i) => (i === index ? { ...region, ...patch } : region)));
   }
 
-  removeRegion(index: number): Promise<boolean> {
-    return this.saveRegions(this.state.regions.filter((_, i) => i !== index), -1);
+  async removeRegion(index: number): Promise<boolean> {
+    const region = this.state.regions[index];
+    if (!region) return false;
+    const rest = this.state.regions.filter((_, i) => i !== index);
+    this.set({ removed: { region, index } });
+    const saved = await this.saveRegions(rest, -1); // nothing selected: a second Delete must not take another
+    if (!saved) this.set({ removed: null });
+    return saved;
+  }
+
+  /** Puts the removed region back in its place; a name taken meanwhile gets the next free one. */
+  async undoRemove(): Promise<void> {
+    const { removed, regions } = this.state;
+    if (!removed || regions.length >= MAX_REGIONS) return;
+    this.set({ removed: null });
+    const names = regions.map((r) => r.name);
+    const clash = names.some((name) => name.toLowerCase() === removed.region.name.toLowerCase());
+    const region = clash ? { ...removed.region, name: nextRegionName(names) } : removed.region;
+    const index = Math.min(removed.index, regions.length);
+    await this.saveRegions([...regions.slice(0, index), region, ...regions.slice(index)], index);
+  }
+
+  dismissUndo(): void {
+    this.set({ removed: null });
   }
 
   async testOcr(index: number): Promise<void> {

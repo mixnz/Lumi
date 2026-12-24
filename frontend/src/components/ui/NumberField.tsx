@@ -1,11 +1,10 @@
-/** A labelled number box. The value stays text while typing; the caller checks it when saving. */
+/** A number box. The value stays text while typing; the caller checks it when the box is left (or on Enter). */
 export function NumberField({
   label,
   value,
   min,
   max,
   step,
-  title,
   onChange,
   onCommit,
 }: {
@@ -14,22 +13,20 @@ export function NumberField({
   min: number;
   max: number;
   step: number;
-  title?: string;
   onChange: (value: string) => void;
-  onCommit?: () => void;
+  onCommit: () => void;
 }) {
   return (
-    <label title={title}>
-      {label}{" "}
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onCommit}
-      />
-    </label>
+    <input
+      type="number"
+      aria-label={label}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onBlur={onCommit}
+      onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+    />
   );
 }

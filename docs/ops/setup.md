@@ -31,7 +31,7 @@ needs `npm ci --ignore-scripts` in `frontend/`, done by `setup`). Or without wat
 .venv\Scripts\python.exe -X utf8 -m lumi
 ```
 The terminal prints the address (default port 18765; the next free port if it is taken) and
-opens the page. Add translation engines and API keys in the page, section "Engines"; they are
+opens the page. Add translation engines and API keys in the page, Thiết lập → Dịch; they are
 saved in `data/engines.json`. Environment variables still work and the saved settings override
 them: `LUMI_TRANSLATOR_PROVIDER`, `LUMI_<NAME>_API_KEY` / `_MODEL` / `_BASE_URL`, `LUMI_ENGINE`
 (speech engine loaded at start), `LUMI_PORT`, `LUMI_NO_BROWSER`.

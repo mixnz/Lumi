@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, Card, Message, Row } from "../../components/ui";
+import { Button, Card, Message, SettingRow } from "../../components/ui";
 import { useMessage } from "../../hooks/useMessage";
 import { api, errorMessage } from "../../lib/api";
 
@@ -14,6 +14,7 @@ export function CacheCard() {
   }, [load]);
 
   const clear = async () => {
+    if (!window.confirm("Xóa mọi bản dịch đã nhớ?")) return;
     try {
       await api("/api/cache", { method: "DELETE" });
       await load();
@@ -24,16 +25,17 @@ export function CacheCard() {
   };
 
   return (
-    <Card
-      id="cache"
-      title="Bộ nhớ đệm bản dịch"
-      hint="Câu đã dịch được nhớ lại, câu lặp lại dùng ngay bản dịch cũ, nhanh và đỡ tốn API. Dòng nào được nhớ do ô “Cache” của dòng đó trong bảng mô hình dịch. Bản dịch nhớ không phụ thuộc các câu đứng trước nó."
-    >
-      <Row>
-        {entries !== null && <span className="hint-line">{entries} câu đang được nhớ</span>}
-        <Button onClick={() => void clear()}>Xóa bộ nhớ đệm</Button>
-        <Message message={message} />
-      </Row>
+    <Card id="cache">
+      <SettingRow
+        label="Nhớ câu đã dịch"
+        description={entries !== null && `${entries} câu đang được nhớ`}
+        help="Câu lặp lại dùng ngay bản dịch cũ, nhanh và đỡ tốn API. Bật hay tắt bằng công tắc “Cache” của từng mô hình. Bản dịch nhớ không phụ thuộc các câu đứng trước nó."
+      >
+        <Button variant="danger" onClick={() => void clear()}>
+          Xóa bộ nhớ…
+        </Button>
+      </SettingRow>
+      <Message message={message} />
     </Card>
   );
 }

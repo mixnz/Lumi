@@ -1,90 +1,117 @@
 # UI
 
-Status: the whole page is React (Vite + TypeScript, `frontend/`) served by FastAPI; `src/lumi/web/` holds only
-`index.html` and `app.css`. Dark theme kept from the earlier plain page.
+Status: built 2026-12-24.
 
 ## How the page is built
 - `index.html` is an empty `<div id="app">`; the marker `<!--SCRIPTS-->` is replaced by `web_page.render_index`
-  with the script tag: the built bundle `/static/react/page.js` (output of `npm run build`, git-ignored, shipped in
-  the package), or, with `LUMI_DEV=1`, the Vite dev server at `http://127.0.0.1:5173` (hot reload). A missing
-  bundle shows a message. `/static` is served with `Cache-Control: no-cache`.
-- `frontend/src/main.tsx` renders `App` (sidebar, top bar, checklist, main area, dock) as the one React root, then
-  calls `startPageController()`.
-- Layers: `components/ui/` (small reusable pieces that reuse the global CSS classes), `features/<name>/` (a card or
-  part with its hook and sub-components), `hooks/`, `lib/` (`api`, one shared `/ws` stream, the two stores, API
-  types, helpers).
-- Tests: Vitest + Testing Library next to the code (`*.test.ts(x)`). `npm ci --ignore-scripts` (lock file, no
-  install scripts) keeps the supply chain small. Node is needed only to change the page.
+  with the built bundle `/static/react/page.js` (output of `npm run build`, git-ignored, shipped in the package),
+  or, with `LUMI_DEV=1`, the Vite dev server. `/static` is served with `Cache-Control: no-cache`.
+- Layers: `components/ui/` (small reusable pieces), `features/<name>/` (a part with its hook), `hooks/`, `lib/`.
+- Tests: Vitest + Testing Library next to the code. `npm ci --ignore-scripts`.
 
 ## How the parts talk
-- **Actions** are plain functions of `features/page/pageController.ts` (open a view, tab or profile; create, copy,
-  delete a profile; Start / Stop) that parts call directly.
-- **Page state** (`lib/pageState.ts`, read with `usePageState`): what this window decides, namely `view`, `sub`
-  tab, Start capture, `profileVersion` (the active profile was loaded again) and the profile `note`.
-- **Server state** (`lib/serverState.ts`, read with `useServerState`): the last `state` event of `/ws` (reading,
-  capture, local models, components, `revision`). Nothing polls: parts read the API again when the value they
-  depend on changes (`revision` after any change, in this window or another). The controller uses it to notice a
-  capture that ended by itself and to reload the sources when a component changes.
-- **Capture state.** `features/regions/captureController.ts` (one instance, read with `useCapture`) owns the source
-  list, the still picture, "Chụp thêm ảnh" (live), the regions and the Start / Stop work.
-- The dock and the badges also listen to the other `/ws` events (`subtitle`, `skipped`, `speech`, `engine`).
+- **Actions** are plain functions of `features/page/pageController.ts`.
+- **Page state** (`lib/pageState.ts`): view, tab, Start capture, `profileVersion`, note.
+- **Server state** (`lib/serverState.ts`): the last `state` event of `/ws`; nothing polls (except component
+  progress). Parts read the API again when `revision` changes.
+- **Capture state** (`features/regions/captureController.ts`): sources, picture, live refresh, regions, Start/Stop.
 
-## Parts
-- `features/shell/`: sidebar (profiles, settings entry), top bar (Start/Stop and six badges), start checklist,
-  profile head (name, tabs, notes). `features/dock/`: subtitle, quick test, history drawer.
-- `features/page/MainView.tsx`: the profile view (head, region editor, glossary/advanced forms) and the settings
-  view (the cards below). Both stay mounted; the other is `hidden`.
-- `features/profile/`: the glossary and advanced forms keep a draft and save it on top of a freshly read profile
-  (regions and source are saved elsewhere). `features/regions/`: the region editor (`geometry.ts` is pure and tested).
-- Cards: `voice`, `speechServer`, `ducking`, `hotkeys`, `overlay`, `cache`, `components`, `engines`.
+## Goals
+Easy for a non-technical user: nothing unexplained, little scrolling, little text, one look everywhere.
+Non-goals: new features, pipeline or API changes, a light theme, a phone layout.
 
-## Layout: sidebar + top bar + dock
-- **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that
-  is reading), "+ Thêm" to create one, and "Thiết lập" at the bottom for the general settings. Under 900 px
-  wide it becomes a strip on top.
-- **Top bar (always visible).** One button "Bắt đầu / Dừng" (captures the profile's source, then reads it;
-  stopping ends both; with no region it asks for one first), reading and capture badges, and badges for the
-  voice, the translation engine, the speech queue and the connection (voice and engine open Settings).
-- **Banner.** "Cần làm trước khi dùng" (voice loaded, translation engine chosen, a region drawn); gone when done.
-- **Dock (bottom, always visible).** The current Vietnamese subtitle with the English line, and a button that
-  opens a drawer with the quick-test box and the history.
-- **Profile view** (main area), three sub-sections: *Vùng đọc* (two columns: the picture of the source fills the left; the right panel holds, top to bottom, the "Chụp thêm ảnh" button, the source picker and one two-line card per region; the picture is taken by itself when the tab opens or the source changes, "Chụp thêm ảnh" refreshes it continuously, as "Hủy", until a drag on the picture ends, then it holds still; below 1000 px the panel goes under the picture), *Từ điển* (never-translate words, fixed
-  glossary), *Nâng cao* (name, provider and model, context, scan and settle times, Copy, Delete).
-- **Settings view.** Voice (and the "lower other programs while speaking" switch and level), optional components, translation cache (count and clear), and the translators table: one row per saved API key and per installed
-  model of this PC, each with its own "Dịch" and "Cache" ticks (models of this PC also have On/Off for their
-  server); below it the form that adds a key or server address.
+## Rules for every screen
+- Plain CSS with variables for colours, spacing (4/8/12/16/24), radius 8; no UI library or new dependency.
+- Every button, input and select is 36 px high and comes from `components/ui/`; no unstyled control, and no
+  page-specific input styles. Labels sit above their control, or left in a settings row.
+- Buttons: primary, secondary, ghost, danger. Icons: inline SVG, one style (no text glyphs).
+- On/off is a switch; a choice of two is a segmented control.
+- Long explanations go behind a "?" that works with mouse and keyboard. Clickable things are real buttons.
+- Words for users: "mô hình dịch" (not "engine"), "Đọc thử" (not "Test OCR").
+- Autosave everywhere (on change; text and numbers on blur or Enter, the error shown next to the field).
+  Only the glossary and saved keys/servers have a "Lưu" button.
+
+## Frame: header + main + dock (no sidebar, no banner)
+- **Header:** logo; profile menu (switch, a dot on the one being read, Thêm, Đổi tên, Nhân bản, Xóa with a
+  confirm; name asked with the browser prompt); status; "Giọng" chip (profile, "Chưa nạp", "Đang nạp…",
+  "Lỗi"); "Dịch" chip (row name, "N mô hình", "Chưa chọn"); settings button; Bắt đầu / Dừng (stays enabled).
+- **Status** is one sentence, first match wins: connection lost > OCR or voice error > while reading: waiting for a frame or
+  "Đang đọc màn hình" > "Còn N việc cần làm" > waiting for a frame > "Sẵn sàng". Clicking it lists the setup steps (`steps.ts`) with
+  a button to the right place, and the full error text.
+- **Dock:** one compact row: translation and English line (error in red); the speech queue while speaking;
+  "Lịch sử và thử câu" opens a drawer with the quick test and history.
+
+## Profile view: tabs Vùng đọc, Từ điển, Tùy chỉnh
+Profile notes and the provider warning show as one line under the tabs.
+
+### Vùng đọc
+- Toolbar over the picture: source picker, refresh sources, "Làm mới ảnh" ("Dừng" while live, stops after a drag).
+- The picture fits the free width and height (no page scroll at 1280x720 and up); the drawing canvas matches the
+  picture's rectangle exactly, so region ratios stay right.
+- Right panel 288 px: numbered, coloured buttons for the regions, then the form of the selected one only: Tên
+  vùng, Khi nào đọc (Tự động / Khi bấm phím, shows the key), Kết quả, Bộ đọc chữ, Đọc thử + result, Xóa.
+- Clicking a box or its number selects it; drawing a new one selects it. The first region is selected on load; after a delete none is.
+- Xóa and the Delete key remove at once and show "Hoàn tác" for 6 s; undo restores place and order (a clashing
+  name is renumbered; hidden when 10 regions exist). No regions: the panel says to drag on the picture.
+- Below 1000 px the panel goes under the picture and the page scrolls.
+
+### Từ điển
+Two text areas side by side, one "Lưu từ điển". Switching profile with unsaved text asks first.
+
+### Tùy chỉnh
+Language, translator provider and model for this profile
+("Theo thiết lập chung" by default), and a folded
+"Tinh chỉnh tốc độ đọc" (context, scan, settle, fast scan). Autosaves these fields only: it must never save the
+unsaved glossary text.
+
+## Settings view: "back to profile" + four tabs
+- **Dịch:** one row per translator, everything needed to compare rows is on the row: switch "Dịch" (translates),
+  name, provider · model (or the default one) · end of the key · address, switch "Cache" (remembers its
+  translations), Thử, Sửa (name, model, key, address, Lưu, Xóa). A model of this PC has no "Sửa"; it says it uses
+  the GPU and the game's VRAM, shows its server state and has Bật / Tắt / Chạy lại, separate from "Dịch" (a
+  server can run without translating, to try it); Thử is disabled unless it runs. Under the rows: how many are
+  translating (in turn). "Thêm mô hình" is a dialog (model and address folded). Below: cache count and "Xóa bộ
+  nhớ…" with a confirm.
+- **Giọng đọc:** voice select + Nạp giọng with state; speech server row ("Ghép cặp…" dialog with search,
+  address, code; paired: name, state, Kiểm tra, Bỏ ghép cặp); lower-other-apps switch and level.
+- **Trên màn hình:** overlay switch (its numbers show only when on); hotkeys and scan seconds.
+- **Tải thêm:** one row per component: title, short description, size, state or progress, button; errors inline.
+- A missing component needed by a choice elsewhere links to this tab.
+
+## Interfaces
+- `components/ui/`: `Button({variant?: "primary"|"secondary"|"ghost"|"danger"; icon?: IconName})`,
+  `Icon({name: IconName})`, `Switch({checked; label; disabled?; onChange(checked)})` (role `switch`),
+  `Segmented({label; value; options; onChange(value)})` (radio group), `Field({label; error?})`,
+  `Help({text})`, `Dialog({title; onClose})`, `Menu({label; children})`, `SettingRow({label; description?; help?})`.
+  Menu, Help and Dialog close on Escape; Menu and Help also on an outside click.
+- `features/shell/status.ts`: `pageStatus(input: {connected: boolean | null; watch: WatchStatus; engineError:
+  string | null; pending: number | null; capture: CaptureView | null}): {text; tone: "ok"|"warn"|"bad"|"live"|""; detail?}`.
+  `null` = not known yet ("Đang kết nối…"). `useStartSteps(): StartStep[] | null`; step actions are
+  `open-voice`, `open-extra`, `open-translate`, `open-regions`.
+- `pageController`: `showSettingsView(tab?: SettingsTab)`, `renameProfile()`; `createProfile` and
+  `switchProfile` ask first while `pageState().glossaryDirty`.
+- `pageState`: `sub: "regions"|"glossary"|"custom"`, `settingsTab: "translate"|"voice"|"screen"|"extra"`,
+  `glossaryDirty: boolean`.
+- `captureController`: state `removed: {region; index} | null`; `removeRegion(i)` sets it, `undoRemove()`,
+  `dismissUndo()`; loading another profile's regions clears it and selects region 0 (or -1 when none).
+- `profile/draft.ts`: `applyGlossary(saved, draft)` and `customPatch(key, value)` each change only their own
+  fields. Autosaves run one after another, each on a freshly read copy of the profile that was shown when asked.
+- The picture: the stage is a CSS size container; the picture box has the image's aspect ratio and width
+  `min(100cqw, 100cqh * ratio)`; image and canvas both fill it.
+
+## Required tests
+- Status: each sentence and the priority order, including "not known yet".
+- Profile menu: switch, create, rename, copy, delete with confirm; unsaved glossary asks before switching.
+- Regions: form of the selected one only; numbers select; undo restores place; undo gone after a profile
+  change; renumbered name on clash; no undo when 10 regions exist.
+- Autosave: an invalid number sends nothing and shows the reason at the field; two quick changes are both
+  saved; saving custom fields or reloading the same profile keeps unsaved glossary text.
+- Translator rows: model and key end visible; "Cache" switches on the row. Local model: "Dịch" only sends
+  `PUT {enabled}`; Bật = `POST`, Tắt = `DELETE`; a failed server offers "Chạy lại".
+- Checked in a real browser (1440x900, 1280x720, 960x720): no unstyled control, equal control heights, canvas
+  rectangle equals image rectangle, long names and 10 regions do not overflow.
 
 ## Regions on the preview
-Drag on empty space to draw a region. Click a region to select it; drag its body to move it, an edge or a
-corner to resize it (the cursor shows which); Delete removes the selected one. Every change saves the list
-at once. The picture is as wide as its column (the page scrolls when it is taller than the window).
-
-## Components section
-A table of the optional downloads (`ops/build.md`): title and description, size, state, and one
-button (download and install, retry, or remove). It polls once a second while something installs (for the
-progress); the OCR engine list is reloaded when a component's state changes. A component that needs another one (a translation model
-needs the llama.cpp server) installs it first and shows the total size.
-
-## Translators table
-One row per saved key (label, provider, model, key, address; Save, Test, Delete) and one per installed model
-of this PC (state badge and On/Off for its server; Test). The "Dịch" tick puts a row in the rotation, the
-"Cache" tick makes it remember its answers. Several models of this PC can run together. The banner and the
-top-bar badge count the rows ticked "Dịch".
-
-## Region editor behaviour (M2)
-Dragging on the preview adds a region (named `Vùng N`, action speak, engine RapidOCR when its component is
-installed, else Windows OCR). Names, action and engine are edited in the region cards (line 1: name, mode select "Tự động"/"Bấm phím" and Xóa; line 2: action, OCR engine and Thử OCR, with the result below); position and size are changed on the preview
-(see above). Every change saves the whole list at once; a rejected save reloads
-the saved list and shows the reason. The picture is a still: nothing is streamed to the page.
-
-## Flow
-Pick the profile -> pick source (a picture is taken) -> drag one or more regions -> Test OCR -> Start. While running, the picture stays as it was until "Chụp thêm ảnh" is pressed.
-
-## Notes
-- Regions are saved at once in the active profile.
-- Provider lists show configured providers only; the region OCR list shows installed engines only.
-- The *Từ điển* and *Nâng cao* forms are saved with their own "Lưu" button (`features/profile/`).
-- Settings also has a card for the two hotkeys of the manual regions: focus a box and press the combination
-  (Backspace clears, Escape cancels), plus the scan seconds.
-- The in-game subtitle is a separate transparent window (`modules/overlay.md`), switched on in Settings
-  ("Phụ đề đè lên màn hình").
+Drag on empty space to draw; click to select; drag the body to move, an edge or corner to resize. Every change
+saves the list at once; a rejected save reloads the saved list and shows the reason. The picture is a still.
+The in-game subtitle is a separate window (`modules/overlay.md`).

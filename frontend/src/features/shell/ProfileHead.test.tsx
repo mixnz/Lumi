@@ -16,14 +16,13 @@ function mockApi(startupError?: string) {
 }
 
 describe("ProfileHead", () => {
-  it("shows the name, follows the open tab and opens another", async () => {
+  it("follows the open tab and opens another", async () => {
     mockApi();
     render(<ProfileHead />);
-    expect(await screen.findByRole("heading", { name: "Game A" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Vùng đọc" }).getAttribute("aria-selected")).toBe("true");
-    act(() => setPageState("sub", "advanced"));
-    expect(screen.getByRole("button", { name: "Nâng cao" }).getAttribute("aria-selected")).toBe("true");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Từ điển" }));
+    expect(screen.getByRole("tab", { name: "Vùng đọc" }).getAttribute("aria-selected")).toBe("true");
+    act(() => setPageState("sub", "custom"));
+    expect(screen.getByRole("tab", { name: "Tùy chỉnh" }).getAttribute("aria-selected")).toBe("true");
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Từ điển" }));
     expect(pageState().sub).toBe("glossary");
   });
 
@@ -36,7 +35,6 @@ describe("ProfileHead", () => {
   it("shows a note sent by the page", async () => {
     mockApi();
     render(<ProfileHead />);
-    await screen.findByRole("heading");
     act(() => sendNote("Không chuyển được profile."));
     expect(screen.getByRole("status").textContent).toBe("Không chuyển được profile.");
   });
