@@ -20,6 +20,8 @@ from lumi.events import SpeechStatus
 logger = logging.getLogger(__name__)
 
 STOPPED = "The speech engine was changed or stopped before this line was spoken."
+SKIPPED = "Bỏ qua không đọc để theo kịp video."
+BACKLOG_LINES = 3  # lines that may wait when a profile skips old ones
 
 
 class Synthesizer(Protocol):
@@ -61,6 +63,7 @@ class SpeechQueue:
         """``on_line(text, "started", seconds)`` when a line starts playing (``seconds`` long) and
         ``on_line(text, "finished", 0)`` when it ends; a line that cannot be spoken goes to ``on_skipped``."""
         self._on_line = on_line
+        self.max_waiting: int | None = None  # more waiting lines than this: the oldest are not spoken
         self._synth = synthesizer
         self._player = player
         self.voice_key = voice_key
@@ -122,6 +125,10 @@ class SpeechQueue:
                 continue
             if self._stopping.is_set():
                 self._skip(text, STOPPED)
+                continue
+            limit = self.max_waiting
+            if limit is not None and self.waiting > limit:
+                self._skip(text, SKIPPED)
                 continue
             try:
                 audio = self._synth.synthesize(text, self.voice_key)

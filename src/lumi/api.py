@@ -44,7 +44,7 @@ from lumi.routes import speech as speech_routes
 from lumi.routes.guards import local_only
 from lumi.speech.speech_control import SpeechControl
 from lumi.speech.remote.speech_discovery import Discovery
-from lumi.speech.speech_queue import AudioPlayer
+from lumi.speech.speech_queue import BACKLOG_LINES, AudioPlayer
 from lumi.state_monitor import ChangeCounter, StateMonitor
 from lumi.translate.translation_cache import TranslationCache
 from lumi.translate.translator import Translator
@@ -153,6 +153,7 @@ def create_app(
         # a read-only language needs no translator, so a missing one must not block the profile
         chosen = translators.for_profile(profile) if language.translate else translators.default  # may raise: nothing changes
         pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines, language.translate)
+        speech.router.max_waiting = BACKLOG_LINES if profile.skip_backlog else None
         watch.select(profile.input_kind)
         if profile.input_kind == AUDIO:
             capture.stop()  # nothing is read from the screen

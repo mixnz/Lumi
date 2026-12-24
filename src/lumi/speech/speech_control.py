@@ -29,10 +29,24 @@ class SpeechRouter:
         self._publish = publish
         self._lock = threading.Lock()
         self._queue: SpeechQueue | None = None
+        self._max_waiting: int | None = None
 
     def attach(self, queue: SpeechQueue) -> None:
         with self._lock:
+            queue.max_waiting = self._max_waiting
             self._queue = queue
+
+    @property
+    def max_waiting(self) -> int | None:
+        """See ``SpeechQueue.max_waiting``; kept when the engine changes."""
+        return self._max_waiting
+
+    @max_waiting.setter
+    def max_waiting(self, value: int | None) -> None:
+        with self._lock:
+            self._max_waiting = value
+            if self._queue is not None:
+                self._queue.max_waiting = value
 
     def detach(self) -> None:
         with self._lock:

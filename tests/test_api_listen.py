@@ -12,6 +12,7 @@ from lumi.ocr.engines import EngineRegistry
 from lumi.screen.capture_service import CaptureService
 from lumi.screen.grabber import ImageFileGrabber
 from lumi.screen.sources import SourceInfo
+from lumi.speech.speech_control import SpeechRouter
 
 
 class Lister:
@@ -134,3 +135,19 @@ def test_profile_switch_resets_listen_source(env):
     assert source.resets > before and source.status()["watching"] is True
     client.post(f"/api/profiles/{first}/activate")  # a screen profile: listening ends
     assert source.status()["watching"] is False and audio.on_block is None
+
+
+def test_skip_backlog_of_the_profile_limits_the_speech_queue(env, monkeypatch):
+    client, _, _ = env
+    limits = []
+    monkeypatch.setattr(
+        SpeechRouter, "max_waiting", property(lambda self: None, lambda self, value: limits.append(value))
+    )
+    profile = client.post("/api/profiles", json={"name": "Skipping"}).json()
+    client.put(f"/api/profiles/{profile['id']}", json={**profile, "skip_backlog": True})
+    client.post(f"/api/profiles/{profile['id']}/activate")
+    assert limits[-1] == 3
+    other = client.post("/api/profiles", json={"name": "Plain"}).json()
+    client.post(f"/api/profiles/{other['id']}/activate")
+    assert limits[-1] is None
+

@@ -4,6 +4,7 @@ import time
 import numpy as np
 import pytest
 
+from lumi.speech.speech_control import SpeechRouter
 from lumi.speech.speech_queue import SpeechQueue, speed_for_waiting
 
 
@@ -271,3 +272,49 @@ def test_clearing_drops_the_waiting_lines_but_finishes_the_playing_one():
     assert wait_until(lambda: ("end", "line4") in player.events)
     q.stop()
     assert [text for kind, text in player.events if kind == "start"] == ["line1", "line4"]
+
+
+def _queued_before_start(max_waiting, lines=6):
+    synth = TaggedSynth()
+    skipped = []
+    q = SpeechQueue(
+        synth, FakePlayer(), voice_key="v", speed_step=0.1, speed_cap=1.5,
+        on_skipped=lambda text, error: skipped.append(text),
+    )
+    q.max_waiting = max_waiting
+    for number in range(1, lines + 1):
+        q.enqueue(f"line{number}")
+    q.start()
+    assert wait_until(lambda: q.waiting == 0)
+    q.stop()
+    return synth.calls, skipped
+
+
+def test_lines_beyond_max_waiting_are_skipped_oldest_first():
+    spoken, skipped = _queued_before_start(3)
+    assert skipped == ["line1", "line2", "line3"]
+    assert spoken == ["line4", "line5", "line6"]
+
+
+def test_no_limit_by_default():
+    spoken, skipped = _queued_before_start(None)
+    assert skipped == [] and len(spoken) == 6
+
+
+def test_limit_survives_engine_change():
+    class Queue:
+        max_waiting = None
+
+        def stop(self):
+            pass
+
+    router = SpeechRouter(lambda event: None)
+    router.max_waiting = 3
+    first, second = Queue(), Queue()
+    router.attach(first)
+    router.detach()
+    router.attach(second)
+    assert first.max_waiting == second.max_waiting == 3
+    router.max_waiting = None
+    assert second.max_waiting is None
+
