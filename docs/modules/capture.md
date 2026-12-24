@@ -1,7 +1,7 @@
 # Capture
 
 Status: sources, frame grabber, regions, preview, change detection and the OCR source are
-implemented (code in `src/lumi/capture/`, `screen/capture_service.py`, `screen/regions.py`, `screen/ocr_source.py`,
+implemented (code in `src/lumi/screen/`: `grabber.py`, `capture_service.py`, `regions.py`, `ocr_source.py`,
 `ocr/image/tracker.py`).
 
 ## Sources

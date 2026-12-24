@@ -14,6 +14,7 @@ import pytest
 from lumi import components
 from lumi.components import ComponentManager, ComponentSpec, Part, load_manifest
 from lumi.ocr.text.syllables import SyllableTable
+from lumi.ocr.engines import model_files
 
 
 def make_wheel(files: dict[str, str]) -> bytes:
@@ -171,13 +172,13 @@ def test_manifest_round_trip(tmp_path):
 
 def test_ocr_model_path_follows_the_component(tmp_path, monkeypatch):
     monkeypatch.delenv("LUMI_OCR_MODEL", raising=False)
-    part = Part(components.OCR_MODEL, "https://x/m", digest(b"m"), 1, "file", components.OCR_MODEL)
+    part = Part(model_files.OCR_MODEL, "https://x/m", digest(b"m"), 1, "file", model_files.OCR_MODEL)
     manager = ComponentManager(tmp_path, [ComponentSpec("ocr", "OCR", "", (part,))], fetch=Server({"https://x/m": b"m"}))
     components.configure(manager)
     try:
-        assert components.ocr_model_path() is None
+        assert model_files.ocr_model_path() is None
         manager.install("ocr", wait=True)
-        assert components.ocr_model_path() == tmp_path / "ocr" / "files" / components.OCR_MODEL
+        assert model_files.ocr_model_path() == tmp_path / "ocr" / "files" / model_files.OCR_MODEL
     finally:
         components.configure(None)
 
@@ -186,9 +187,9 @@ def test_model_override_from_the_environment(tmp_path, monkeypatch):
     model = tmp_path / "m.onnx"
     model.write_bytes(b"x")
     monkeypatch.setenv("LUMI_OCR_MODEL", str(model))
-    assert components.ocr_model_path() == model
+    assert model_files.ocr_model_path() == model
     monkeypatch.setenv("LUMI_OCR_MODEL", str(tmp_path / "none.onnx"))
-    assert components.ocr_model_path() is None
+    assert model_files.ocr_model_path() is None
 
 
 def test_archive_part_is_unpacked_under_its_target_folder(tmp_path):
@@ -278,15 +279,15 @@ def test_a_syllable_part_is_counted_into_a_table_and_the_corpus_is_not_kept(tmp_
 
 def test_the_vietnamese_model_and_table_are_found_in_their_component(tmp_path, monkeypatch):
     monkeypatch.delenv("LUMI_OCR_VI_MODEL", raising=False)
-    monkeypatch.setattr(components, "app_root", lambda: tmp_path / "app")
+    monkeypatch.setattr(model_files, "app_root", lambda: tmp_path / "app")
     parts = tuple(Part(name, f"https://x/{name}", digest(b"m"), 1, "file", name) for name in ("encoder.onnx", "decoder.onnx"))
     manager = ComponentManager(tmp_path / "components", [ComponentSpec("ocr-vi", "Vi", "", parts)],
                                fetch=Server({part.url: b"m" for part in parts}))
     components.configure(manager)
     try:
-        assert components.ocr_vi_model_dir() is None
+        assert model_files.ocr_vi_model_dir() is None
         manager.install("ocr-vi", wait=True)
-        assert components.ocr_vi_model_dir() == manager.files_dir("ocr-vi")
+        assert model_files.ocr_vi_model_dir() == manager.files_dir("ocr-vi")
     finally:
         components.configure(None)
 

@@ -1,7 +1,7 @@
 # Speech
 
 Status: M1 implemented 2026-12-23 (queue, speed rule, engine host, trimmed TTS engine).
-Code: `src/lumi/speech/speech_queue.py`, `speech/audio_speed.py`, `speech/player.py`, `speech/engine_host.py`, `tts/`.
+Code: `src/lumi/speech/speech_queue.py`, `speech/audio_speed.py`, `speech/player.py`, `speech/engine_host.py`, `speech/engine.py`, `speech/model_pins.py`.
 
 ## Speech queue (`speech/speech_queue.py`)
 `SpeechQueue(synthesizer, player, voice_key, speed_step, speed_cap, stretch, on_status, on_skipped)`

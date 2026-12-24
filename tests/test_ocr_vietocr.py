@@ -3,10 +3,11 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from lumi import components
-from lumi.components import ocr_vi_model_dir
+from lumi.ocr.engines.model_files import ocr_vi_model_dir
 from lumi.ocr.engines import located_lines
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError, VietOcr
 from lumi.ocr.engines.vietocr_model import MAX_STEPS, VietLineRecognizer, line_tensor
+from lumi.ocr.engines import model_files
 
 CHARACTERS = "abc"  # token ids 4, 5, 6 ("0 pad, 1 start, 2 end, 3 mask" come first)
 
@@ -179,7 +180,7 @@ def test_the_default_registry_refuses_rapidocr_for_vietnamese():
 
 def test_without_the_variable_the_model_is_looked_for_beside_the_program(monkeypatch, tmp_path):
     monkeypatch.delenv("LUMI_OCR_VI_MODEL", raising=False)
-    monkeypatch.setattr(components, "app_root", lambda: tmp_path)
+    monkeypatch.setattr(model_files, "app_root", lambda: tmp_path)
     assert ocr_vi_model_dir() is None
     folder = tmp_path / "models" / "vietocr"
     folder.mkdir(parents=True)

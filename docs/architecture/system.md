@@ -41,3 +41,16 @@ page polls a JPEG.
 ## Testing
 Unit-test the pipeline with fake stages (fake source from image files, fake OCR/translator/
 synthesizer). One slow test per real model. Manual: play a real game scene.
+
+## Source layout (`src/lumi/`)
+| Folder | What is in it |
+|---|---|
+| `screen/` | the captured picture, regions, the lines read from them |
+| `ocr/` | engines, line finding, readings over time, text work (`modules/ocr.md`) |
+| `translate/` | translators, providers, the local model, cache, glossary |
+| `speech/`, `speech/remote/` | speaking on this PC; through a speech server |
+| `overlay/` | the subtitle over the game |
+| `routes/` | the HTTP API |
+
+The frame of the application stays at the top: start-up, `api.py`, `pipeline.py`, events, profiles, languages,
+components. `speech_server_cli.py` stays there too: installed Linux servers run it by that name.

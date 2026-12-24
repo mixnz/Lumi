@@ -61,7 +61,7 @@ def test_rapidocr_reads_two_lines_and_ignores_an_empty_picture():
 
 
 def test_recognizer_reads_a_rendered_line_and_gives_a_confidence():
-    from lumi.components import ocr_model_path
+    from lumi.ocr.engines.model_files import ocr_model_path
     from lumi.ocr.engines.rapidocr_model import LineRecognizer
 
     model = ocr_model_path()

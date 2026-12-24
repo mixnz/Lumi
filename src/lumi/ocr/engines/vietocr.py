@@ -22,7 +22,7 @@ class VietOcr(LocatedLinesOcr):
         if language != "vi":
             raise OcrUnavailableError("The VietOCR model reads Vietnamese only.")
         if recognizer is None:
-            from lumi.components import ocr_vi_model_dir
+            from lumi.ocr.engines.model_files import ocr_vi_model_dir
             from lumi.ocr.engines.vietocr_model import VietLineRecognizer
 
             folder = ocr_vi_model_dir()
@@ -62,6 +62,6 @@ class VietOcr(LocatedLinesOcr):
 
 
 def installed() -> bool:
-    from lumi.components import ocr_vi_model_dir
+    from lumi.ocr.engines.model_files import ocr_vi_model_dir
 
     return ocr_vi_model_dir() is not None

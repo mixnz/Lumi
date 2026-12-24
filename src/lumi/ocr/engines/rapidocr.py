@@ -21,7 +21,7 @@ class RapidOcr(LocatedLinesOcr):
         if language != DEFAULT_LANGUAGE:
             raise OcrUnavailableError(f"The RapidOCR model reads English only; it cannot read {get_language(language).title}.")
         if recognizer is None:
-            from lumi.components import ocr_model_path
+            from lumi.ocr.engines.model_files import ocr_model_path
             from lumi.ocr.engines.rapidocr_model import LineRecognizer
 
             model = ocr_model_path()
@@ -35,6 +35,6 @@ class RapidOcr(LocatedLinesOcr):
 
 
 def installed() -> bool:
-    from lumi.components import ocr_model_path
+    from lumi.ocr.engines.model_files import ocr_model_path
 
     return ocr_model_path() is not None
