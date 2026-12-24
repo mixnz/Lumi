@@ -33,8 +33,9 @@ promise exclusive fullscreen (use windowed/borderless). The Python binding is
 
 ## Regions
 - The frame is captured once and cropped once per region; only regions whose crop changed are
-  OCR-ed (M3). The whole frame is always copied to the CPU (about 0.6% of one core per frame
-  per second at 4K), so throttle the capture rate instead of trying to capture a sub-region.
+  OCR-ed (M3). The whole frame is always copied to the CPU (BGRA as it arrives, about 6 ms at 4K;
+  converting all of it to RGB took 24 ms), so throttle the capture rate instead of trying to capture a
+  sub-region: a still window sends no new frame to take another area from.
 - A region: `name` (1-40 chars, unique, case-insensitive), `x, y, w, h` ratios 0..1 of the
   frame (`w` and `h` at least 0.005, `x + w <= 1`, `y + h <= 1`), `action` (`speak`: subtitle
   and speech; `subtitle`: subtitle only), `engine` (`rapidocr` default, or `windows`; see `ocr.md`).
@@ -62,9 +63,12 @@ frame and feeds a per-region `RegionTracker`:
 An engine error is shown in the page and does not stop the other regions.
 
 ## Frame grabber and preview
-- `FrameGrabber`: `start(source_id)`, `stop()`, `latest() -> Frame | None` (RGB array of the
-  content area plus a timestamp). The Windows implementation copies each frame (the library
-  reuses its buffer) at most every 100 ms and keeps only the latest.
+- `FrameGrabber`: `start(source_id)`, `stop()`, `latest() -> Frame | None` (the content area plus a
+  timestamp). The Windows implementation copies each frame (the library reuses its buffer) at most
+  every 100 ms and keeps only the latest.
+- `Frame` keeps the pixels as they arrived and converts only what is asked: `rgb_of(box)` for a read
+  (`reader.reading_area`: the region and its jitter), `rgb` for the whole picture (preview), `channels`
+  for the change fingerprint, which ignores channel order.
 - When the captured window is closed the grabber drops the source and its frame; while reading, the watch
   status then carries an error. A window opened again is a new source and must be chosen again.
 - Preview: `GET /api/capture/preview` returns the latest frame as a JPEG downscaled to at most

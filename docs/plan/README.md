@@ -14,6 +14,7 @@ Status: M0-M3 and M6 done; M4, M4b and M5 in progress. Task checklists are kept 
 | M5 Remote backends | todo | HTTP clients for translator/TTS/OCR on another machine or cloud; speech server phases 1-3 done (`modules/speech-server.md`), Ubuntu install done (`ops/speech-server-linux.md`), left: health check, optional translate/OCR on the server |
 | M6 React UI | done 2026-12-24 | The whole page is React (Vite + TS); plain JS is gone; see `architecture/ui.md` |
 | M7 UI redesign | done 2026-12-24 | See `architecture/ui.md` |
+| M8 Resource tuning | done 2026-12-24 | Less CPU with identical output; see `modules/capture.md`, `modules/overlay.md` |
 | Later | idea | Audio input (VAD + STT); browser client; GitHub-release updater; server package (`ops/build.md`) |
 
 ## Open items

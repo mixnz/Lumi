@@ -1,6 +1,7 @@
 """Drawing the subtitle lines into a transparent picture, and where that picture goes on screen."""
 
 import os
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +13,7 @@ MAX_ROWS = 6  # a line takes at most this many rows, blank rows between paragrap
 PAD_X, PAD_Y = 14, 6
 MIN_WIDTH_RATIO = 0.4  # the picture is at least this part of the captured area wide
 EDGE_GAP = 8  # pixels between the scanned region and the subtitle
+MAX_DRAWN = 32  # drawn lines kept: a moving or fading line is not drawn again every frame
 _FONT_FILES = ("segoeui.ttf", "tahoma.ttf", "arial.ttf")  # all carry the Vietnamese letters
 
 
@@ -35,6 +37,7 @@ class LineRenderer:
         path = _font_path()
         self._font = ImageFont.truetype(path, style.font_size) if path else ImageFont.load_default(style.font_size)
         self._probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+        self._drawn: OrderedDict[tuple[str, int, int], Image.Image] = OrderedDict()
 
     @property
     def row_height(self) -> int:
@@ -91,20 +94,33 @@ class LineRenderer:
         return canvas
 
     def _line_layer(self, row: Row, width: int) -> Image.Image:
-        texts = self.wrap(row.text, width)
-        layer = Image.new("RGBA", (width, row.height), (0, 0, 0, 0))
+        """The picture of ``row``; the caller must not change it."""
+        key = (row.text, width, row.height)
+        layer = self._drawn.get(key)
+        if layer is None:
+            layer = self._drawn[key] = self._draw_line(row.text, width, row.height)
+            if len(self._drawn) > MAX_DRAWN:
+                self._drawn.popitem(last=False)
+        else:
+            self._drawn.move_to_end(key)
+        if row.alpha >= 1:
+            return layer
+        faded = layer.copy()
+        faded.putalpha(layer.getchannel("A").point(lambda v: round(v * row.alpha)))
+        return faded
+
+    def _draw_line(self, text: str, width: int, height: int) -> Image.Image:
+        texts = self.wrap(text, width)
+        layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
         box_width = min(width, round(max(self._width(t) for t in texts)) + 2 * PAD_X)
         left = (width - box_width) // 2
         draw.rounded_rectangle(
-            (left, 0, left + box_width - 1, row.height - 1), radius=10, fill=(0, 0, 0, round(255 * self.style.background / 100))
+            (left, 0, left + box_width - 1, height - 1), radius=10, fill=(0, 0, 0, round(255 * self.style.background / 100))
         )
-        for number, text in enumerate(texts):
+        for number, part in enumerate(texts):
             centre = (left + box_width / 2, PAD_Y + number * self.row_height + self.row_height / 2 - self.style.font_size * 0.04)
-            draw.text(centre, text, font=self._font, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0, 255), anchor="mm")
-        if row.alpha < 1:
-            alpha = layer.getchannel("A").point(lambda v: round(v * row.alpha))
-            layer.putalpha(alpha)
+            draw.text(centre, part, font=self._font, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0, 255), anchor="mm")
         return layer
 
     @staticmethod

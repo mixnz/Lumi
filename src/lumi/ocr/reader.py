@@ -8,6 +8,14 @@ from lumi.ocr.engines import OcrEngine
 
 JITTER = ((0, 0), (4, 2), (-4, -2), (8, -3), (-8, 3))  # (dx, dy) pixels; independent-ish reads
 AGREE = 0.95  # two readings this alike end the reading early
+_REACH_X = max(abs(dx) for dx, _ in JITTER)
+_REACH_Y = max(abs(dy) for _, dy in JITTER)
+
+
+def reading_area(box: tuple[int, int, int, int], width: int, height: int) -> tuple[int, int, int, int]:
+    """The part of a ``width`` x ``height`` frame that reading ``box`` can look at: the box and its shifts."""
+    left, top, right, bottom = box
+    return max(left - _REACH_X, 0), max(top - _REACH_Y, 0), min(right + _REACH_X, width), min(bottom + _REACH_Y, height)
 
 
 def _shifted(box: tuple[int, int, int, int], dx: int, dy: int, width: int, height: int):

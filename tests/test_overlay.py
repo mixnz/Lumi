@@ -199,3 +199,23 @@ def test_clearing_takes_every_line_off_the_screen(tmp_path):
     overlay.clear()
     assert overlay.step(0.1) is None
     assert window.hidden
+
+
+def test_a_moving_line_is_drawn_once_and_looks_the_same(monkeypatch):
+    from PIL import ImageDraw
+
+    from lumi.overlay_model import Row
+
+    text = "Kẻ Lu Mờ kia, hãy đứng dậy và đi tìm Địa Điểm Ân Sủng."
+    cached = LineRenderer(Style(28, 70))
+    height = cached.height_of(text, 500)
+    frames = [[Row(text, up, alpha, height)] for up, alpha in ((-12.0, 0.2), (-6.0, 0.6), (0.0, 1.0), (3.0, 0.4), (3.0, 1.0))]
+    fresh = [LineRenderer(Style(28, 70)).render(rows, 500, height + 10).tobytes() for rows in frames]
+    calls = []
+    original = ImageDraw.ImageDraw.text
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda self, *a, **k: (calls.append(1), original(self, *a, **k))[1])
+
+    drawn = [cached.render(rows, 500, height + 10).tobytes() for rows in frames]
+
+    assert drawn == fresh
+    assert len(calls) == len(cached.wrap(text, 500))

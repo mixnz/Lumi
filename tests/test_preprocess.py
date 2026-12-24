@@ -58,3 +58,21 @@ def test_input_is_not_modified():
     copy = img.copy()
     soft_whiteness(img, gamma=2.0)
     assert np.array_equal(img, copy)
+
+
+def _whiteness_by_formula(rgb, gamma):
+    white = (rgb.min(axis=2).astype(np.float32) / 255.0) ** gamma
+    low, high = float(white.min()), float(white.max())
+    white = np.zeros_like(white) if high - low < 1e-6 else (white - low) / (high - low)
+    gray = (255.0 * (1.0 - white)).round().astype(np.uint8)
+    return np.repeat(gray[:, :, None], 3, axis=2)
+
+
+@pytest.mark.parametrize("gamma", [1.5, 2.0, 3.0])
+def test_the_output_equals_the_formula_byte_for_byte(gamma):
+    rng = np.random.default_rng(7)
+    ramp = np.repeat(np.arange(256, dtype=np.uint8)[None, :, None], 3, axis=2)  # every level once
+    crops = [ramp, ramp[:, 40:200], ramp[:, 250:], ramp[:, 9:10]]
+    crops += [rng.integers(low, high, (40, 70, 3), dtype=np.uint8) for low, high in ((0, 256), (90, 140), (200, 202))]
+    for crop in crops:
+        np.testing.assert_array_equal(soft_whiteness(crop, gamma), _whiteness_by_formula(crop, gamma))

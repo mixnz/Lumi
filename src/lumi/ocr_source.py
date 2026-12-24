@@ -12,7 +12,7 @@ from lumi.ocr.consensus import Deduper, collapse_repeats
 from lumi.ocr.engines import OcrUnavailableError
 from lumi.ocr.hold import LineHold
 from lumi.ocr.read_log import READS
-from lumi.ocr.reader import read_region
+from lumi.ocr.reader import read_region, reading_area
 from lumi.ocr.tracker import RegionTracker
 from lumi.regions import Region, crop_box
 
@@ -142,17 +142,19 @@ class OcrSource:
             frame = self._grabber.latest()
             if frame is None:
                 return 0
-            height, width = frame.rgb.shape[:2]
+            height, width = frame.height, frame.width
             found = 0
             if self._scan is not None and now >= self._scan[1]:
                 found += self._end_scan()
             for item in self._due(now):
                 left, top, right, bottom = crop_box(item.region, width, height)
-                changed = item.tracker.update(frame.rgb[top:bottom, left:right], now)
+                changed = item.tracker.update(frame.channels[top:bottom, left:right], now)
                 if not changed and not (item.hold.pending and now - item.read_at >= REREAD_S - 1e-6):
                     continue
                 try:
-                    found += self._read(item, frame.rgb, (left, top, right, bottom), now)
+                    area = reading_area((left, top, right, bottom), width, height)
+                    x, y = area[0], area[1]
+                    found += self._read(item, frame.rgb_of(area), (left - x, top - y, right - x, bottom - y), now)
                 except Exception as exc:  # one failing region or engine must not stop the others
                     self._report(exc)
             return found

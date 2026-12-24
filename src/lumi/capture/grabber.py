@@ -1,4 +1,4 @@
-"""Frame grabbers: keep the latest frame (content area, RGB) of a chosen source."""
+"""Frame grabbers: keep the latest frame (content area) of a chosen source."""
 
 import importlib.util
 import logging
@@ -6,7 +6,6 @@ import sys
 import threading
 import time
 import types
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -21,10 +20,51 @@ class CaptureError(RuntimeError):
     """The source cannot be captured."""
 
 
-@dataclass(frozen=True)
+Area = tuple[int, int, int, int]  # left, top, right, bottom in frame pixels
+
+
 class Frame:
-    rgb: np.ndarray  # (H, W, 3) uint8, the content area
-    captured_at: float  # time.monotonic()
+    """The content area of one captured picture, kept as it arrived (RGB or BGRA, uint8).
+
+    Converting a whole 4K frame costs far more than copying it, so only what is read is converted.
+    """
+
+    def __init__(self, rgb: np.ndarray | None, captured_at: float, bgra: np.ndarray | None = None) -> None:
+        self._rgb = rgb
+        self._bgra = bgra
+        self.captured_at = captured_at  # time.monotonic()
+
+    @classmethod
+    def from_bgra(cls, bgra: np.ndarray, captured_at: float) -> "Frame":
+        """``bgra`` is an ``(H, W, 4)`` array the frame may keep: nobody else writes to it."""
+        return cls(None, captured_at, bgra)
+
+    @property
+    def channels(self) -> np.ndarray:
+        """``(H, W, 3)`` colour channels without converting: RGB or BGR, for what ignores their order."""
+        return self._rgb if self._bgra is None else self._bgra[:, :, :3]
+
+    @property
+    def width(self) -> int:
+        return self.channels.shape[1]
+
+    @property
+    def height(self) -> int:
+        return self.channels.shape[0]
+
+    @property
+    def rgb(self) -> np.ndarray:
+        """The whole picture as RGB (converted on first use, then kept)."""
+        if self._rgb is None:
+            self._rgb = self.rgb_of((0, 0, self.width, self.height))
+        return self._rgb
+
+    def rgb_of(self, box: Area) -> np.ndarray:
+        """The pixels inside ``box`` as RGB."""
+        left, top, right, bottom = box
+        if self._rgb is not None:
+            return self._rgb[top:bottom, left:right]
+        return np.ascontiguousarray(self._bgra[top:bottom, left:right, 2::-1])
 
 
 class FrameGrabber(Protocol):
@@ -171,10 +211,10 @@ class WindowsGrabber:
             if geometry is not None:
                 crop = client_crop((width, height), geometry.frame_origin, geometry.client_origin, geometry.client_size)
                 left, top, width, height = crop.left, crop.top, crop.width, crop.height
-        rgb = np.ascontiguousarray(buffer[top : top + height, left : left + width, 2::-1])
+        bgra = np.array(buffer[top : top + height, left : left + width])  # a copy: the buffer is reused
         with self._lock:
             if generation == self._generation:
-                self._frame = Frame(rgb, time.monotonic())
+                self._frame = Frame.from_bgra(bgra, time.monotonic())
 
     def stop(self) -> None:
         with self._lock:

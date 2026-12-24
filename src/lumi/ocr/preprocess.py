@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from lumi.ocr.imaging import whitest_channel
+
 
 def soft_whiteness(rgb: np.ndarray, gamma: float) -> np.ndarray:
     """Dark text on white, keeping near-white low-saturation pixels as the "text".
@@ -13,12 +15,14 @@ def soft_whiteness(rgb: np.ndarray, gamma: float) -> np.ndarray:
     """
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError("Expected an RGB image of shape (height, width, 3).")
-    white = (rgb.min(axis=2).astype(np.float32) / 255.0) ** gamma
-    low, high = float(white.min()), float(white.max())
+    darkest = whitest_channel(rgb)
+    levels = (np.arange(256, dtype=np.float32) / 255.0) ** gamma  # the whiteness of each channel value
+    low, high = float(levels[darkest.min()]), float(levels[darkest.max()])
     if high - low < 1e-6:
-        white = np.zeros_like(white)
+        white = np.zeros_like(levels)
     else:
-        white = (white - low) / (high - low)
-    gray = (255.0 * (1.0 - white)).round().astype(np.uint8)
+        white = (levels - low) / (high - low)
+    table = np.clip((255.0 * (1.0 - white)).round(), 0, 255).astype(np.uint8)  # values outside low..high are unused
+    gray = table.take(darkest)
     return np.repeat(gray[:, :, None], 3, axis=2)
 

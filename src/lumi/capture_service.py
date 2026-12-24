@@ -82,8 +82,7 @@ class CaptureService:
     def _frame_info(frame: Frame | None) -> dict | None:
         if frame is None:
             return None
-        height, width = frame.rgb.shape[:2]
-        return {"width": width, "height": height, "age_ms": round((time.monotonic() - frame.captured_at) * 1000)}
+        return {"width": frame.width, "height": frame.height, "age_ms": round((time.monotonic() - frame.captured_at) * 1000)}
 
     def status(self) -> dict:
         source_id = self._grabber.source_id
@@ -145,11 +144,10 @@ class CaptureService:
         """Read ``region`` from the latest frame once. The region need not be saved."""
         (region,) = validate_regions([region])
         frame = self._frame()
-        height, width = frame.rgb.shape[:2]
-        left, top, right, bottom = crop_box(region, width, height)
+        left, top, right, bottom = crop_box(region, frame.width, frame.height)
         engine = self._engines.get(region.engine, self._language)
         started = time.perf_counter()
-        text = engine.recognize(frame.rgb[top:bottom, left:right])
+        text = engine.recognize(frame.rgb_of((left, top, right, bottom)))
         return {"text": text, "ms": round((time.perf_counter() - started) * 1000), "box": [left, top, right, bottom]}
 
 

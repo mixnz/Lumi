@@ -31,7 +31,8 @@ exclusive fullscreen hides it. Off by default.
 - `overlay_model.OverlayModel`: stacks, timing and animation as pure arithmetic (time is passed in).
   `frame(now)` gives the rows to draw; `busy(now)` and `next_deadline(now)` say when to draw again.
 - `overlay_render.LineRenderer`: Pillow draws each line (rounded dark box, white text with outline,
-  Segoe UI for the Vietnamese letters); `place_box` and `box_width` do the placement.
+  Segoe UI for the Vietnamese letters) and keeps the drawn lines, so a moving or fading line is not
+  drawn again every frame; `place_box` and `box_width` do the placement.
 - `overlay_window.LayeredWindow`: ctypes window (`WS_EX_LAYERED|TRANSPARENT|TOPMOST|NOACTIVATE`)
   fed with a premultiplied bitmap through `UpdateLayeredWindow`. Used from one thread only.
 - `overlay.SubtitleOverlay`: the worker thread; `show(region, text)` from any thread. It draws about

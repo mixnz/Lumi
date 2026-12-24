@@ -3,19 +3,21 @@
 import numpy as np
 from PIL import Image
 
+from lumi.ocr.imaging import whitest_channel
+
 SIGNATURE_SIZE = (128, 32)  # width, height of the fingerprint
 CELL_DELTA = 24  # brightness change (0-255) that counts for one cell
 SETTLE_DELTA = 8  # finer change that still means "not settled yet": a slow fade-in moves this little per look
 CHANGED_CELLS = 4  # cells that must change for the region to count as changed
 
 
-def signature(rgb: np.ndarray) -> np.ndarray:
+def signature(pixels: np.ndarray) -> np.ndarray:
     """A small fingerprint of a crop: brightness of the whitest channel per cell.
 
     Subtitle text is light, so the minimum over R, G and B keeps text and drops coloured
-    scenery; averaging cells makes the fingerprint independent of the crop size.
+    scenery (the channel order does not matter); averaging cells makes the fingerprint independent of the crop size.
     """
-    whitest = rgb.min(axis=2)
+    whitest = whitest_channel(pixels)
     small = Image.fromarray(whitest).resize(SIGNATURE_SIZE, Image.BOX)
     return np.asarray(small, dtype=np.int16)
 
