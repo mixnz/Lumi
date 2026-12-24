@@ -67,7 +67,7 @@ def test_index_page_is_served(env):
     client, *_ = env
     response = client.get("/")
     assert response.status_code == 200 and "Lumi" in response.text
-    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/app.css").status_code == 200
 
 
 def test_status_reports_engine_and_translator(env):

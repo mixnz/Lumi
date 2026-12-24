@@ -1,3 +1,4 @@
+import { resetPageState, setPageState } from "../../lib/pageState";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -25,7 +26,7 @@ function mockApi(saved = profile) {
   return calls;
 }
 
-const openTab = (name: string) => act(() => void window.dispatchEvent(new CustomEvent("lumi:sub-changed", { detail: name })));
+const openTab = (name: "glossary" | "advanced") => act(() => setPageState("sub", name));
 
 describe("draft", () => {
   it("keeps the regions and source of the freshly saved profile", () => {
@@ -102,3 +103,4 @@ describe("ProfileSettings", () => {
     expect(heard).toEqual(["profile-copy", "profile-delete"]);
   });
 });
+afterEach(resetPageState);

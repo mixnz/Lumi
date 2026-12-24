@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { resetPageState, setPageState } from "../../lib/pageState";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { captureBadge, speechBadge, translatorBadge, watchBadge } from "./badges";
@@ -22,6 +23,8 @@ function hear(name: string): { calls: CustomEvent[] } {
   window.addEventListener("lumi:" + name, (event) => calls.push(event as CustomEvent), { once: false });
   return { calls };
 }
+
+afterEach(resetPageState);
 
 vi.mock("../../lib/events", () => ({
   eventStream: () => ({ on: () => () => undefined, onReconnect: () => () => undefined, onStatus: (handler: (c: boolean) => void) => (handler(true), () => undefined) }),
@@ -65,11 +68,10 @@ describe("Sidebar", () => {
 
   it("marks the settings entry instead when settings are open", async () => {
     mockApi();
-    (window as any).lumiPage = { view: "settings" };
+    setPageState("view", "settings");
     render(<Sidebar />);
     expect((await screen.findByRole("button", { name: "Game A" })).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: /Thiết lập/ }).getAttribute("aria-current")).toBe("true");
-    delete (window as any).lumiPage;
   });
 });
 
@@ -89,10 +91,8 @@ describe("TopBar", () => {
     render(<TopBar />);
     expect(await screen.findByRole("button", { name: "■ Dừng" })).toBeTruthy();
     act(() => {
-      (window as any).lumiPage = { capture: { running: true, frame: { width: 800, height: 600 } } };
-      window.dispatchEvent(new CustomEvent("lumi:capture-changed"));
+      setPageState("capture", { running: true, frame: { width: 800, height: 600 } });
     });
     await waitFor(() => expect(screen.getByText("Đang chụp 800×600")).toBeTruthy());
-    delete (window as any).lumiPage;
   });
 });

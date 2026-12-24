@@ -1,3 +1,4 @@
+import { resetPageState, setPageState } from "../../lib/pageState";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -23,7 +24,7 @@ describe("ProfileHead", () => {
     render(<ProfileHead />);
     expect(await screen.findByRole("heading", { name: "Game A" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Vùng đọc" }).getAttribute("aria-selected")).toBe("true");
-    send("sub-changed", "advanced");
+    act(() => setPageState("sub", "advanced"));
     expect(screen.getByRole("button", { name: "Nâng cao" }).getAttribute("aria-selected")).toBe("true");
     await userEvent.setup().click(screen.getByRole("button", { name: "Từ điển" }));
     expect(opened).toEqual(["glossary"]);
@@ -43,3 +44,4 @@ describe("ProfileHead", () => {
     expect(screen.getByRole("status").textContent).toBe("Không chuyển được profile.");
   });
 });
+afterEach(resetPageState);

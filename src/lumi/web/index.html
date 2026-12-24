@@ -16,57 +16,11 @@
 
       <div data-island="banner"></div>
 
-      <main>
-        <div id="view-profile">
-          <div data-island="profile-head"></div>
-
-          <section id="sub-regions" class="regions-layout">
-            <div id="preview-box" class="preview-box">
-              <img id="preview" alt="Xem trước nguồn" draggable="false">
-              <canvas id="overlay"></canvas>
-              <p id="preview-hint" class="hint">Chọn nguồn để chụp một ảnh tĩnh (bấm “Chụp thêm ảnh” khi cảnh đổi, ảnh sẽ chạy cho đến khi bạn kéo xong một vùng). Kéo chuột trên ảnh để vẽ vùng chứa chữ; bấm vào vùng để chọn, kéo để di chuyển, kéo cạnh hoặc góc để đổi cỡ.</p>
-            </div>
-            <aside class="regions-side">
-              <button id="capture-snapshot" class="wide" title="Cập nhật ảnh liên tục để kéo vùng; ảnh đứng yên lại khi kéo xong hoặc bấm Hủy">Chụp thêm ảnh</button>
-              <div class="source-row">
-                <select id="source-select" aria-label="Nguồn"></select>
-                <button id="source-refresh" title="Làm mới danh sách">↻</button>
-              </div>
-              <div id="regions" class="region-list" hidden></div>
-              <p id="regions-message" class="message" role="status"></p>
-            </aside>
-          </section>
-
-          <div data-island="profile-settings"></div>
-        </div>
-
-        <div id="view-settings" hidden>
-          <h2>Thiết lập chung</h2>
-          <div data-island="voice"></div>
-
-          <div data-island="speech-server"></div>
-
-          <div data-island="ducking"></div>
-
-          <div data-island="hotkeys"></div>
-
-          <div data-island="overlay"></div>
-
-          <div data-island="cache"></div>
-
-          <div data-island="components"></div>
-
-          <div data-island="engines"></div>
-        </div>
-      </main>
+      <div data-island="main"></div>
 
       <div data-island="dock"></div>
     </div>
   </div>
-  <script src="/static/app.js"></script>
-  <script src="/static/capture.js"></script>
-  <script src="/static/profiles.js"></script>
-  <script src="/static/nav.js"></script>
   <!--ISLANDS-->
 </body>
 </html>

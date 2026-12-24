@@ -1,0 +1,328 @@
+import { api, errorMessage } from "../../lib/api";
+import { setPageState } from "../../lib/pageState";
+import { saveProfileSource } from "../profile/profileApi";
+import { nextRegionName } from "./geometry";
+import type { Box } from "./geometry";
+import { findSavedSource, sourceKey } from "./types";
+import type { CaptureStatus, EngineAvailability, OcrResult, Region, Source } from "./types";
+
+export interface CaptureState {
+  sources: Source[];
+  engines: EngineAvailability;
+  sourceId: string;
+  /** The Start button's capture (not the temporary one of "Chụp thêm ảnh"). */
+  capturing: boolean;
+  live: boolean;
+  hasFrame: boolean;
+  /** "" while there is no picture. */
+  pictureUrl: string;
+  regions: Region[];
+  selected: number;
+  ocr: Record<string, OcrResult>;
+  message: string;
+  snapshotBusy: boolean;
+}
+
+const LIVE_GAP_MS = 120;
+const FRAME_WAIT_ROUNDS = 20;
+const FRAME_WAIT_MS = 200;
+
+type Listener = () => void;
+
+/**
+ * The source picker, the still picture, the regions and the Start button's work (capture the source, then read it).
+ * One instance serves the whole page; components read it through ``useCapture``.
+ */
+export class CaptureController {
+  private state: CaptureState = {
+    sources: [],
+    engines: { windows: true, rapidocr: true },
+    sourceId: "",
+    capturing: false,
+    live: false,
+    hasFrame: false,
+    pictureUrl: "",
+    regions: [],
+    selected: -1,
+    ocr: {},
+    message: "",
+    snapshotBusy: false,
+  };
+  private listeners = new Set<Listener>();
+  private visible = false;
+  private pictureSource = "";
+  private liveTimer: ReturnType<typeof setTimeout> | undefined;
+  private liveOwnsCapture = false;
+
+  getState = (): CaptureState => this.state;
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Replaces part of the state (public for tests). */
+  set(patch: Partial<CaptureState>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private say(text: string): void {
+    this.set({ message: text });
+  }
+
+  /* ---------- sources and capture ---------- */
+
+  async loadSources(): Promise<void> {
+    try {
+      const data = await api<{ sources: Source[]; engines: EngineAvailability }>("/api/sources");
+      const keep = data.sources.some((source) => source.id === this.state.sourceId);
+      this.set({ sources: data.sources, engines: data.engines, sourceId: keep ? this.state.sourceId : (data.sources[0]?.id ?? "") });
+    } catch (error) {
+      this.say(errorMessage(error, "Không lấy được danh sách nguồn."));
+    }
+  }
+
+  selectSavedSource(saved: string): void {
+    const found = findSavedSource(this.state.sources, saved);
+    if (found) this.set({ sourceId: found.id });
+  }
+
+  /** The picker changed: take a still picture of the new source. */
+  async chooseSource(id: string): Promise<void> {
+    this.set({ sourceId: id });
+    await this.takeSnapshot();
+  }
+
+  private showCaptureStatus(status: CaptureStatus, keepBadge = false): void {
+    this.set({ capturing: status.running, hasFrame: !!status.frame, ...(status.frame ? {} : { pictureUrl: "" }) });
+    // The badge belongs to the Start button: it only says whether the source is being captured to be read.
+    if (!keepBadge) setPageState("capture", { running: status.running, frame: status.frame ? { width: status.frame.width, height: status.frame.height } : null });
+  }
+
+  /** The picture is fetched on demand only: nothing streams while the app reads the screen. */
+  private showPicture(): void {
+    this.set({ pictureUrl: "/api/capture/preview?t=" + Date.now() });
+  }
+
+  private async rememberSource(id: string): Promise<void> {
+    const chosen = this.state.sources.find((source) => source.id === id);
+    if (chosen) await saveProfileSource(sourceKey(chosen));
+  }
+
+  /** Starts capturing the source (the app reads it from now on) and remembers it in the profile. */
+  async startCapture(): Promise<void> {
+    this.say("");
+    try {
+      this.showCaptureStatus(await api<CaptureStatus>("/api/capture", { method: "POST", body: { source_id: this.state.sourceId } }));
+    } catch (error) {
+      this.say(errorMessage(error, "Không bắt đầu chụp được."));
+      return;
+    }
+    await this.rememberSource(this.state.sourceId);
+  }
+
+  async stopCapture(): Promise<void> {
+    this.showCaptureStatus(await api<CaptureStatus>("/api/capture", { method: "DELETE" }));
+  }
+
+  /** One still picture of the chosen source, for drawing regions and testing OCR. */
+  async takeSnapshot(): Promise<void> {
+    const id = this.state.sourceId;
+    if (!id) return;
+    this.set({ message: "", snapshotBusy: true });
+    try {
+      const status = await api<CaptureStatus>("/api/capture/snapshot", { method: "POST", body: { source_id: id } });
+      this.set({ snapshotBusy: false });
+      this.pictureSource = id;
+      this.showCaptureStatus(status);
+      this.showPicture();
+      await this.rememberSource(id);
+    } catch (error) {
+      this.set({ snapshotBusy: false });
+      this.showCaptureStatus(await api<CaptureStatus>("/api/capture"));
+      this.say(errorMessage(error, "Không chụp được ảnh."));
+    }
+  }
+
+  /* ---------- "Chụp thêm ảnh": the picture runs until a drag ends ---------- */
+
+  private async liveFrame(): Promise<void> {
+    if (!this.state.live) return;
+    try {
+      const response = await fetch("/api/capture/preview?t=" + Date.now());
+      if (response.ok && this.state.live) {
+        const old = this.state.pictureUrl;
+        this.set({ pictureUrl: URL.createObjectURL(await response.blob()), hasFrame: true });
+        if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+      }
+    } catch {
+      // the next round tries again
+    }
+    if (this.state.live) this.liveTimer = setTimeout(() => void this.liveFrame(), LIVE_GAP_MS);
+  }
+
+  async startLive(): Promise<void> {
+    const id = this.state.sourceId;
+    if (!id) return;
+    this.say("");
+    this.liveOwnsCapture = false;
+    if (!this.state.capturing) {
+      try {
+        this.showCaptureStatus(await api<CaptureStatus>("/api/capture", { method: "POST", body: { source_id: id } }), true);
+      } catch (error) {
+        this.say(errorMessage(error, "Không chụp được."));
+        return;
+      }
+      this.liveOwnsCapture = true;
+    }
+    this.pictureSource = id;
+    this.set({ live: true });
+    void this.liveFrame();
+  }
+
+  async stopLive(): Promise<void> {
+    if (!this.state.live) return;
+    this.set({ live: false });
+    clearTimeout(this.liveTimer);
+    if (!this.liveOwnsCapture) return;
+    this.liveOwnsCapture = false;
+    const { watching } = await api<{ watching: boolean }>("/api/watch");
+    if (!watching) this.showCaptureStatus(await api<CaptureStatus>("/api/capture", { method: "DELETE" }), true); // the last frame stays as the picture
+  }
+
+  toggleLive(): Promise<void> {
+    return this.state.live ? this.stopLive() : this.startLive();
+  }
+
+  /** Called when the region editor appears or disappears from the screen. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.ensurePicture();
+  }
+
+  /** Takes the picture by itself when the region editor is on screen and shows another source (or none). */
+  ensurePicture(): void {
+    if (!this.visible) {
+      void this.stopLive();
+      return;
+    }
+    if (this.state.sourceId && this.pictureSource !== this.state.sourceId && !this.state.capturing) void this.takeSnapshot();
+  }
+
+  /** While reading, notices a capture that ended by itself (the window was closed): no pictures are fetched. */
+  async refreshCaptureStatus(): Promise<void> {
+    if (!this.state.capturing) return;
+    const status = await api<CaptureStatus>("/api/capture");
+    if (!status.running) this.showCaptureStatus(status);
+  }
+
+  async loadCaptureStatus(): Promise<void> {
+    const status = await api<CaptureStatus>("/api/capture");
+    this.showCaptureStatus(status);
+    if (status.frame) this.showPicture();
+  }
+
+  /* ---------- regions ---------- */
+
+  async loadRegions(): Promise<void> {
+    try {
+      this.set({ regions: await api<Region[]>("/api/regions") });
+    } catch {
+      // keeps the list it has
+    }
+  }
+
+  /** Saves the list; the server's answer (names fixed, boxes limited) replaces it. On a refusal the saved list comes back. */
+  async saveRegions(regions: Region[], selected = this.state.selected): Promise<boolean> {
+    this.set({ regions, selected });
+    try {
+      this.set({ regions: await api<Region[]>("/api/regions", { method: "PUT", body: regions }), message: "" });
+      return true;
+    } catch (error) {
+      this.say(errorMessage(error, "Không lưu được các vùng."));
+      await this.loadRegions();
+      return false;
+    }
+  }
+
+  select(index: number): void {
+    this.set({ selected: index });
+  }
+
+  addRegion(box: Box): Promise<boolean> {
+    const engine = this.state.engines.rapidocr ? "rapidocr" : "windows";
+    const region: Region = { ...box, name: nextRegionName(this.state.regions.map((r) => r.name)), action: "speak", engine };
+    return this.saveRegions([...this.state.regions, region], this.state.regions.length);
+  }
+
+  updateRegion(index: number, patch: Partial<Region> | Box): Promise<boolean> {
+    return this.saveRegions(this.state.regions.map((region, i) => (i === index ? { ...region, ...patch } : region)));
+  }
+
+  removeRegion(index: number): Promise<boolean> {
+    return this.saveRegions(this.state.regions.filter((_, i) => i !== index), -1);
+  }
+
+  async testOcr(index: number): Promise<void> {
+    const region = this.state.regions[index];
+    if (!region) return;
+    const set = (result: OcrResult) => this.set({ ocr: { ...this.state.ocr, [region.name]: result } });
+    set({ text: "Đang đọc…", bad: false });
+    try {
+      const data = await api<{ text: string; ms: number }>("/api/ocr-test", { method: "POST", body: { region } });
+      set({ text: (data.text || "(không thấy chữ)") + "  · " + data.ms + " ms", bad: !data.text });
+    } catch (error) {
+      set({ text: errorMessage(error, "Không đọc được."), bad: true });
+    }
+  }
+
+  /* ---------- the Start / Stop button ---------- */
+
+  /** Stops reading and releases the source. */
+  async stopRun(): Promise<void> {
+    const { watching } = await api<{ watching: boolean }>("/api/watch");
+    if (watching) await api("/api/watch", { method: "DELETE" });
+    if (this.state.capturing) await this.stopCapture();
+    await this.refresh();
+  }
+
+  /** Tells the page the reading state may have changed, and notices a capture that ended by itself. */
+  async refresh(): Promise<void> {
+    await this.refreshCaptureStatus().catch(() => undefined);
+    window.dispatchEvent(new CustomEvent("lumi:watch-changed"));
+  }
+
+  /** One button: capture the profile's source, then read it. Stopping ends both. */
+  async runToggle(showProfile: () => void): Promise<void> {
+    const { watching } = await api<{ watching: boolean }>("/api/watch");
+    if (watching) return this.stopRun();
+    showProfile();
+    await this.stopLive();
+    if (!this.state.capturing) {
+      await this.startCapture();
+      for (let i = 0; i < FRAME_WAIT_ROUNDS && this.state.capturing; i++) {
+        // wait for the first frame (up to 4 s)
+        const state = await api<CaptureStatus>("/api/capture");
+        if (state.frame) break;
+        await new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS));
+      }
+    }
+    if (!this.state.capturing) return;
+    this.showPicture();
+    if (this.state.regions.length === 0) {
+      await this.stopCapture(); // nothing to read yet: release the source, keep the picture for drawing
+      this.say("Kéo chuột trên ảnh để vẽ ít nhất một vùng chứa chữ, rồi bấm Bắt đầu.");
+      return;
+    }
+    try {
+      await api("/api/watch", { method: "POST" });
+    } catch (error) {
+      await this.stopCapture();
+      this.say(errorMessage(error, "Không bắt đầu đọc được."));
+    }
+    await this.refresh();
+  }
+}
+
+export const capture = new CaptureController();

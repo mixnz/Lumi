@@ -1,40 +1,45 @@
 # UI
 
-Status: sidebar layout built. Plain HTML/JS/CSS served by FastAPI, with parts being moved one by one to React
-(Vite + TypeScript, `frontend/`). Done: every card of the general settings page (voice, speech server, ducking, hotkeys, overlay, cache,
-components, translators).
+Status: the whole page is React (Vite + TypeScript, `frontend/`) served by FastAPI; `src/lumi/web/` holds only
+`index.html` and `app.css`. Dark theme kept from the earlier plain page.
 
-## React parts ("islands")
-- The Python page is the host. `index.html` holds `<div data-island="voice|speech-server|ducking">`; the
-  marker `<!--ISLANDS-->` is replaced by `api.render_index` with the script tags: the built bundle
+## How the page is built
+- `index.html` is a skeleton of `<div data-island="sidebar|topbar|banner|main|dock">`; the marker
+  `<!--ISLANDS-->` is replaced by `api.render_index` with the script tag: the built bundle
   `/static/react/islands.js` (output of `npm run build`, git-ignored, shipped in the package), or, with
   `LUMI_DEV=1`, the Vite dev server at `http://127.0.0.1:5173` (hot reload). A missing bundle shows a message.
-- `frontend/src/main.tsx` mounts each island. Layers: `components/ui/` (small reusable pieces that reuse the
-  global CSS classes, so the dark theme is unchanged), `features/<name>/` (a card, its hook and sub-components),
-  `hooks/`, `lib/` (`api`, one shared `/ws` stream, API types).
-- Tests: Vitest + Testing Library next to the code (`*.test.tsx`). `npm ci --ignore-scripts` (lock file, no
+  `/static` is served with `Cache-Control: no-cache`. `[data-island]` is `display: contents`, so the element a
+  part renders is the one the layout styles.
+- `frontend/src/main.tsx` mounts the five parts, then calls `startPageController()`.
+- Layers: `components/ui/` (small reusable pieces that reuse the global CSS classes), `features/<name>/` (a card or
+  part with its hook and sub-components), `hooks/`, `lib/` (`api`, one shared `/ws` stream, API types, helpers).
+- Tests: Vitest + Testing Library next to the code (`*.test.ts(x)`). `npm ci --ignore-scripts` (lock file, no
   install scripts) keeps the supply chain small. Node is needed only to change the page.
-- A React part tells the plain-JS page that something changed with `lib/appEvents.ts`
-  (`lumi:engines-changed`, `lumi:components-changed`); `profiles.js` listens (provider select, top-bar count,
-  OCR engine list). `/static` is served with `Cache-Control: no-cache` so a new page never meets old scripts.
-- The profile view's "Từ điển" and "Nâng cao" tabs are a React part (`features/profile/`): a draft of the form,
-  saved on top of a freshly read profile (regions and source are saved elsewhere). The page tells it which tab is
-  open (`lumi:sub-changed`) and when the active profile changed (`lumi:profile-changed`); it asks the page to
-  reload after a save (`lumi:profile-saved`) and to copy or delete the profile (`lumi:profile-copy`,
-  `lumi:profile-delete`; the page asks for the name or confirms).
-- The sidebar (profile list, settings entry), the top bar (Start/Stop and the six badges) and the start checklist
-  are React parts (`features/shell/`). They read the API themselves (watch status every 3 s, translators and
-  checklist facts every 2 s) and ask the page to act with events (`lumi:open-settings`, `lumi:open-profile`,
-  `lumi:profile-add`, `lumi:run-toggle`). What only the page knows is kept in `window.lumiPage` (`view`,
-  `capture`; `lib/pageState.ts`) and announced with `lumi:view-changed`, `lumi:capture-changed`,
-  `lumi:watch-changed`, so a part that mounts late still starts right.
-- The dock (current subtitle, quick test box, history drawer) and the profile head (name, tabs, notes) are React
-  parts (`features/dock/`, `features/shell/ProfileHead.tsx`). The dock listens to the `subtitle` and `skipped`
-  stream events itself; the head asks the page to open a tab (`lumi:open-sub`) and shows notes the page sends
-  (`lumi:profile-message`). `app.js` now only holds `$` and `showMessage`.
-- Still plain JS: the regions editor and capture (preview, canvas, source list). It is the last part to move.
 
-## Layout: sidebar + top bar + dock (`web/index.html`, `nav.js`)
+## How the parts talk
+- **Command events.** A part asks for something with `announce("<name>")` (`lib/appEvents.ts`, a `lumi:<name>`
+  window event): `open-settings`, `open-profile` ({id?, regions?}), `open-sub`, `profile-add|copy|delete|saved`,
+  `run-toggle`, `engines-changed`, `components-changed`. `features/page/pageController.ts` is the one listener that
+  does the work (switch, create, copy, delete a profile, Start / Stop); the cards listen to the `*-changed` ones.
+- **Page state.** What several parts need (`view`, `sub` tab, Start capture) lives in `lib/pageState.ts`;
+  `setPageState` also sends `lumi:view-changed|sub-changed|capture-changed`, read with `usePageState`, so a part
+  that mounts late still starts right. Other events from the controller: `profile-changed`, `profile-message`,
+  `watch-changed`.
+- **Capture state.** `features/regions/captureController.ts` (one instance, read with `useCapture`) owns the source
+  list, the still picture, "Chụp thêm ảnh" (live), the regions and the Start / Stop work.
+- Parts read the API themselves (watch every 3 s, translators and checklist facts every 2 s); the dock and the
+  badges listen to the `/ws` stream (`subtitle`, `skipped`, `speech`, `engine`).
+
+## Parts
+- `features/shell/`: sidebar (profiles, settings entry), top bar (Start/Stop and six badges), start checklist,
+  profile head (name, tabs, notes). `features/dock/`: subtitle, quick test, history drawer.
+- `features/page/MainView.tsx`: the profile view (head, region editor, glossary/advanced forms) and the settings
+  view (the cards below). Both stay mounted; the other is `hidden`.
+- `features/profile/`: the glossary and advanced forms keep a draft and save it on top of a freshly read profile
+  (regions and source are saved elsewhere). `features/regions/`: the region editor (`geometry.ts` is pure and tested).
+- Cards: `voice`, `speechServer`, `ducking`, `hotkeys`, `overlay`, `cache`, `components`, `engines`.
+
+## Layout: sidebar + top bar + dock
 - **Sidebar (left, always visible).** One entry per profile (a game or app; a green dot marks the one that
   is reading), "+ Thêm" to create one, and "Thiết lập" at the bottom for the general settings. Under 900 px
   wide it becomes a strip on top.
@@ -85,7 +90,7 @@ Pick the profile -> pick source (a picture is taken) -> drag one or more regions
   region OCR list shows installed engines only (`web/engines.js`).
 - Header: profile picker with New / Copy / Delete. Section "profile settings": name,
   never-translate words (one per line), glossary (`English = Vietnamese` per line), translator
-  provider and model, context lines, scan interval, settle time (`web/profiles.js`).
+  provider and model, context lines, scan interval, settle time (`features/profile/`).
 - "Start reading the screen" turns on the OCR source for the captured source; a badge shows
   whether it runs and any OCR error.
 - Settings also has a card for the two hotkeys of the manual regions: focus a box and press the combination (Backspace clears, Escape cancels), plus the scan seconds.
