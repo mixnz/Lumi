@@ -12,7 +12,7 @@ class Player:
 
 def make(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda profile: Synth(), Player())
-    return TestClient(app, client=("127.0.0.1", 50000))
+    return TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
 
 
 def test_defaults_then_saved_and_remembered(tmp_path):

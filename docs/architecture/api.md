@@ -8,6 +8,11 @@ Lumi (loopback address), even if the server is bound to the network. `LUMI_ALLOW
 switches this off. The page, `/api/text`, `/api/status`, the glossary, never-translate words and the WebSocket stay open
 to the trusted network, so another device can show the subtitles.
 
+Every request and WebSocket is also checked against other web sites (`request_guard.py`), whatever the client
+address: `Host` must be an IP address or a name of this computer (`localhost`, the machine name, `.local`, its
+full name, `LUMI_HOST`), and an `Origin` header, when sent, must be that same address. Otherwise 403 (the
+WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias) is refused: use the IP.
+
 ## HTTP
 | Route | Purpose |
 |-------|---------|

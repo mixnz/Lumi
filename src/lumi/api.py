@@ -44,6 +44,7 @@ from lumi.pipeline import Pipeline
 from lumi.providers import UnconfiguredTranslator, build_translator, provider_status
 from lumi.profiles import Profile, ProfileError, ProfileManager, ProfileStore
 from lumi.regions import RegionError, regions_from_data
+from lumi.request_guard import RequestGuard, own_names
 from lumi.remote_speech import (
     FallbackSynthesizer, RemoteConfigStore, RemoteSpeechError, RemoteSynthesizer, fetch_info, pair_with,
 )
@@ -463,6 +464,7 @@ def create_app(
         translation_cache.close()
 
     app = FastAPI(title="Lumi", lifespan=lifespan)
+    app.add_middleware(RequestGuard, names=own_names(settings.host))
     app.mount("/static", FreshStaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/")

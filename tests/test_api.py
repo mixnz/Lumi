@@ -51,7 +51,7 @@ def env(tmp_path):
     settings = Settings(data_dir=tmp_path, translator_model="m")
     translator, player = FakeTranslator(), FakePlayer()
     app = create_app(settings, translator, lambda profile: FakeSynth(), player)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, translator, player
 
 
@@ -86,7 +86,7 @@ def test_bad_text_is_rejected(env, body):
 
 def test_text_without_engine_shows_subtitle_and_reports_skip(env):
     client, *_ = env
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         assert ws.receive_json()["type"] == "engine"
         assert client.post("/api/text", json={"text": "Hello."}).status_code == 202
         subtitle = read_until(ws, lambda e: e["type"] == "subtitle")
@@ -98,7 +98,7 @@ def test_text_without_engine_shows_subtitle_and_reports_skip(env):
 def test_translator_failure_is_published_as_error_subtitle(env):
     client, translator, _ = env
     translator.fail = True
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         ws.receive_json()
         client.post("/api/text", json={"text": "Hello."})
         event = read_until(ws, lambda e: e["type"] == "subtitle")
@@ -107,7 +107,7 @@ def test_translator_failure_is_published_as_error_subtitle(env):
 
 def test_full_flow_loads_engine_then_speaks(env):
     client, _, player = env
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         ws.receive_json()
         assert client.post("/api/engine", json={"profile": "cpu-light"}).status_code == 202
         read_until(ws, lambda e: e["type"] == "engine" and e["state"] == "ready")
@@ -133,13 +133,13 @@ def test_glossary_can_be_saved_and_read_and_bad_input_is_rejected(env):
 def test_engine_from_settings_loads_at_startup(tmp_path):
     settings = Settings(data_dir=tmp_path, engine="cpu-light")
     app = create_app(settings, FakeTranslator(), lambda profile: FakeSynth(), FakePlayer())
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         assert wait_until(lambda: client.get("/api/status").json()["engine"]["state"] == "ready")
 
 
 def test_switching_engine_twice_keeps_speech_working(env):
     client, _, player = env
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         ws.receive_json()
         for profile in ("cpu-light", "cpu"):
             assert client.post("/api/engine", json={"profile": profile}).status_code == 202

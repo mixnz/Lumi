@@ -203,6 +203,7 @@ def test_other_programs_are_lowered_while_lines_play_and_released_when_the_queue
     q.start()
     q.enqueue("line1")
     q.enqueue("line2")
+    assert wait_until(lambda: "release" in log)
     q.stop()
     assert log[0] == "engage" and log[-1] == "release"
     assert log.count("release") == 1 and log.count("engage") == log.count("play") == 2
@@ -214,6 +215,38 @@ def test_each_line_reports_when_it_starts_with_its_length_and_when_it_ends():
     q = SpeechQueue(TaggedSynth(), player, "v", 0.1, 1.5, on_line=lambda text, state, seconds: log.append((text, state, seconds)))
     q.start()
     q.enqueue("line1")
+    assert wait_until(lambda: len(log) == 2)
     q.stop()
     assert [(t, s) for t, s, _ in log] == [("line1", "started"), ("line1", "finished")]
     assert log[0][2] > 0
+
+
+def _stop_while_the_first_line_plays(ducker=None):
+    player = FakePlayer(hold=["line1"])
+    skipped = []
+    q = SpeechQueue(TaggedSynth(), player, "v", 0.1, 1.5, on_skipped=lambda text, error: skipped.append(text), ducker=ducker)
+    q.start()
+    for n in (1, 2, 3, 4):
+        q.enqueue(f"line{n}")
+    assert wait_until(lambda: ("start", "line1") in player.events)
+    stopper = threading.Thread(target=q.stop)
+    stopper.start()
+    time.sleep(0.05)
+    assert stopper.is_alive()  # the line being played is finished first
+    player.gates["line1"].set()
+    stopper.join(3)
+    assert not stopper.is_alive()
+    return q, player, skipped
+
+
+def test_stop_finishes_the_playing_line_and_reports_the_waiting_ones_as_skipped():
+    q, player, skipped = _stop_while_the_first_line_plays()
+    assert player.events == [("start", "line1"), ("end", "line1")]
+    assert sorted(skipped) == ["line2", "line3", "line4"]
+    assert q.waiting == 0
+
+
+def test_stop_with_lines_still_waiting_gives_the_other_programs_their_volume_back():
+    log = []
+    _stop_while_the_first_line_plays(ducker=RecordingDucker(log))
+    assert log[-1] == "release"

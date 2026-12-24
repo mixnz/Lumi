@@ -95,6 +95,7 @@ class WindowsGrabber:
         self._frame: Frame | None = None
         self._source_id: str | None = None
         self._control = None
+        self._generation = 0  # tells the events of the current capture from those of an earlier one
 
     def start(self, source_id: str) -> None:
         from lumi.capture import win32
@@ -123,31 +124,43 @@ class WindowsGrabber:
         except Exception as exc:
             raise CaptureError(f"Cannot capture {source_id}: {exc}") from exc
 
+        with self._lock:
+            self._generation += 1
+            generation = self._generation
+            self._source_id, self._frame = source_id, None
+
         @capture.event
         def on_frame_arrived(frame, control):
-            self._store(kind, number, frame)
+            self._store(generation, kind, number, frame)
 
         @capture.event
         def on_closed():
-            with self._lock:
-                self._control = None
+            self._closed(generation)
 
         try:
             control = capture.start_free_threaded()
         except Exception as exc:
+            self._closed(generation)
             raise CaptureError(f"Cannot capture {source_id}: {exc}") from exc
         with self._lock:
-            self._control, self._source_id, self._frame = control, source_id, None
+            if generation == self._generation:  # not already closed
+                self._control = control
 
-    def _store(self, kind: str, number: int, frame) -> None:
+    def _closed(self, generation: int) -> None:
+        """The source is gone (its window was closed): nothing is being captured any more."""
+        with self._lock:
+            if generation == self._generation:
+                self._control, self._source_id, self._frame = None, None, None
+
+    def _store(self, generation: int, kind: str, number: int, frame) -> None:
         """Keep ``frame`` as the latest frame. Runs on the capture library's thread, so an
         unexpected error is logged and the previous frame is kept."""
         try:
-            self._store_frame(kind, number, frame)
+            self._store_frame(generation, kind, number, frame)
         except Exception:
             logger.warning("Could not read a captured frame", exc_info=True)
 
-    def _store_frame(self, kind: str, number: int, frame) -> None:
+    def _store_frame(self, generation: int, kind: str, number: int, frame) -> None:
         from lumi.capture import win32
         from lumi.capture.geometry import client_crop
 
@@ -160,10 +173,12 @@ class WindowsGrabber:
                 left, top, width, height = crop.left, crop.top, crop.width, crop.height
         rgb = np.ascontiguousarray(buffer[top : top + height, left : left + width, 2::-1])
         with self._lock:
-            self._frame = Frame(rgb, time.monotonic())
+            if generation == self._generation:
+                self._frame = Frame(rgb, time.monotonic())
 
     def stop(self) -> None:
         with self._lock:
+            self._generation += 1
             control, self._control = self._control, None
             self._frame, self._source_id = None, None
         if control is not None:

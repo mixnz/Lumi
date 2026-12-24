@@ -9,6 +9,8 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
 - Two threads: one synthesizes the next line while the other plays the current one (one line
   of lookahead, no gap between lines).
 - A line in progress is never interrupted; `AudioPlayer.play` has no cancel.
+- `stop()` (engine switch, shutdown) finishes the line being played and reports the waiting ones through
+  `on_skipped`. `SoundDevicePlayer` plays one line at a time, so an old queue and a new one cannot overlap.
 - `speed_for_waiting(waiting, step, cap)`: 0 or 1 waiting -> 1.0; each further waiting line
   adds `step`; capped at `cap`. Chosen when a line starts. Defaults 0.1 and 1.5
   (`LUMI_SPEED_STEP`, `LUMI_SPEED_CAP`, cap range 1.0-2.0).

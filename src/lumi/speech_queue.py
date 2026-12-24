@@ -19,6 +19,8 @@ from lumi.events import SpeechStatus
 
 logger = logging.getLogger(__name__)
 
+STOPPED = "The speech engine was changed or stopped before this line was spoken."
+
 
 class Synthesizer(Protocol):
     sample_rate: int
@@ -73,6 +75,7 @@ class SpeechQueue:
         self._lock = threading.Lock()
         self._pending = 0  # lines enqueued whose playback has not started yet
         self._playing = False
+        self._stopping = threading.Event()
         self._threads: list[threading.Thread] = []
 
     def start(self) -> None:
@@ -84,7 +87,8 @@ class SpeechQueue:
             thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
-        """Finish the line being played, drop nothing already synthesized, then stop."""
+        """Finish the line being played, report the waiting ones as skipped, then stop."""
+        self._stopping.set()
         self._lines.put(None)
         for thread in self._threads:
             thread.join(timeout)
@@ -105,6 +109,9 @@ class SpeechQueue:
             if text is None:
                 self._ready.put(None)
                 return
+            if self._stopping.is_set():
+                self._skip(text, STOPPED)
+                continue
             try:
                 audio = self._synth.synthesize(text, self.voice_key)
                 if audio is None or len(audio) == 0:
@@ -116,11 +123,17 @@ class SpeechQueue:
             self._ready.put((text, audio, int(self._synth.sample_rate)))  # read now: a fallback engine may change it
 
     def _play_loop(self) -> None:
+        lowered = False  # the other programs are turned down
         while True:
             item = self._ready.get()
             if item is None:
+                if lowered:  # stopped with lines still waiting: the queue never became idle
+                    self._ducker.release()
                 return
             text, audio, rate = item
+            if self._stopping.is_set():
+                self._skip(text, STOPPED)
+                continue
             with self._lock:
                 self._pending -= 1
                 waiting = self._pending
@@ -134,6 +147,7 @@ class SpeechQueue:
                     speed = 1.0
             self._on_status(SpeechStatus("speaking", waiting, round(speed, 3)))
             self._ducker.engage()  # the other programs fade down while the line starts
+            lowered = True
             self._on_line(text, "started", len(audio) / rate)
             try:
                 self._player.play(audio, rate)
@@ -146,6 +160,7 @@ class SpeechQueue:
                 idle = self._pending == 0
             if idle:
                 self._ducker.release()
+                lowered = False
                 self._on_status(SpeechStatus("idle", 0, 1.0))
 
     def _skip(self, text: str, error: str) -> None:

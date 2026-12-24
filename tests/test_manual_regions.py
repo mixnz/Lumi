@@ -132,7 +132,7 @@ def test_the_marker_image_is_taller_than_the_region_by_the_name_tab():
 
 def test_hotkey_settings_api_saves_applies_and_reports_a_busy_key(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(), overlay_window_factory=Window)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/hotkeys").json() == {"cycle": "Ctrl+Alt+[", "scan": "Ctrl+Alt+]", "seconds": 4, "errors": {"cycle": None, "scan": None}}
         saved = client.put("/api/hotkeys", json={"cycle": "ctrl+alt+z", "scan": "Ctrl+Alt+X", "seconds": 5}).json()
         assert saved["cycle"] == "Ctrl+Alt+Z" and saved["seconds"] == 5 and saved["errors"] == {"cycle": None, "scan": None}

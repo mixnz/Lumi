@@ -41,7 +41,7 @@ Takeaways:
 - `openai_compat`: one HTTP client for any OpenAI-compatible chat endpoint (local server,
   another machine, cloud). `<think>`/`<thought>` blocks are removed from the answer;
   timeouts, 408, 429 and 5xx are retried (2 retries, 0.5 s doubling, `Retry-After`
-  honoured); other 4xx fail at once; `extra_body` carries provider-specific parameters.
+  honoured up to 5 s; a longer one fails at once so the next translator can take the line); other 4xx fail at once; `extra_body` carries provider-specific parameters.
 - Translation on this PC (`src/lumi/local_llm.py`): components `llama-server` (the llama.cpp Vulkan build,
   `files/server/`) and `translate-hymt3-1.8b` / `translate-hymt3-7b` (`files/model.gguf`). Every model has
   its own `llama-server -ngl 99 -c 4096 --alias <component id>` on its own fixed port (18780 + the model's

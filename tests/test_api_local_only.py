@@ -38,7 +38,7 @@ def make_client(tmp_path, client_host, allow_remote=False):
     service = CaptureService(ImageFileGrabber({}), Lister(), EngineRegistry({}, {}))
     settings = Settings(data_dir=tmp_path, allow_remote_control=allow_remote)
     app = create_app(settings, Translator(), lambda p: Synth(), Player(), capture=service)
-    return TestClient(app, client=(client_host, 50000))
+    return TestClient(app, base_url="http://127.0.0.1", client=(client_host, 50000))
 
 
 GUARDED = [

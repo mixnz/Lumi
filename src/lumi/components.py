@@ -114,6 +114,7 @@ class ComponentManager:
         self._fetch = fetch
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
+        self._build_locks = {spec.id: threading.Lock() for spec in specs}  # one download of a component at a time
         self._activated: set[str] = set()
 
     # ------------------------------------------------------------------ queries
@@ -190,15 +191,24 @@ class ComponentManager:
     def _run_with_requirements(self, spec: ComponentSpec) -> None:
         for name in spec.requires:
             needed = self._specs.get(name)
-            if needed is None or self.path(name) is not None:
+            if needed is None:
                 continue
-            with self._lock:
-                self._jobs[name] = {"state": "installing", "progress": 0.0, "error": ""}
-            self._run(needed)
+            self._run_once(needed)
             if self.path(name) is None:
                 self._set(spec.id, state="failed", error=f"{needed.title}: {self._jobs[name].get('error', 'failed')}")
                 return
-        self._run(spec)
+        self._run_once(spec)
+
+    def _run_once(self, spec: ComponentSpec) -> None:
+        """Install ``spec`` unless it is there; another install that needs it waits here for it."""
+        with self._build_locks[spec.id]:
+            if self.path(spec.id) is not None:
+                with self._lock:
+                    self._jobs.pop(spec.id, None)  # "ready" comes from the folder
+                return
+            with self._lock:
+                self._jobs[spec.id] = {"state": "installing", "progress": 0.0, "error": ""}
+            self._run(spec)
 
     def _run(self, spec: ComponentSpec) -> None:
         staging = self.root / f"{spec.id}.partial"

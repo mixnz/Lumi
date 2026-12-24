@@ -1,5 +1,7 @@
 """Plays audio on the default output device."""
 
+import threading
+
 import numpy as np
 
 TAIL_SECONDS = 0.25  # the sound card still holds the last moments when playback "ends"
@@ -12,8 +14,12 @@ def with_tail(audio: np.ndarray, sample_rate: int) -> np.ndarray:
 
 
 class SoundDevicePlayer:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()  # a new line must not cut off the one still playing
+
     def play(self, audio: np.ndarray, sample_rate: int) -> None:
         import sounddevice as sd
 
-        sd.play(with_tail(audio, sample_rate), sample_rate)
-        sd.wait()
+        with self._lock:
+            sd.play(with_tail(audio, sample_rate), sample_rate)
+            sd.wait()

@@ -61,6 +61,8 @@ An engine error is shown in the page and does not stop the other regions.
 - `FrameGrabber`: `start(source_id)`, `stop()`, `latest() -> Frame | None` (RGB array of the
   content area plus a timestamp). The Windows implementation copies each frame (the library
   reuses its buffer) at most every 100 ms and keeps only the latest.
+- When the captured window is closed the grabber drops the source and its frame; while reading, the watch
+  status then carries an error. A window opened again is a new source and must be chosen again.
 - Preview: `GET /api/capture/preview` returns the latest frame as a JPEG downscaled to at most
   1280 px wide (the live frame, else the picture kept by `CaptureService.snapshot`). The page fetches it
   only on demand, never in a loop. Region editing works on that image in ratios, so the downscale
@@ -70,5 +72,5 @@ An engine error is shown in the page and does not stop the other regions.
 ## Tests
 `ImageFileGrabber` (stills served as frames) drives the service, API and OCR-source tests;
 `RegionTracker` has table tests with synthetic crops. The geometry
-(client crop, ratio to pixels) is pure code with table tests. Real capture has one slow test
-(a monitor frame arrives) and is otherwise checked manually.
+(client crop, ratio to pixels) is pure code with table tests. Real capture has slow tests
+(monitor frame, window client area, closed window) and is otherwise checked manually.

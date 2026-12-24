@@ -11,6 +11,7 @@ from lumi.regions import Region
 class Grabber:
     def __init__(self):
         self.frame = None
+        self.source_id = "monitor:1"
 
     def latest(self):
         return self.frame
@@ -255,3 +256,16 @@ def test_a_line_that_the_engine_reads_in_changing_shapes_is_submitted_once():
         engine.text = text
         t = _settle(source, grabber, value, t + 1.0)
     assert [l[0] for l in lines] == [good]
+
+
+def test_watching_a_source_that_has_closed_reports_it():
+    source, grabber, engine, lines = make()
+    grabber.source_id = "window:1"
+    source.start()
+    try:
+        assert source.status() == {"watching": True, "error": None}
+        grabber.source_id = None  # the window was closed
+        assert "closed" in source.status()["error"]
+    finally:
+        source.stop()
+    assert source.status() == {"watching": False, "error": None}

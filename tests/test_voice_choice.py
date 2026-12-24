@@ -35,10 +35,10 @@ def wait_state(client, state):
 def test_the_engine_loaded_last_time_loads_again_at_start(tmp_path):
     settings = Settings(data_dir=tmp_path)
     profile = ENGINE_CHOICES[-1]
-    with TestClient(create_app(settings, None, lambda p: Synth(), Player()), client=("127.0.0.1", 50000)) as client:
+    with TestClient(create_app(settings, None, lambda p: Synth(), Player()), base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/status").json()["engine"]["state"] == "none"
         assert client.post("/api/engine", json={"profile": profile}).status_code == 202
         wait_state(client, "ready")
-    with TestClient(create_app(settings, None, lambda p: Synth(), Player()), client=("127.0.0.1", 50000)) as client:
+    with TestClient(create_app(settings, None, lambda p: Synth(), Player()), base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         wait_state(client, "ready")
         assert client.get("/api/status").json()["engine"]["profile"] == profile

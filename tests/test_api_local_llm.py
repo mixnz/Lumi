@@ -13,7 +13,7 @@ def setup(tmp_path):
     llm, launched, processes = make(tmp_path)
     store = EngineConfigStore(tmp_path / "engines.json")
     app = create_app(Settings(data_dir=tmp_path), None, lambda profile: Synth(), Player(), engine_config=store, base_env={}, local_llm=llm)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, llm, store
 
 

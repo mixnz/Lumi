@@ -189,3 +189,17 @@ def test_extra_body_is_merged_into_the_request():
 def test_empty_text_is_rejected():
     with pytest.raises(TranslationError):
         _client(lambda r: _ok("x")).translate("   ", {}, [])
+
+
+@pytest.mark.parametrize("asked", ["3600", "inf"])
+def test_a_long_retry_after_fails_at_once_instead_of_blocking_the_pipeline(asked):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"retry-after": asked})
+
+    client, sleeps = _retrying(handler)
+    with pytest.raises(TranslationError, match="429"):
+        client.translate("Hello.", {}, [])
+    assert sleeps == [] and len(calls) == 1

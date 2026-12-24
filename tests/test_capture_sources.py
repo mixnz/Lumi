@@ -50,10 +50,10 @@ def test_a_bad_frame_does_not_break_the_grabber():
     from lumi.capture.grabber import WindowsGrabber
 
     grabber = WindowsGrabber()
-    grabber._store("monitor", 1, SimpleNamespace(frame_buffer=None))  # must not raise
+    grabber._store(grabber._generation, "monitor", 1, SimpleNamespace(frame_buffer=None))  # must not raise
     assert grabber.latest() is None
     good = SimpleNamespace(frame_buffer=np.zeros((6, 8, 4), dtype=np.uint8))
-    grabber._store("monitor", 1, good)
+    grabber._store(grabber._generation, "monitor", 1, good)
     assert grabber.latest().rgb.shape == (6, 8, 3)
 
 

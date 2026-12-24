@@ -34,7 +34,7 @@ def client(tmp_path, monkeypatch):
     part = Part("d-1-py3-none-any.whl", "https://x/d.whl", hashlib.sha256(data).hexdigest(), len(data), "wheel")
     manager = ComponentManager(tmp_path / "components", [ComponentSpec("demo", "Demo", "A demo", (part,))], fetch=fetch_from(data))
     app = create_app(Settings(data_dir=tmp_path), None, lambda profile: Synth(), Player(), component_manager=manager)
-    with TestClient(app, client=("127.0.0.1", 50000)) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as test_client:
         yield test_client
 
 
@@ -61,6 +61,6 @@ def test_unknown_component_is_404(client):
 
 def test_without_a_manager_the_list_is_empty_and_changes_are_refused(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda profile: Synth(), Player())
-    client = TestClient(app, client=("127.0.0.1", 50000))
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
     assert client.get("/api/components").json() == {"components": []}
     assert client.post("/api/components/demo/install").status_code == 404

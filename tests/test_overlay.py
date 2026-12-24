@@ -135,7 +135,7 @@ def test_the_picture_sits_above_the_region_or_below_it_when_there_is_no_room():
 
 def test_overlay_settings_api(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(), overlay_window_factory=Window)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         assert client.get("/api/overlay").json()["enabled"] is False
         saved = client.put("/api/overlay", json={"enabled": True, "font_size": 30, "background": 60, "offset": -5})
         assert saved.json() == {"enabled": True, "font_size": 30, "background": 60, "offset": -5}

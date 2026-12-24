@@ -63,6 +63,7 @@ def build_messages(
 
 _REASONING = re.compile(r"<(think|thought|thinking)>.*?</\1>", re.DOTALL | re.IGNORECASE)
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+MAX_RETRY_WAIT_S = 5.0  # lines are translated one at a time, so a longer wait would stall every line behind
 
 
 def strip_reasoning(content: str) -> str:
@@ -79,8 +80,9 @@ def _retry_after(response: httpx.Response) -> float | None:
 
 class OpenAICompatTranslator:
     """``retries`` extra attempts on timeouts, 429 and 5xx, waiting ``retry_delay`` seconds
-    doubled each time (or the server's ``Retry-After``). ``extra_body`` is merged into the
-    request for provider-specific parameters."""
+    doubled each time (or the server's ``Retry-After``). A server that asks for more than
+    ``MAX_RETRY_WAIT_S`` is not waited for: the request fails, so that another translator can
+    take the line. ``extra_body`` is merged into the request for provider-specific parameters."""
 
     def __init__(
         self,
@@ -144,9 +146,10 @@ class OpenAICompatTranslator:
                     except httpx.HTTPStatusError as exc:
                         raise TranslationError(f"The translator request failed: {exc}") from exc
                     return response
-                if last:
+                asked = _retry_after(response)
+                if last or (asked or 0) > MAX_RETRY_WAIT_S:
                     raise TranslationError(f"The translator request failed: HTTP {response.status_code}")
-                wait = _retry_after(response) or delay
+                wait = asked or delay
             self._sleep(wait)
             delay *= 2
         raise AssertionError("unreachable")

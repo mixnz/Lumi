@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 MIN_LETTERS = 2  # fewer letters than this is noise, not a line
 READINGS = {"windows": 3, "rapidocr": 1}  # RapidOCR is already accurate; Windows OCR gains from jittered readings
 BLANK_FORGET_S = 2.0  # a line seen again after the region was empty this long is a new line
+SOURCE_CLOSED = "The captured source was closed. Stop, choose it again and start."
 _LETTER = re.compile(r"[^\W\d_]")
 
 
@@ -165,7 +166,9 @@ class OcrSource:
 
     def status(self) -> dict:
         thread = self._thread  # no lock: a slow OCR read must not block the status
-        return {"watching": thread is not None and thread.is_alive(), "error": self._error}
+        watching = thread is not None and thread.is_alive()
+        closed = watching and self._grabber.source_id is None
+        return {"watching": watching, "error": SOURCE_CLOSED if closed else self._error}
 
     def start(self) -> None:
         with self._lock:

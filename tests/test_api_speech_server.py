@@ -51,7 +51,7 @@ def world(tmp_path):
         remote_synth_factory=lambda config: RemoteSynthesizer(config, client=server),
         pair_func=lambda address, code: pair_with(address, code, client=server),
     )
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, built, player, tmp_path
 
 
@@ -132,7 +132,7 @@ class FakeDiscovery:
 
 def discovery_app(tmp_path, **options):
     app = create_app(Settings(data_dir=tmp_path / "pc"), None, lambda profile: Synth(), Player(), **options)
-    return TestClient(app, client=("127.0.0.1", 50000))
+    return TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
 
 
 def test_found_servers_are_listed_and_a_network_without_multicast_gives_an_empty_list(tmp_path):

@@ -80,14 +80,14 @@ def env(tmp_path):
     app = create_app(
         Settings(data_dir=tmp_path), translator, lambda p: Synth(), Player(), capture=service, translator_factory=factory
     )
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, translator, engine, built
 
 
 def subtitles(client, count, action):
     """Collect ``count`` subtitle events produced while ``action`` runs."""
     found = []
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         action()
         while len(found) < count:
             event = ws.receive_json()

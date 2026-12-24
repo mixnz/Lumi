@@ -41,4 +41,4 @@ def test_static_files_are_always_rechecked(tmp_path):
     (tmp_path / "app.js").write_text("x", encoding="utf-8")
     app = FastAPI()
     app.mount("/static", FreshStaticFiles(directory=tmp_path), name="static")
-    assert TestClient(app).get("/static/app.js").headers["cache-control"] == "no-cache"
+    assert TestClient(app, base_url="http://127.0.0.1").get("/static/app.js").headers["cache-control"] == "no-cache"

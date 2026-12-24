@@ -72,7 +72,7 @@ def env(tmp_path):
     )
     settings = Settings(data_dir=tmp_path)
     app = create_app(settings, FakeTranslator(), lambda p: FakeSynth(), FakePlayer(), capture=service)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, engine
 
 

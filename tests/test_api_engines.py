@@ -44,7 +44,7 @@ def env(tmp_path):
         Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(),
         capture=service, engine_config=store, base_env={},
     )
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         yield client, store, tmp_path
 
 
@@ -118,7 +118,7 @@ def test_a_saved_key_can_be_used_by_a_profile_and_removing_it_is_reported(env):
 def test_lines_report_a_missing_translator_until_one_is_switched_on(env):
     client, *_ = env
     entry = add(client, "deepseek", "D1", "k")["entries"][0]["id"]  # saved but not on
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         client.post("/api/text", json={"text": "Hello there."})
         event = next(e for e in iter(ws.receive_json, None) if e["type"] == "subtitle")
     assert "Engines" in event["error"]
@@ -139,7 +139,7 @@ def test_engine_routes_are_local_only(tmp_path):
         Settings(data_dir=tmp_path), None, lambda p: Synth(), Player(),
         capture=service, engine_config=EngineConfigStore(tmp_path / "e.json"), base_env={},
     )
-    remote = TestClient(app, client=("192.168.1.9", 50000))
+    remote = TestClient(app, base_url="http://127.0.0.1", client=("192.168.1.9", 50000))
     for method, path in (
         ("get", "/api/engines"), ("post", "/api/engines/entries"), ("put", "/api/engines/entries/x"),
         ("delete", "/api/engines/entries/x"), ("post", "/api/engines/entries/x/test"),

@@ -71,3 +71,22 @@ def test_unknown_or_closed_sources_raise_capture_error():
         grabber.start("banana")
     with pytest.raises(CaptureError):
         grabber.start("window:1")  # no such window
+
+
+def test_closing_the_captured_window_ends_the_capture():
+    tk = pytest.importorskip("tkinter")
+    root = tk.Tk()
+    grabber = WindowsGrabber()
+    try:
+        root.geometry("640x360+120+120")
+        root.update()
+        grabber.start(f"window:{int(root.frame(), 16)}")
+        root.update()
+        root.destroy()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and grabber.source_id is not None:
+            time.sleep(0.05)
+        assert grabber.source_id is None
+        assert grabber.latest() is None
+    finally:
+        grabber.stop()

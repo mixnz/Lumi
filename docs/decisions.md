@@ -103,3 +103,7 @@ decided by (owner / author).
 - Speech server: a separate terminal program (CPU-light first, GPU/CPU selectable, Ubuntu from source, no Linux binary yet), paired by a 6-digit code, found by mDNS with manual address as fallback; the game PC never loads a speech model because of it, and uses an already loaded local engine only as a fallback. Owner decided Design approved 2026-12-23.
 - UI moves to React + Vite + TypeScript one part at a time (islands inside the Python page, dark theme kept, small reusable components), built into the package; Node only for UI work. Reason: the page grew past what plain JS keeps tidy, and a big rewrite would risk the working app. Owner decided 2026-12-24.
 - One entry point for developers: `uv run scripts/dev.py <command>` (setup, dev, run, test, build). `dev` restarts the backend on Python changes and Vite hot-reloads the page. Owner approved 2026-12-24.
+- Requests with a foreign `Host` or `Origin` are refused (`architecture/api.md`). Reason: the loopback rule
+  alone let any page in the owner's browser control Lumi and, by DNS rebinding, see the screen. Author.
+- Stopping or switching the speech engine drops the waiting lines and reports them as skipped. Reason: the old
+  voice must not keep reading a backlog over the new one. Author.

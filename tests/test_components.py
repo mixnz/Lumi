@@ -2,6 +2,8 @@ import hashlib
 import io
 import json
 import sys
+import threading
+import time
 import zipfile
 from pathlib import Path
 
@@ -227,3 +229,35 @@ def test_failed_requirement_fails_the_component_that_needs_it(tmp_path):
     manager.install("extra", wait=True)
     states = {c["id"]: c["state"] for c in manager.list()}
     assert states == {"base": "failed", "extra": "failed"}
+
+
+def test_two_components_needing_the_same_one_download_it_once(tmp_path):
+    def spec(name, requires=()):
+        data = make_wheel({f"{name}.txt": name})
+        return ComponentSpec(name, name, "", (Part(name, f"https://x/{name}", digest(data), len(data), "archive", "x"),), requires), data
+
+    specs, contents = [], {}
+    for name, requires in (("base", ()), ("first", ("base",)), ("second", ("base",))):
+        found, data = spec(name, requires)
+        specs.append(found)
+        contents[f"https://x/{name}"] = data
+    server = Server(contents)
+    downloading, release = threading.Event(), threading.Event()
+
+    def fetch(url, destination, progress):
+        if url.endswith("/base"):
+            downloading.set()
+            release.wait(5)
+        server(url, destination, progress)
+
+    manager = ComponentManager(tmp_path, specs, fetch=fetch)
+    manager.install("first")
+    assert downloading.wait(3)
+    manager.install("second")  # asked while the shared part is still being downloaded
+    time.sleep(0.1)
+    release.set()
+    for thread in threading.enumerate():
+        if thread.name.startswith("install-"):
+            thread.join(3)
+    assert {item["id"]: item["state"] for item in manager.list()} == {"base": "ready", "first": "ready", "second": "ready"}
+    assert server.requests.count("https://x/base") == 1
