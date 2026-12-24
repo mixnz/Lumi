@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import io
 import json
@@ -7,10 +8,12 @@ import time
 import zipfile
 from pathlib import Path
 
+import httpx
 import pytest
 
 from lumi import components
 from lumi.components import ComponentManager, ComponentSpec, Part, load_manifest
+from lumi.ocr.syllables import SyllableTable
 
 
 def make_wheel(files: dict[str, str]) -> bytes:
@@ -261,3 +264,118 @@ def test_two_components_needing_the_same_one_download_it_once(tmp_path):
             thread.join(3)
     assert {item["id"]: item["state"] for item in manager.list()} == {"base": "ready", "first": "ready", "second": "ready"}
     assert server.requests.count("https://x/base") == 1
+
+
+def test_a_syllable_part_is_counted_into_a_table_and_the_corpus_is_not_kept(tmp_path):
+    corpus = gzip.compress(("Tôi phải lìa đời.\n" * 30).encode("utf-8"))
+    part = Part("vi.txt.gz", "https://x/vi.txt.gz", digest(corpus), len(corpus), "syllables")
+    manager = ComponentManager(tmp_path, [ComponentSpec("vi", "Vi", "", (part,))], fetch=Server({"https://x/vi.txt.gz": corpus}))
+    manager.install("vi", wait=True)
+    files = manager.files_dir("vi")
+    assert "lìa" in SyllableTable.load(files / "syllables.npz").forms("lia")
+    assert sorted(path.name for path in files.iterdir()) == ["syllables.LICENSE.txt", "syllables.npz"]
+
+
+def test_the_vietnamese_model_and_table_are_found_in_their_component(tmp_path, monkeypatch):
+    monkeypatch.delenv("LUMI_OCR_VI_MODEL", raising=False)
+    monkeypatch.setattr(components, "app_root", lambda: tmp_path / "app")
+    parts = tuple(Part(name, f"https://x/{name}", digest(b"m"), 1, "file", name) for name in ("encoder.onnx", "decoder.onnx"))
+    manager = ComponentManager(tmp_path / "components", [ComponentSpec("ocr-vi", "Vi", "", parts)],
+                               fetch=Server({part.url: b"m" for part in parts}))
+    components.configure(manager)
+    try:
+        assert components.ocr_vi_model_dir() is None
+        manager.install("ocr-vi", wait=True)
+        assert components.ocr_vi_model_dir() == manager.files_dir("ocr-vi")
+    finally:
+        components.configure(None)
+
+
+def test_the_shipped_manifest_offers_vietnamese_reading():
+    spec = {spec.id: spec for spec in load_manifest()}["ocr-vi"]
+    assert spec.requires == ("ocr",)  # ONNX Runtime comes with it
+    assert [part.target or part.kind for part in spec.parts] == ["encoder.onnx", "decoder.onnx", "syllables"]
+
+
+class Flaky:
+    """Stands in for ``httpx.stream``: each answer sends some bytes and may then drop the connection."""
+
+    def __init__(self, data: bytes, drops: list[int], resumes: bool = True):
+        self.data, self.drops, self.resumes = data, drops, resumes
+        self.ranges: list[str | None] = []
+
+    def __call__(self, method, url, headers=None, **kwargs):
+        asked = (headers or {}).get("Range")
+        self.ranges.append(asked)
+        start = int(asked[len("bytes="):-1]) if asked and self.resumes else 0
+        drop = self.drops.pop(0) if self.drops else None
+
+        class Response:
+            status_code = 206 if start else 200
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def raise_for_status(self):
+                pass
+
+            def iter_bytes(inner, size):
+                yield self.data[start : None if drop is None else start + drop]
+                if drop is not None:
+                    raise httpx.RemoteProtocolError("peer closed connection")
+
+        return Response()
+
+
+@pytest.mark.parametrize("resumes", [True, False])
+def test_a_dropped_download_goes_on_until_the_file_is_whole(tmp_path, monkeypatch, resumes):
+    server = Flaky(b"0123456789", [4, 3] if resumes else [4], resumes)
+    monkeypatch.setattr(httpx, "stream", server)
+    seen = []
+    components.download("https://x/big", tmp_path / "big", seen.append)
+    assert (tmp_path / "big").read_bytes() == b"0123456789" and seen[-1] == 10
+    assert server.ranges == ([None, "bytes=4-", "bytes=7-"] if resumes else [None, "bytes=4-"])
+
+
+def test_a_download_that_keeps_dropping_without_getting_further_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(httpx, "stream", Flaky(b"0123456789", [0] * 10))
+    with pytest.raises(httpx.RemoteProtocolError):
+        components.download("https://x/big", tmp_path / "big", lambda written: None)
+
+
+@pytest.mark.parametrize("resumes, connections", [(True, 1 + components.SLOW_RECONNECTS), (False, 1)])
+def test_a_crawling_connection_is_made_again_a_few_times_when_the_server_can_resume(tmp_path, monkeypatch, resumes, connections):
+    clock = [0.0]
+    monkeypatch.setattr(components.time, "monotonic", lambda: clock[0])
+    data, asked = bytes(range(20)), []
+
+    class Response:
+        def __init__(self, start):
+            self.start, self.status_code = start, 206 if start else 200
+            self.headers = {"accept-ranges": "bytes"} if resumes else {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def raise_for_status(self):
+            pass
+
+        def iter_bytes(self, size):
+            for position in range(self.start, len(data)):
+                clock[0] += components.SLOW_WINDOW_S  # one byte per window: crawling
+                yield data[position : position + 1]
+
+    def stream(method, url, headers=None, **kwargs):
+        asked.append((headers or {}).get("Range"))
+        return Response(int(asked[-1][6:-1]) if asked[-1] else 0)
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    components.download("https://x/big", tmp_path / "big", lambda written: None)
+    assert (tmp_path / "big").read_bytes() == data and len(asked) == connections

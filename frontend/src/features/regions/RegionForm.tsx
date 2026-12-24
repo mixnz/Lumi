@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button, Field, Segmented, Select } from "../../components/ui";
 import type { Option } from "../../components/ui";
 import { api } from "../../lib/api";
+import { usePageState } from "../../hooks/usePageState";
 import { capture } from "./captureController";
 import type { EngineAvailability, OcrResult, Region } from "./types";
 
@@ -36,12 +37,23 @@ function ScanKey() {
   return <p className="muted small">{key ? "Đọc vùng: " + key : "Chưa gán phím đọc vùng (Thiết lập → Chung)."}</p>;
 }
 
+/** A Vietnamese profile is always read by its own engine, so there is nothing to choose. */
+function useEngineChoice(): boolean {
+  const version = usePageState("profileVersion");
+  const [choice, setChoice] = useState(true);
+  useEffect(() => {
+    api<{ source_language?: string }>("/api/profile").then((profile) => setChoice(profile.source_language !== "vi"), () => undefined);
+  }, [version]);
+  return choice;
+}
+
 /** The selected region: its name, when and how it is read, a test that reads it once, and delete. */
 export function RegionForm({ region, index, engines, result }: { region: Region; index: number; engines: EngineAvailability; result: OcrResult | undefined }) {
   const [name, setName] = useState(region.name);
   useEffect(() => setName(region.name), [region.name]);
   const change = (patch: Partial<Region>) => void capture.updateRegion(index, patch);
   const mode = region.mode ?? "auto";
+  const engineChoice = useEngineChoice();
 
   return (
     <div className="region-form">
@@ -64,9 +76,11 @@ export function RegionForm({ region, index, engines, result }: { region: Region;
         <span className="field-label">Kết quả</span>
         <Segmented label="Kết quả" value={region.action} options={ACTIONS} onChange={(value) => change({ action: value })} />
       </div>
-      <Field label="Bộ đọc chữ">
-        <Select options={engineOptions(engines, region.engine)} value={region.engine} onChange={(event) => change({ engine: event.target.value as Region["engine"] })} />
-      </Field>
+      {engineChoice && (
+        <Field label="Bộ đọc chữ">
+          <Select options={engineOptions(engines, region.engine)} value={region.engine} onChange={(event) => change({ engine: event.target.value as Region["engine"] })} />
+        </Field>
+      )}
       {result && <p className={result.bad ? "ocr-result bad" : "ocr-result"}>{result.text}</p>}
       <span className="sp" />
       <div className="panel-actions">

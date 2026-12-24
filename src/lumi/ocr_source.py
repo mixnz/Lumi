@@ -34,6 +34,7 @@ class _Confidence:
     def __init__(self, engine) -> None:
         self._engine = engine
         self.readings: int = getattr(engine, "readings", 1)
+        self.keep_confidence: float | None = getattr(engine, "keep_confidence", None)
         self.value: float | None = None
 
     def recognize(self, rgb) -> str:
@@ -165,7 +166,7 @@ class OcrSource:
         return sum(self._release(item, item.hold.flush()) for item in self._watched if item.manual and item.region.name == name)
 
     def _read(self, item: _Watched, rgb, box, now: float) -> int:
-        engine = _Confidence(self._engines.get(item.region.engine, self._language.code))
+        engine = _Confidence(self._engines.get(self._language.engine(item.region.engine), self._language.code))
         item.read_at = now
         text = self._language.clean(
             collapse_repeats(read_region(engine, rgb, box, engine.readings, self._quality), self._quality),
@@ -194,6 +195,7 @@ class OcrSource:
             self._log_read(item, "repeat", text)
             item.hold.clear()  # the line on screen is one already spoken
             return 0
+        item.hold.keep_confidence = engine.keep_confidence
         lines = item.hold.offer(text, engine.value, self._quality(text), now)
         if text not in lines:
             self._log_read(item, "held", text)

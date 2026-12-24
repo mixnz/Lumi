@@ -63,6 +63,16 @@ def test_the_ocr_source_asks_the_registry_for_the_profile_language():
     assert set(asked) == {"vi"}
 
 
+def test_a_vietnamese_profile_reads_with_vietocr_whatever_the_region_says():
+    assert get_language("vi").engine("rapidocr") == get_language("vi").engine("windows") == "vietocr"
+    assert get_language("en").engine("windows") == "windows"
+    grabber, engine, lines = Grabber(), Engine("Xin chào các bạn."), []
+    source = OcrSource(grabber, Registry({"vietocr": engine}), lambda *a: lines.append(a))
+    source.configure([SUB], 100, 200, 100, "vi", [])
+    _settle(source, grabber, 120, 0.0)
+    assert [line[0] for line in lines] == ["Xin chào các bạn."]
+
+
 def test_the_registry_builds_one_engine_per_language():
     made = []
     registry = EngineRegistry({"windows": lambda language="en": made.append(language) or object()})

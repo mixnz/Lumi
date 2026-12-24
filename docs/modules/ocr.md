@@ -1,6 +1,6 @@
 # OCR
 
-Status: implemented (`src/lumi/ocr/`, `ocr_source.py`): engines, line locator, preprocessing,
+Status: implemented (`src/lumi/ocr/`, `ocr_source.py`): engines (Windows, RapidOCR, VietOCR), line locator, preprocessing,
 consensus, change detection and dedupe. Tests: `tests/test_ocr_*.py`.
 
 ## Interface
@@ -26,7 +26,47 @@ register it in `EngineRegistry.default`.
   itself unavailable and new regions use Windows OCR. Portable to other platforms.
 - **`windows`.** The OCR built into Windows (about 20 ms, no model; needs the English language
   pack), on a soft-whiteness image (below). Weaker on pale text over bright backgrounds.
-Both stay behind `OcrEngine`; the region's `engine` field chooses (new regions: `rapidocr`).
+All stay behind `OcrEngine`; the region's `engine` field chooses (new regions: `rapidocr`), except for a
+language with its own engine (below).
+
+## Vietnamese engine (`vietocr`, `ocr/vietocr.py`)
+VietOCR `vgg_seq2seq` on ONNX Runtime, CPU, one thread, without PyTorch; lines found by `locate.py`.
+Reason: Windows OCR offers no Vietnamese pack and the RapidOCR model lacks most Vietnamese letters.
+- A Vietnamese profile always reads with it, whatever the region's engine says, and the region
+  editor hides the engine choice. English profiles cannot pick it.
+- Model files: `encoder.onnx` + `decoder.onnx` in `models/vietocr` beside the program (or the folder
+  `LUMI_OCR_VI_MODEL`), written by
+  `scripts/export_vietocr.py` (`ops/setup.md`). No downloadable component yet (`plan/README.md`).
+  Without them the engine reports itself unavailable.
+- Preprocessing (Pillow Lanczos, height 32, width 32-512) and greedy decoding follow the reference:
+  the export gave the same text as the PyTorch original on 79 of 79 lines.
+- A line wider than 14 times its height is cut at word gaps and read in parts: the model drops words
+  from denser lines. Long rendered subtitles right (>= 97% of characters): 51 of 60 at 14, 31 at 18.
+- Confidence (mean character probability; for a line read in parts, of its weakest part): right lines score 0.7-0.9, text-free areas at most 0.39
+  (60 samples), so the shared 0.6 minimum drops noise. It is too low for the hold's "sure" mark, so
+  the engine sets `keep_confidence = 0.6` for the hold, which also votes word by word (`ocr-text.md`).
+- A candidate box scoring under 0.6 never competes with another: on busy backgrounds the model loops into
+  very long junk, which would win the choice by length and take the right line with it.
+- Limits: heavy outlined italic capitals are not read (dropped or wrong); confusions such as
+  "vỡ" -> "với" happen; a trailing full stop is often lost; 0.3-1.5 s per line (several candidate
+  boxes, long lines in parts).
+
+Model comparison on 7 real screenshots (cropped lines, % characters right): VietOCR transformer
+(GPU) 94, seq2seq (CPU) 88, PP-OCR Latin 84, Tesseract 79.
+
+### Mark correction (`ocr/syllables.py`)
+The model's mistakes are mostly marks, and its weakest-character probability separates them well
+(AUC 0.91-0.92 on two test videos). A syllable under 0.9 may be swapped for one with the same letters;
+a Viterbi pass picks each clause from syllable-pair counts. Names and English words are left alone.
+The table `models/vietocr/syllables.npz` is optional and built on the machine that uses it
+(component `ocr-vi`, or `scripts/build_syllables.py`), from OpenSubtitles (terms for passing it on unclear:
+never commit or publish it). On the two videos, exact subtitles without / with it: 13 -> 18 of 22 and
+9 -> 19 of 27. Wikipedia counts did worse on the second (12): no dialogue words.
+
+### Words from the margin
+A box keeps a margin beside the text, and a textured one can read as a word. A first or last word whose
+weakest character is under 0.3 is checked by reading again with 0.7 box heights cut off that end (less
+than the margin); if it is gone, it was not text. A side on the region's edge has no margin: no cut.
 
 ## Line locator (`ocr/locate.py`)
 `find_lines(rgb) -> [[box, ...], ...]`: one list of candidate boxes per text line, top to bottom.
@@ -37,6 +77,9 @@ Both stay behind `OcrEngine`; the region's `engine` field chooses (new regions: 
 - Rows first (the empty rows between lines), then columns per line; separate pieces become
   candidates: all text-like pieces, the pieces chained to the strongest, the strongest alone
   (texture next to the text can otherwise stretch the box). Near-identical boxes are dropped.
+- A third *sharp* map (steepest 2% of edges, absolute) is used only when the other two smear text and a
+  textured background into one line over 1.8x taller than the sharp lines inside it (blown-out glare);
+  those lines then replace the tall one.
 - 4K crops are located on a copy shrunk to 1200 px wide; boxes map back to full resolution.
 - Sizes scale with crop height, so the region must be drawn around the subtitle. A region much
   taller than the text (text under ~1/8 of its height) is not located reliably.

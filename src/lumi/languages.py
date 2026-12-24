@@ -60,8 +60,14 @@ def clean_english(text: str, keep: Iterable[str] = ()) -> str:
     return split_glued(_LONE_L.sub("I", text), english_words(), protected)
 
 
-def clean_plain(text: str, keep: Iterable[str] = ()) -> str:
-    return text
+def clean_vietnamese(text: str, keep: Iterable[str] = ()) -> str:
+    """Split the English words the reader glued together ("Bookof"); Vietnamese is left as read.
+
+    Only tokens of plain Latin letters are looked at, so a word with a Vietnamese mark is never touched.
+    """
+    from lumi.ocr.vocabulary import english_words
+
+    return split_glued(text, english_words(), _protected(keep))
 
 
 def real_english(text: str, keep: Iterable[str] = ()) -> bool:
@@ -93,11 +99,15 @@ class Language:
     clean: Callable[[str, Iterable[str]], str]
     is_real: Callable[[str, Iterable[str]], bool]  # does the text hold a real word (else it is noise)
     quality: Callable[[str, Iterable[str]], float] = full_quality  # 0..1, to tell a good reading from a garbled one
+    ocr_engine: str | None = None  # the only engine that reads this language; None: the region chooses
+
+    def engine(self, region_engine: str) -> str:
+        return self.ocr_engine or region_engine
 
 
 LANGUAGES: dict[str, Language] = {
     "en": Language("en", "English", "en-US", True, clean_english, real_english, english_quality),
-    "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_plain, any_text),
+    "vi": Language("vi", "Tiếng Việt (chỉ đọc)", "vi", False, clean_vietnamese, any_text, ocr_engine="vietocr"),
 }
 
 

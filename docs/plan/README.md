@@ -25,3 +25,5 @@ Status: M0-M3 and M6-M8 done; M4, M4b and M5 in progress. Task checklists are ke
 - OCR misreads of a fixed word are not matched (exact matching); consider fuzzy matching.
 - Under heavy backlog, skip stale lines or keep speeding up? (owner, after M1 testing)
 - Word lists for the noise filter (`modules/ocr.md`): the FrequencyWords repo (OpenSubtitles counts, CC-BY-SA 4.0 content, MIT code) is a candidate for a Vietnamese list and for dialogue words the English list lacks ("ye", "thou"). Not used yet; its short entries ("wa", "av") are noise, so cap at the first ~20,000 words and ignore short ones.
+- Vietnamese OCR (component `ocr-vi`, model in release `vietocr-model-1`): try it in live play; time per line (0.3-1.5 s); check the line locator on more subtitle styles
+  (`modules/ocr.md`).

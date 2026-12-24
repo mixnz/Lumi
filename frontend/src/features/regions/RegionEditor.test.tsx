@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { resetPageState } from "../../lib/pageState";
 import { RegionEditor } from "./RegionEditor";
-import { engineOptions } from "./RegionForm";
+import { RegionForm, engineOptions } from "./RegionForm";
 import { capture } from "./captureController";
 
 const region = { name: "Dialogue", x: 0.1, y: 0.6, w: 0.5, h: 0.2, action: "speak", engine: "rapidocr", mode: "auto" } as const;
@@ -51,6 +51,23 @@ describe("engineOptions", () => {
       { value: "rapidocr", label: "RapidOCR (chưa cài)" },
       { value: "windows", label: "Windows OCR" },
     ]);
+  });
+});
+
+describe("RegionForm engine choice", () => {
+  const form = (language: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => new Response(JSON.stringify(path === "/api/profile" ? { source_language: language } : {}))));
+    return render(<RegionForm region={region} index={0} engines={{ windows: true, rapidocr: true }} result={undefined} />);
+  };
+
+  it("is offered for an English profile", async () => {
+    form("en");
+    expect(await screen.findByText("Bộ đọc chữ")).toBeTruthy();
+  });
+
+  it("is hidden for a Vietnamese profile", async () => {
+    form("vi");
+    await waitFor(() => expect(screen.queryByText("Bộ đọc chữ")).toBeNull());
   });
 });
 

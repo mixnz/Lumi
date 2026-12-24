@@ -69,7 +69,7 @@ def env(tmp_path):
     image = tmp_path / "s.png"
     Image.fromarray(np.full((200, 400, 3), 120, np.uint8)).save(image)
     engine, translator, built = Engine(), Echo(), []
-    registry = EngineRegistry({"windows": lambda language="en": engine}, availability={"windows": lambda: True})
+    registry = EngineRegistry({"windows": lambda language="en": engine, "vietocr": lambda language="en": engine}, availability={"windows": lambda: True})
     service = CaptureService(ImageFileGrabber({"monitor:1": image}), Lister(), registry)
 
     def factory(provider, model):

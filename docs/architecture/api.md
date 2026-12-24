@@ -27,7 +27,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `PUT /api/profiles/{id}` | replace a profile; applied at once if active; 400 invalid (nothing saved) |
 | `POST /api/profiles/{id}/activate` | switch the active profile; 400 if it cannot be applied |
 | `DELETE /api/profiles/{id}` | delete; 400 for the last profile |
-| `GET /api/engines` | `{translators: [{name, local, configured, has_key, key_count, model, base_url, default_model, default_base_url}] (the providers, for the add form), entries: [{id, kind: cloud\|local, label, provider, model, base_url, has_key, key_hint, enabled, cache, state?, error?}], ocr: {windows, rapidocr}}`; `key_hint` is `…` plus the last 4 characters, never a key |
+| `GET /api/engines` | `{translators: [{name, local, configured, has_key, key_count, model, base_url, default_model, default_base_url}] (the providers, for the add form), entries: [{id, kind: cloud\|local, label, provider, model, base_url, has_key, key_hint, enabled, cache, state?, error?}], ocr: {windows, rapidocr, vietocr}}`; `key_hint` is `…` plus the last 4 characters, never a key |
 | `POST /api/engines/entries` `{provider, label?, api_key?, model?, base_url?}` | save one key or server address as a new entry (switched off, cached); 400 invalid |
 | `PUT /api/engines/entries/{id}` `{label?, api_key?, model?, base_url?, enabled?, cache?}` | change an entry (`api_key` omitted keeps the key); for a model of this PC (`id` = `local:<component>`) only `enabled` and `cache`; the answer may carry a `warning` (an entry that is on cannot be used, or the active profile cannot be applied) |
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
@@ -41,7 +41,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `POST /api/local-llm/{id}` | start that model's own server (409 when the files are missing); when nothing is switched on to translate yet it is switched on |
 | `DELETE /api/local-llm/{id}` | stop that model's server
 | `GET/POST/DELETE /api/watch` | status / start / stop reading the regions of the captured source: `{watching, error}` |
-| `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr}}` (engine value = usable: packages installed; RapidOCR needs its component) |
+| `GET /api/sources` | `{sources: [{id, kind, title, width, height}], engines: {windows, rapidocr, vietocr}}` (engine value = usable: packages installed; RapidOCR needs its component, VietOCR its model folder) |
 | `GET /api/capture` | `{running, source_id, frame: {width, height, age_ms} \| null, still}` (`still`: `frame` is the kept picture, not a live frame) |
 | `POST /api/capture/snapshot` `{source_id}` | keep one picture of the source for drawing and OCR tests (captures just long enough to get one frame, unless that source is already being captured); 400 unknown, gone, no picture, or another source is being read |
 | `POST /api/capture` `{source_id}` | start capturing (replaces the current source); 400 unknown or gone |

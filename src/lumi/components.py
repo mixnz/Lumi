@@ -2,7 +2,8 @@
 
 A component is a list of parts. A *wheel* part is a Python wheel from PyPI, unpacked into
 ``<root>/<id>/lib`` and put on ``sys.path``; a *file* part is saved as ``<root>/<id>/files/<target>``;
-an *archive* part is a zip unpacked into ``<root>/<id>/files/<target>/``.
+an *archive* part is a zip unpacked into ``<root>/<id>/files/<target>/``; a *syllables* part is a corpus counted
+into the table that corrects Vietnamese marks, under ``files/`` (the corpus is not kept).
 Every download is checked against a SHA-256 pinned in the manifest (``components.json``, made by
 ``packaging/components.py``). A component is installed in a temporary folder and renamed only when
 all parts are verified, so a stopped download never leaves a half-installed component.
@@ -16,15 +17,25 @@ import os
 import shutil
 import sys
 import threading
+import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from lumi.ocr.syllables import build_table
+from lumi.ocr.vietocr import DECODER_FILE, ENCODER_FILE
+from lumi.runtime import app_root
+
 logger = logging.getLogger(__name__)
 
 MANIFEST = Path(__file__).with_name("components.json")
 CHUNK = 1 << 20
+STALLS = 3  # a download is given up after this many drops in a row without a byte more
+# Some hosts give one connection a crawl and the next full speed: a crawling one is made again.
+SLOW_BYTES_PER_S = 200_000
+SLOW_WINDOW_S = 10.0
+SLOW_RECONNECTS = 5
 
 
 class ComponentError(RuntimeError):
@@ -37,7 +48,7 @@ class Part:
     url: str
     sha256: str
     size: int
-    kind: str  # "wheel", "file" or "archive"
+    kind: str  # "wheel", "file", "archive" or "syllables"
     target: str = ""  # file parts: path under files/; archive parts: folder under files/
 
 
@@ -71,17 +82,41 @@ def load_manifest(path: Path = MANIFEST) -> list[ComponentSpec]:
 
 
 def download(url: str, destination: Path, progress: Callable[[int], None]) -> None:
-    """Stream ``url`` into ``destination``; ``progress`` gets the bytes written so far."""
+    """Stream ``url`` into ``destination``; ``progress`` gets the bytes written so far. A dropped
+    connection is taken up where it stopped (from the start when the server cannot)."""
     import httpx
 
-    with httpx.stream("GET", url, follow_redirects=True, timeout=httpx.Timeout(30.0, read=60.0)) as response:
-        response.raise_for_status()
-        written = 0
-        with destination.open("wb") as out:
-            for chunk in response.iter_bytes(CHUNK):
-                out.write(chunk)
-                written += len(chunk)
-                progress(written)
+    written = stalls = slow = 0
+    while True:
+        before, again = written, False
+        headers = {"Range": f"bytes={written}-"} if written else {}
+        try:
+            with httpx.stream("GET", url, headers=headers, follow_redirects=True,
+                              timeout=httpx.Timeout(30.0, read=60.0)) as response:
+                response.raise_for_status()
+                if response.status_code != 206:
+                    written = 0
+                resumable = response.status_code == 206 or response.headers.get("accept-ranges") == "bytes"
+                since, mark = time.monotonic(), written
+                with destination.open("ab" if written else "wb") as out:
+                    for chunk in response.iter_bytes(CHUNK // 8):
+                        out.write(chunk)
+                        written += len(chunk)
+                        progress(written)
+                        took = time.monotonic() - since
+                        if took >= SLOW_WINDOW_S:
+                            again = resumable and slow < SLOW_RECONNECTS and written - mark < SLOW_BYTES_PER_S * took
+                            if again:
+                                slow += 1
+                                break
+                            since, mark = time.monotonic(), written
+            if not again:
+                return
+        except httpx.TransportError:
+            stalls = 0 if written > before else stalls + 1
+            if stalls >= STALLS:
+                raise
+            logger.info("Download of %s dropped at %d bytes; going on", url, written)
 
 
 def _sha256(path: Path) -> str:
@@ -230,6 +265,13 @@ class ComponentManager:
                     raise ComponentError(f"{part.name}: the download does not match its checksum.")
                 if part.kind == "wheel":
                     _unpack_wheel(temporary, staging / "lib")
+                elif part.kind == "syllables":
+
+                    def counted(share: float, base: int = done + part.size, size: int = part.size) -> None:
+                        # counting takes a while after the download: keep the bar moving
+                        self._set(spec.id, progress=min((base + share * size) / (total + size), 0.99))
+
+                    build_table(temporary, staging / "files", counted)
                 elif part.kind == "archive":
                     _unpack_zip(temporary, staging / "files" / part.target)
                 else:
@@ -278,6 +320,26 @@ def get_manager() -> ComponentManager | None:
 
 OCR_COMPONENT = "ocr"
 OCR_MODEL = "PP-OCRv6_rec_small.onnx"
+VI_COMPONENT = "ocr-vi"
+
+
+def ocr_vi_model_dir() -> Path | None:
+    """The folder with the Vietnamese recognition model (and, beside it, the optional syllable table):
+    the one named by ``LUMI_OCR_VI_MODEL``, else ``models/vietocr`` beside the program, else the
+    ``ocr-vi`` component.
+
+    ``None`` when no such folder has both model files.
+    """
+    named = os.environ.get("LUMI_OCR_VI_MODEL")
+    folders = [Path(named)] if named else [app_root() / "models" / "vietocr"]
+    if not named and _manager is not None and (files := _manager.files_dir(VI_COMPONENT)) is not None:
+        folders.append(files)
+    for folder in folders:
+        if all((folder / name).is_file() for name in (ENCODER_FILE, DECODER_FILE)):
+            if _manager is not None:
+                _manager.activate(OCR_COMPONENT)  # ONNX Runtime comes with it in the packaged app
+            return folder
+    return None
 
 
 def ocr_model_path() -> Path | None:

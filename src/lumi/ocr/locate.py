@@ -4,7 +4,9 @@ Text is where strong brightness edges are packed closely together; a smooth back
 (sky, fog, a gradient) has almost none. Edges are measured relative to the local brightness.
 Two edge maps are used because no single threshold suits every background: a strict one
 (only the strongest edges in the crop) and a loose one (edges compared with their neighbourhood,
-which also sees pale text on a bright sky). Lines are found first by rows (the empty rows
+which also sees pale text on a bright sky). A textured background can make both smear the text and
+the scenery into one tall line; a third map of the sharpest edges in absolute terms (text with its
+shadow or outline) then gives the real lines inside it. Lines are found first by rows (the empty rows
 between lines), then each line's extent by columns. Each line comes back with several
 candidate boxes; the recognizer's confidence decides which one is right.
 The region should be drawn around the subtitle, not much larger than it.
@@ -22,6 +24,8 @@ MIN_CONTRAST = 0.12     # ... and never an edge weaker than this (relative to lo
 LOOSE_SHARE = 0.5       # loose map: an edge counts when it is this share of the strongest edge nearby
 ROW_KEEP = 0.15         # a row belongs to a line with this share of the busiest row's edges
 COL_KEEP = 0.10         # a column belongs to a line with this share of the busiest column's edges
+SHARP_PERCENTILE = 98.0   # sharp map: the steepest 2% of the edges, whatever the local brightness
+SMEARED = 1.8           # a line this much taller than every sharp line inside it is text merged with scenery
 SAME_BOX = 0.85         # boxes overlapping this much are the same guess
 MIN_LINE = 6            # lines shorter than this (pixels) are noise
 MIN_ASPECT = 1.4        # a line is wider than tall (rejects logos, icons)
@@ -73,7 +77,8 @@ def _edge_maps(brightness: np.ndarray) -> list[np.ndarray]:
     reach = max(gray.shape[0] // 2, 5) | 1
     nearby = max_filter(contrast, reach)
     loose = contrast > np.maximum(LOOSE_SHARE * nearby, MIN_CONTRAST)
-    return [strict.astype(np.float32), loose.astype(np.float32)]
+    sharp = magnitude > np.percentile(magnitude, SHARP_PERCENTILE)
+    return [strict.astype(np.float32), loose.astype(np.float32), sharp.astype(np.float32)]
 
 
 def _box_for(strong: np.ndarray, top: int, bottom: int, left: int, right: int) -> Box:
@@ -141,6 +146,16 @@ def _same_line(a: tuple[int, int], b: tuple[int, int]) -> bool:
     return overlap > 0.5 * min(a[1] - a[0], b[1] - b[0])
 
 
+def _unsmear(lines: list, sharp: list) -> list:
+    """Replace each smeared line by the sharp lines inside it."""
+    result = []
+    for top, bottom, candidates in lines:
+        inside = [line for line in sharp if top <= (line[0] + line[1]) / 2 < bottom]
+        smeared = inside and bottom - top > SMEARED * max(b - t for t, b, _ in inside)
+        result.extend(inside if smeared else [(top, bottom, candidates)])
+    return result
+
+
 def _scaled(box: Box, factor: float, width: int, height: int) -> Box:
     if factor >= 1.0:
         return box
@@ -162,7 +177,7 @@ def find_lines(rgb: np.ndarray) -> list[list[Box]]:
     if factor < 1.0:
         brightness = resize_area(brightness, factor)
 
-    strict, loose = _edge_maps(brightness)
+    strict, loose, sharp = _edge_maps(brightness)
     merged = _lines_in(strict)
     for top, bottom, candidates in _lines_in(loose):
         for m_top, m_bottom, known in merged:
@@ -172,5 +187,6 @@ def find_lines(rgb: np.ndarray) -> list[list[Box]]:
         else:
             if not merged:  # the strict map saw nothing: pale text only the loose map can find
                 merged.append((top, bottom, list(candidates)))
+    merged = _unsmear(merged, _lines_in(sharp))
     merged.sort(key=lambda line: line[0])
     return [[_scaled(box, factor, full_width, full_height) for box in candidates] for _, _, candidates in merged]

@@ -109,3 +109,12 @@ decided by (owner / author).
   Reason: engines can be swapped without losing the accuracy work. Owner asked; author designed.
 - 2026-12-24: developer mode (off by default) adds the read log and shows English and the reading scores on the
   overlay, which otherwise stays Vietnamese only. Reason: trace wrong lines. Owner decided.
+- 2026-12-24: Vietnamese text is read with VietOCR seq2seq on the CPU, exported to ONNX
+  (`modules/ocr.md`). Reason: Windows and PP-OCR cannot read it; no GPU contention with the game,
+  no PyTorch in the app. Owner decided.
+- 2026-12-24: Vietnamese readings of one line are merged by word voting, and glued English words are
+  split (`modules/ocr-text.md`). Reason: each reading gets other words wrong. Owner decided; waiting
+  2 s before an early release was accepted by the owner for the accuracy.
+- 2026-12-24: Vietnamese marks are corrected with syllable-pair counts from film subtitles, built on the
+  user's machine and never published. Reason: fixes most wrong words; Wikipedia counts broke dialogue
+  words, and the subtitle data's terms for passing it on are unclear. Owner decided.

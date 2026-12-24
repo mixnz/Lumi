@@ -11,6 +11,7 @@ from lumi.capture.sources import SourceInfo
 from lumi.capture_service import CaptureService
 from lumi.config import Settings
 from lumi.ocr.engines import EngineRegistry, OcrUnavailableError
+from lumi.regions import Region
 
 
 class FakeLister:
@@ -179,3 +180,16 @@ def test_the_last_frame_stays_as_a_picture_after_reading_stops(env):
 def test_a_snapshot_of_an_unknown_source_is_a_400(env):
     client, _ = env
     assert client.post("/api/capture/snapshot", json={"source_id": "monitor:9"}).status_code == 400
+
+
+def test_a_vietnamese_read_test_uses_vietocr_not_the_region_engine(tmp_path):
+    class Vietnamese:
+        def recognize(self, rgb):
+            return "Xin chào."
+
+    image = tmp_path / "vi.png"
+    Image.fromarray(np.zeros((100, 200, 3), np.uint8)).save(image)
+    service = CaptureService(ImageFileGrabber({"monitor:1": image}), None, EngineRegistry({"vietocr": lambda language: Vietnamese()}))
+    service.set_language("vi")
+    service.snapshot("monitor:1")
+    assert service.test_ocr(Region("Sub", 0.1, 0.1, 0.5, 0.5, engine="windows"))["text"] == "Xin chào."

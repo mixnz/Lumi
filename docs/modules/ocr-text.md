@@ -14,8 +14,8 @@ Each reading is first cut down to one copy of its sentence (`collapse_repeats`),
 
 ## Languages (`languages.py`)
 The profile's `source_language` (`en` default, `vi`) chooses:
-- the Windows OCR language pack (`en-US`, `vi`); RapidOCR reads English only and reports itself
-  unavailable for other languages; the registry keeps one engine per (name, language);
+- the engine: `en` is read by the region's engine (RapidOCR reads English only), `vi` always by
+  `vietocr` (`ocr.md`); the registry keeps one engine per (name, language);
 - a tidy step run on the reading of any engine before the noise and dedupe checks. English:
   characters that look like English letters are replaced (`ocr/lookalikes.py`): letters of other
   alphabets always ("ß" -> "B", Greek capitals), math signs and shapes only inside a word, symbols
@@ -23,7 +23,8 @@ The profile's `source_language` (`en` default, `vi`) chooses:
   on a Latin letter is dropped ("Thé" -> "The"), a lone `|` or `l` becomes `I`, a 0 or 1 between
   lowercase letters becomes `o` or `l`; an unknown token made of a function word and a known word
   is split ("ofthe"). Words of the profile's never-translate list and glossary
-  stay as read. Vietnamese: no change;
+  stay as read. Vietnamese: only glued English words are split ("Bookof"); tokens with a Vietnamese
+  mark are never touched;
 - whether the line is translated: `vi` is read-only, shown and spoken as read, no translator.
 
 ## Noise filter (`ocr/vocabulary.py`)
@@ -53,6 +54,17 @@ readings of those letters have are put back when that gives more known words (`o
 and a line that becomes sure that way goes out at once. When the text leaves (0.6 s empty), or after 6 s of changing
 readings, the best is spoken only if its confidence reached 0.95. A different line releases the
 held one the same way. A manual scan that ends speaks what it holds. The log shows `held`.
+
+An engine whose scores run low (`keep_confidence`, `vietocr`) is never sure by its score: the same
+letters twice go out once the line has been held 2 s (`VOTE_S`: readings of text still fading in are the
+worst), and a line that left, or stayed unchanged that long, is spoken from its
+most confident reading (at least `keep_confidence`), even if read only once. Its words are voted on by
+all readings of the line (`ocr/voting.py`): the best-supported reading gives the words and order, each
+word is replaced by the one with the most confidence behind it, punctuation any reading saw stays.
+On the 22 subtitles of a test video, exactly right when waiting 1.5 s: 13, 2-3 s: 15.
+
+For such an engine a reading seen only once that is much like the line just spoken is dropped: it is that
+line read garbled while fading out.
 
 ## Cleanup and dedupe
 - Join wrapped lines, collapse spaces. Text with fewer than 2 letters is noise and is ignored.

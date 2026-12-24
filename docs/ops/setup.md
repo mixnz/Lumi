@@ -20,6 +20,19 @@ uv pip install --python .venv\Scripts\python.exe "transformers==4.57.6"
   needs the English OCR language pack in Windows), `ocr-rapidocr` (ONNX Runtime for the RapidOCR engine; it also needs the recognition model: set
   `LUMI_OCR_MODEL` to the `PP-OCRv6_rec_small.onnx` file, or install the OCR component from the page).
   Without an extra the matching feature reports itself as unavailable in the page.
+- Vietnamese OCR (profile language "Tiếng Việt"): users install the component on the Engines page
+  (model, ONNX Runtime, and a syllable table counted on the machine; about a minute, 400 MB of memory).
+  From source it needs ONNX Runtime and the exported model. Export
+  it once (downloads PyTorch into a temporary environment). A packaged copy looks in `models/vietocr`
+  beside `Lumi.exe`; `LUMI_OCR_VI_MODEL` names another folder.
+  ```
+  uv run scripts/export_vietocr.py models/vietocr
+  ```
+  Optional, corrects wrong marks: build the syllable table once on each machine (downloads about 64 MB;
+  never publish the result). Without it lines are read as the model gives them.
+  ```
+  uv run scripts/build_syllables.py models/vietocr
+  ```
 - First load of an engine downloads its pinned files (400-600 MB) from Hugging Face.
   Set `HF_HUB_DISABLE_SYMLINKS_WARNING=1` to silence a Windows symlink warning.
 - Run Python with `-X utf8` on Windows (voice names contain non-ASCII characters).

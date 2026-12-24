@@ -59,9 +59,9 @@ def test_registry_reports_availability_without_creating_engines():
     assert registry.available() == {"windows": True, "rapidocr": False}
 
 
-def test_default_registry_knows_both_engines():
+def test_default_registry_knows_every_engine():
     registry = EngineRegistry.default()
-    assert set(registry.available()) == {"windows", "rapidocr"}
+    assert set(registry.available()) == {"windows", "rapidocr", "vietocr"}
 
 
 class FakeRecognizer:

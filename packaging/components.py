@@ -42,6 +42,11 @@ HF = "https://huggingface.co/tencent/{repo}/resolve/main/{name}"
 OCR_MODEL_URL = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
 OCR_MODEL_SHA256 = "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
 
+# VietOCR vgg_seq2seq (Apache-2.0), exported by scripts/export_vietocr.py and attached to a release of this project.
+VI_MODEL = "https://github.com/mixnz/Lumi/releases/download/vietocr-model-1/{}"
+# OpenSubtitles as packaged by OPUS; downloaded by the user's machine and counted there, never republished.
+VI_CORPUS = "https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/vi.txt.gz"
+
 COMPONENTS = [
     {
         "id": "ocr",
@@ -49,6 +54,18 @@ COMPONENTS = [
         "description": "Đọc phụ đề trên mọi nền chính xác hơn OCR của Windows, khoảng 100 ms mỗi dòng, dùng 1 luồng CPU.",
         "requirements": ["onnxruntime"],
         "files": [{"name": "PP-OCRv6_rec_small.onnx", "url": OCR_MODEL_URL, "sha256": OCR_MODEL_SHA256, "target": "PP-OCRv6_rec_small.onnx"}],
+    },
+    {
+        "id": "ocr-vi",
+        "title": "Đọc tiếng Việt (VietOCR)",
+        "description": "Đọc phụ đề tiếng Việt và sửa dấu sai. Khi cài, máy tải dữ liệu phụ đề rồi đếm vài phút để tạo bảng sửa dấu.",
+        "requirements": [],
+        "requires": ["ocr"],
+        "files": [
+            {"name": "encoder.onnx", "url": VI_MODEL.format("encoder.onnx"), "sha256": "4dee69e25615d27654ff7fed710e609420d651616f7e304b17a1a7c6b43579bc", "size": 84318322, "target": "encoder.onnx"},
+            {"name": "decoder.onnx", "url": VI_MODEL.format("decoder.onnx"), "sha256": "b15c90d6e8b2eb97096dc188c2b58bada8223f343947cf6ce1fa37989fe16ffe", "size": 5141068, "target": "decoder.onnx"},
+            {"name": "vi.txt.gz", "url": VI_CORPUS, "sha256": "1aae9970414129b76a4be17dd55f0b9ec6156c1ca0d7a6ec4bee852f453ae2a1", "size": 63689901, "kind": "syllables", "target": ""},
+        ],
     },
     {
         "id": "llama-server",

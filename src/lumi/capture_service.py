@@ -8,6 +8,7 @@ from PIL import Image
 
 from lumi.capture.grabber import CaptureError, Frame, FrameGrabber
 from lumi.capture.sources import SourceInfo, SourceLister
+from lumi.languages import get_language
 from lumi.ocr.engines import EngineRegistry
 from lumi.regions import Region, crop_box, validate_regions
 
@@ -145,7 +146,7 @@ class CaptureService:
         (region,) = validate_regions([region])
         frame = self._frame()
         left, top, right, bottom = crop_box(region, frame.width, frame.height)
-        engine = self._engines.get(region.engine, self._language)
+        engine = self._engines.get(get_language(self._language).engine(region.engine), self._language)
         started = time.perf_counter()
         text = engine.recognize(frame.rgb_of((left, top, right, bottom)))
         return {"text": text, "ms": round((time.perf_counter() - started) * 1000), "box": [left, top, right, bottom]}

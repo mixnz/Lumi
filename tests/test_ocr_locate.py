@@ -53,3 +53,22 @@ def test_boxes_stay_inside_a_large_crop():
     for candidates in find_lines(big):
         for x0, x1, y0, y1 in candidates:
             assert 0 <= x0 < x1 <= 3000 and 0 <= y0 < y1 <= 300
+
+
+def glare_with_text(text):
+    """Grainy dark embers on the left, blown-out light on the right, white text with a dark shadow across both."""
+    rng = np.random.default_rng(3)
+    ramp = np.clip((np.arange(1200) - 450) * 0.8, 0, 225)
+    scene = np.tile(ramp, (130, 1))
+    grain = np.kron(rng.random((33, 300)), np.ones((4, 4)))[:130]
+    scene = scene + grain * np.where(ramp < 100, 90.0, 8.0) + 8
+    img = Image.fromarray(np.clip(scene, 0, 255).astype(np.uint8)).convert("RGB")
+    draw = ImageDraw.Draw(img)
+    draw.text((562, 42), text, fill=(30, 20, 10), font=font(40))
+    draw.text((560, 40), text, fill=(255, 255, 255), font=font(40))
+    return np.array(img)
+
+
+def test_text_on_a_grainy_glare_still_gets_a_box_of_its_own():
+    lines = find_lines(glare_with_text("The ring was shattered."))
+    assert any(y1 - y0 < 90 and 480 < x0 < 580 and x1 > 900 for line in lines for x0, x1, y0, y1 in line)

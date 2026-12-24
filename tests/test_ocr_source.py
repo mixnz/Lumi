@@ -273,3 +273,32 @@ def test_watching_a_source_that_has_closed_reports_it():
     finally:
         source.stop()
     assert source.status() == {"watching": False, "error": None}
+
+
+def test_an_engine_whose_confidence_runs_low_is_trusted_after_waiting_for_more_readings():
+    class LowScores(Engine):
+        keep_confidence = 0.6
+
+        def read(self, rgb):
+            return OcrReading(self.recognize(rgb), 0.8)
+
+    grabber, engine, lines = Grabber(), LowScores("Xin chào các bạn."), []
+    source = OcrSource(grabber, Registry({"vietocr": engine}), lambda *a: lines.append(a))
+    source.configure([SUB], 100, 200, 100, "vi", [])
+    _settle(source, grabber, 120, 0.0, steps=25)  # past the time a low-scoring line waits
+    assert [line[0] for line in lines] == ["Xin chào các bạn."] and engine.calls >= 3
+
+
+def test_a_vietnamese_line_read_once_is_spoken_after_it_leaves():
+    class Once(Engine):
+        keep_confidence = 0.6
+
+        def read(self, rgb):
+            text, self.text = self.text, ""  # readable once, then faded away
+            return OcrReading(text, 0.82 if text else None)
+
+    grabber, engine, lines = Grabber(), Once("Kẻ đã chết, nhưng vẫn sống"), []
+    source = OcrSource(grabber, Registry({"vietocr": engine}), lambda *a: lines.append(a))
+    source.configure([SUB], 100, 200, 100, "vi", [])
+    _settle(source, grabber, 120, 0.0, steps=20)
+    assert [line[0] for line in lines] == ["Kẻ đã chết, nhưng vẫn sống"]
