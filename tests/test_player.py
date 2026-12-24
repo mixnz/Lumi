@@ -5,7 +5,7 @@ import types
 
 import numpy as np
 
-from lumi.player import TAIL_SECONDS, SoundDevicePlayer, with_tail
+from lumi.speech.player import TAIL_SECONDS, SoundDevicePlayer, with_tail
 
 
 def test_silence_follows_the_audio_so_the_end_is_not_cut_off():

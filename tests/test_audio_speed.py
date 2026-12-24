@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from lumi import audio_speed
+from lumi.speech import audio_speed
 
 
 def _tone(seconds=1.0, rate=24000):

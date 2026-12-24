@@ -3,9 +3,9 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from lumi.engine_host import EngineBusyError
-from lumi.remote_speech import RemoteSpeechError
-from lumi.speech_control import ENGINES, SpeechControl
+from lumi.speech.engine_host import EngineBusyError
+from lumi.speech.remote.remote_speech import RemoteSpeechError
+from lumi.speech.speech_control import ENGINES, SpeechControl
 
 
 class SpeechEngineIn(BaseModel):

@@ -19,9 +19,9 @@ import uvicorn
 
 from lumi import __version__
 from lumi.runtime import app_root
-from lumi.speech_discovery import ZeroconfAnnouncer
-from lumi.speech_pairing import PairingStore
-from lumi.speech_server import PAIRED_EVENT, ServerEngine, create_speech_app
+from lumi.speech.remote.speech_discovery import ZeroconfAnnouncer
+from lumi.speech.remote.speech_pairing import PairingStore
+from lumi.speech.remote.speech_server import PAIRED_EVENT, ServerEngine, create_speech_app
 
 DEFAULT_PORT = 8765
 PROFILES = (
@@ -64,7 +64,7 @@ def lan_addresses() -> list[str]:
     """
     import ifaddr
 
-    from lumi.speech_discovery import preferred_address
+    from lumi.speech.remote.speech_discovery import preferred_address
 
     found: list[str] = []
     try:
@@ -142,7 +142,7 @@ def build_synthesizer(profile: str):
 
     if profile != "gpu" and importlib.util.find_spec("vieneu") is None:
         raise RuntimeError("The speech engine package 'vieneu' is not installed here.")
-    from lumi.tts.engine import VieneuSynthesizer
+    from lumi.speech.engine import VieneuSynthesizer
 
     return VieneuSynthesizer(profile)
 
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if getattr(sys, "frozen", False):
         os.environ.setdefault("HF_HOME", str(app_root() / "models"))
-    from lumi.tts.model_pins import is_downloaded
+    from lumi.speech.model_pins import is_downloaded
 
     manager = None
     if getattr(sys, "frozen", False):

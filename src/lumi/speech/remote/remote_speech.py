@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
-from lumi.speech_wav import decode_wav
+from lumi.speech.remote.speech_wav import decode_wav
 
 logger = logging.getLogger(__name__)
 

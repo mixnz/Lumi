@@ -6,15 +6,15 @@ from collections.abc import Callable
 from typing import Any
 
 from lumi.config import ENGINE_CHOICES, Settings
-from lumi.ducking import Ducker
-from lumi.engine_host import EngineBusyError, EngineHost
+from lumi.speech.ducking import Ducker
+from lumi.speech.engine_host import EngineBusyError, EngineHost
 from lumi.events import SkippedEvent
-from lumi.remote_speech import (
+from lumi.speech.remote.remote_speech import (
     FallbackSynthesizer, RemoteConfigStore, RemoteSpeechError, RemoteSynthesizer, fetch_info, pair_with,
 )
-from lumi.speech_discovery import Discovery, ZeroconfDiscovery
-from lumi.speech_queue import AudioPlayer, SpeechQueue
-from lumi.voice_choice import VoiceChoice
+from lumi.speech.remote.speech_discovery import Discovery, ZeroconfDiscovery
+from lumi.speech.speech_queue import AudioPlayer, SpeechQueue
+from lumi.speech.voice_choice import VoiceChoice
 
 logger = logging.getLogger(__name__)
 

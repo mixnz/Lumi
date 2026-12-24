@@ -4,7 +4,7 @@ import time
 import numpy as np
 import pytest
 
-from lumi.speech_queue import SpeechQueue, speed_for_waiting
+from lumi.speech.speech_queue import SpeechQueue, speed_for_waiting
 
 
 def wait_until(predicate, timeout=3.0):

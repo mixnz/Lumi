@@ -6,7 +6,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from lumi.audio_config import AudioConfigError, DuckConfig
+from lumi.speech.audio_config import AudioConfigError, DuckConfig
 from lumi.developer import DeveloperConfig
 from lumi.hotkeys import HotkeyConfig, HotkeyError, HotkeySettings
 from lumi.overlay_config import OverlayConfig, OverlayConfigError, OverlaySettings

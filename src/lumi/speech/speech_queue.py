@@ -13,8 +13,8 @@ from typing import Protocol
 
 import numpy as np
 
-from lumi.audio_speed import change_speed
-from lumi.ducking import Ducker, NullDucker
+from lumi.speech.audio_speed import change_speed
+from lumi.speech.ducking import Ducker, NullDucker
 from lumi.events import SpeechStatus
 
 logger = logging.getLogger(__name__)

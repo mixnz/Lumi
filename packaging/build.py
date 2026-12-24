@@ -22,7 +22,7 @@ from lumi import __version__  # noqa: E402
 
 # Packages that carry data files or native libraries PyInstaller cannot see by itself.
 COLLECT_ALL = ["windows_capture", "sounddevice", "soundfile", "winrt", "pycaw", "comtypes"]
-HIDDEN = ["lumi.ducking_windows", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
+HIDDEN = ["lumi.speech.ducking_windows", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
 # Left out of the package: they are downloaded as components, or are not used at all.
 EXCLUDE = [
     "onnxruntime", "rapidocr", "vieneu", "sea_g2p", "soxr", "kaldi_native_fbank", "tokenizers", "huggingface_hub",
@@ -40,7 +40,7 @@ SPEECH_EXCLUDE = [
     name for name in EXCLUDE if name not in ("huggingface_hub", "tokenizers")
 ] + ["PIL", "sounddevice", "windows_capture", "winrt", "pycaw", "comtypes"]
 SPEECH_COLLECT_ALL = ["soundfile", "zeroconf"]
-SPEECH_HIDDEN = [name for name in HIDDEN if name != "lumi.ducking_windows"]
+SPEECH_HIDDEN = [name for name in HIDDEN if name != "lumi.speech.ducking_windows"]
 
 
 def build_speech() -> None:

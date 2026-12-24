@@ -2,12 +2,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from lumi.remote_speech import (
+from lumi.speech.remote.remote_speech import (
     FallbackSynthesizer, RemoteConfig, RemoteConfigStore, RemoteSpeechError, RemoteSynthesizer, normalize_address, pair_with,
 )
-from lumi.speech_pairing import MAX_WRONG_CODES, LOCKOUT_S, PairingError, PairingStore
-from lumi.speech_server import ServerEngine, create_speech_app
-from lumi.speech_wav import decode_wav, encode_wav
+from lumi.speech.remote.speech_pairing import MAX_WRONG_CODES, LOCKOUT_S, PairingError, PairingStore
+from lumi.speech.remote.speech_server import ServerEngine, create_speech_app
+from lumi.speech.remote.speech_wav import decode_wav, encode_wav
 
 
 class FakeSynth:
@@ -270,7 +270,7 @@ def test_the_command_line_options_have_defaults():
 
 
 def test_a_lan_address_is_preferred_over_a_vpn_or_link_local_one():
-    from lumi.speech_discovery import preferred_address
+    from lumi.speech.remote.speech_discovery import preferred_address
 
     assert preferred_address(["100.93.1.2", "192.168.1.9"]) == "192.168.1.9"
     assert preferred_address(["169.254.3.3", "172.20.0.4", "100.1.1.1"]) == "172.20.0.4"
@@ -383,7 +383,7 @@ def test_addresses_come_from_the_adapters_without_loopback_or_container_ones(mon
 def test_an_address_on_a_network_this_machine_is_on_wins():
     import ipaddress
 
-    from lumi.speech_discovery import preferred_address
+    from lumi.speech.remote.speech_discovery import preferred_address
 
     here = [ipaddress.ip_network("192.168.50.0/24")]
     assert preferred_address(["10.77.0.1", "192.168.50.9", "100.1.1.1"], here) == "192.168.50.9"

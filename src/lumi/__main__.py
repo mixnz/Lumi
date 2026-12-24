@@ -20,17 +20,17 @@ from lumi import components
 from lumi.components import ComponentManager, load_manifest
 from lumi.config import ConfigError, Settings
 from lumi.translate.engine_config import EngineConfigStore
-from lumi.audio_config import DuckConfig
-from lumi.ducking import NullDucker, VolumeDucker
+from lumi.speech.audio_config import DuckConfig
+from lumi.speech.ducking import NullDucker, VolumeDucker
 from lumi.translate.local_llm import LocalLlm
-from lumi.player import SoundDevicePlayer
+from lumi.speech.player import SoundDevicePlayer
 from lumi.runtime import app_root, pick_port
 
 
 def _build_synthesizer(profile: str):
     if profile != "gpu" and importlib.util.find_spec("vieneu") is None:
         raise RuntimeError("The speech component is not installed: open Engines and install 'Vietnamese speech on the CPU'.")
-    from lumi.tts.engine import VieneuSynthesizer
+    from lumi.speech.engine import VieneuSynthesizer
 
     return VieneuSynthesizer(profile)
 
@@ -52,7 +52,7 @@ def _open_browser(url: str) -> None:
 def _build_ducker(settings, duck_config):
     if sys.platform != "win32":
         return NullDucker()
-    from lumi.ducking_windows import WindowsVolumeBackend
+    from lumi.speech.ducking_windows import WindowsVolumeBackend
 
     ducker = VolumeDucker(
         WindowsVolumeBackend(),

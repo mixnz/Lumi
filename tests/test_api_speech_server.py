@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import Settings
-from lumi.remote_speech import RemoteSpeechError, RemoteSynthesizer, pair_with
-from lumi.speech_pairing import PairingStore
-from lumi.speech_queue import SpeechQueue
-from lumi.speech_server import ServerEngine, create_speech_app
+from lumi.speech.remote.remote_speech import RemoteSpeechError, RemoteSynthesizer, pair_with
+from lumi.speech.remote.speech_pairing import PairingStore
+from lumi.speech.speech_queue import SpeechQueue
+from lumi.speech.remote.speech_server import ServerEngine, create_speech_app
 from tests.test_api_engines import Player, Synth
 from tests.test_speech_server import FakeSynth
 
@@ -136,7 +136,7 @@ def discovery_app(tmp_path, **options):
 
 
 def test_found_servers_are_listed_and_a_network_without_multicast_gives_an_empty_list(tmp_path):
-    from lumi.speech_discovery import FoundServer
+    from lumi.speech.remote.speech_discovery import FoundServer
 
     found = [FoundServer("Kitchen PC", "192.168.1.9:8765", "cpu-light")]
     with discovery_app(tmp_path, discovery=FakeDiscovery(found)) as client:

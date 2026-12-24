@@ -14,7 +14,7 @@ from lumi.ocr_source import OcrSource
 from lumi.pipeline import Pipeline
 from lumi.profiles import ProfileManager
 from lumi.routes.guards import may_control
-from lumi.speech_control import SpeechControl
+from lumi.speech.speech_control import SpeechControl
 from lumi.state_monitor import StateMonitor
 from lumi.web_page import WEB_DIR, render_index
 

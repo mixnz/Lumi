@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from lumi.api import create_app
 from lumi.config import ENGINE_CHOICES, Settings
-from lumi.voice_choice import VoiceChoice
+from lumi.speech.voice_choice import VoiceChoice
 from tests.test_api_engines import Synth
 
 

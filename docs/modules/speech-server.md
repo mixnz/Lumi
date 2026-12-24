@@ -1,18 +1,18 @@
 # Speech server
 
 Status: design approved 2026-12-23. Phases 1-3 implemented (server, client, pairing, mDNS discovery, settings page,
-Windows package); not built: Linux binary, periodic health check, phase 4. Code: `speech_server.py`, `speech_server_cli.py`,
-`speech_pairing.py`, `speech_wav.py`, `speech_discovery.py`, `remote_speech.py`, `api.py` (`/api/speech-server*`, engine `remote`),
+Windows package); not built: Linux binary, periodic health check, phase 4. Code: `speech/remote/speech_server.py`, `speech_server_cli.py`,
+`speech/remote/speech_pairing.py`, `speech/remote/speech_wav.py`, `speech/remote/speech_discovery.py`, `speech/remote/remote_speech.py`, `api.py` (`/api/speech-server*`, engine `remote`),
 `web/speech_server.js`, `packaging/build.py speech`.
 
 Runs the TTS engine on another machine (weak, no GPU, maybe Ubuntu later); the game PC speaks with it
 over the LAN. The server is a separate terminal program; the game PC only holds a client.
 
 ## Shape
-- Server: `lumi.speech_server`, a console program with no web page, OCR or capture. Built as its own
+- Server: `lumi.speech.remote.speech_server`, a console program with no web page, OCR or capture. Built as its own
   small package (`LumiSpeech`, console window; double-click on Windows opens the terminal). It reuses
-  `lumi.tts` (`VieneuSynthesizer`, model pins) and the component download for the speech engine.
-- Client: `RemoteSynthesizer` implements `Synthesizer` (`speech_queue.py`). Playback, ducking and the
+  `lumi.speech` (`VieneuSynthesizer`, model pins) and the component download for the speech engine.
+- Client: `RemoteSynthesizer` implements `Synthesizer` (`speech/speech_queue.py`). Playback, ducking and the
   speed rule stay on the game PC, so the rest of the pipeline does not change.
 - Profiles: `cpu-light` (default, the planned machine is weak), `cpu`, `gpu`. Chosen by a terminal menu
   at start, or by flags for unattended runs: `--profile cpu-light --port 8765 --yes`.

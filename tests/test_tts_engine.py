@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from lumi.tts import model_pins
-from lumi.tts.engine import PROFILES, VieneuSynthesizer, _build_vieneu
+from lumi.speech import model_pins
+from lumi.speech.engine import PROFILES, VieneuSynthesizer, _build_vieneu
 
 
 class FakeSdk:

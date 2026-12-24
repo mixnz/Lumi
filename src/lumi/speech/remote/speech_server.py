@@ -13,8 +13,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel
 
 from lumi import __version__
-from lumi.speech_pairing import PairingError, PairingStore
-from lumi.speech_wav import encode_wav
+from lumi.speech.remote.speech_pairing import PairingError, PairingStore
+from lumi.speech.remote.speech_wav import encode_wav
 
 logger = logging.getLogger(__name__)
 

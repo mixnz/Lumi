@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from lumi.tts.engine import VieneuSynthesizer
+from lumi.speech.engine import VieneuSynthesizer
 
 pytestmark = pytest.mark.slow
 

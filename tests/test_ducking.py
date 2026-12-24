@@ -1,6 +1,6 @@
 import pytest
 
-from lumi.ducking import DOWN_SECONDS, HOLD_SECONDS, UP_SECONDS, VolumeDucker
+from lumi.speech.ducking import DOWN_SECONDS, HOLD_SECONDS, UP_SECONDS, VolumeDucker
 
 
 class FakeSession:

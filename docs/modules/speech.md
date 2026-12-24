@@ -1,9 +1,9 @@
 # Speech
 
 Status: M1 implemented 2026-12-23 (queue, speed rule, engine host, trimmed TTS engine).
-Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py`, `tts/`.
+Code: `src/lumi/speech/speech_queue.py`, `speech/audio_speed.py`, `speech/player.py`, `speech/engine_host.py`, `tts/`.
 
-## Speech queue (`speech_queue.py`)
+## Speech queue (`speech/speech_queue.py`)
 `SpeechQueue(synthesizer, player, voice_key, speed_step, speed_cap, stretch, on_status, on_skipped)`
 - `enqueue(text)`, `start()`, `stop()`, `waiting` (lines whose playback has not started).
 - Two threads: one synthesizes the next line while the other plays the current one (one line
@@ -18,9 +18,9 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
   (`LUMI_SPEED_STEP`, `LUMI_SPEED_CAP`, cap range 1.0-2.0).
 - A speed above 1.0 time-stretches the audio (`audio_speed.change_speed`, Rubber Band via
   optional `pedalboard`; without it audio is spoken at normal speed).
-- The player (`player.py`) follows each line with 0.25 s of silence so the sound device's buffer does
+- The player (`speech/player.py`) follows each line with 0.25 s of silence so the sound device's buffer does
   not cut the end. The synthesizer's own output ends quietly.
-- Ducking (`ducking.py`, `ducking_windows.py`): while a line plays, the volume of the other programs' audio
+- Ducking (`speech/ducking.py`, `speech/ducking_windows.py`): while a line plays, the volume of the other programs' audio
   sessions (not Lumi's) falls to `level` of their own volume in 0.25 s and returns in 0.6 s; it is held
   0.7 s after the last line so lines in a row do not pump. New sessions are picked up every 0.25 s; a
   slider the user moves meanwhile becomes that program's new normal. Originals are saved to
@@ -32,7 +32,7 @@ Code: `src/lumi/speech_queue.py`, `audio_speed.py`, `player.py`, `engine_host.py
 - No line is dropped by default. Skipping stale lines under heavy backlog is an open item.
 - Tests: `tests/test_speech_queue.py`, `tests/test_audio_speed.py` (fake synthesizer/player).
 
-## Engine (`tts/engine.py`, `tts/model_pins.py`, `engine_host.py`)
+## Engine (`speech/engine.py`, `speech/model_pins.py`, `speech/engine_host.py`)
 - `VieneuSynthesizer(profile)`: profiles `gpu`, `cpu`, `cpu-light`; one lock around engine
   calls; warms up with one throwaway call (the first call is slow). Methods:
   `list_preset_voices() -> [(label, sdk_name)]`, `synthesize(text, voice_key) -> float32`.

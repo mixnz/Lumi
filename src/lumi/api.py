@@ -9,14 +9,14 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from lumi.audio_config import DuckConfig
+from lumi.speech.audio_config import DuckConfig
 from lumi.capture.grabber import WindowsGrabber
 from lumi.capture.sources import WindowsSourceLister
 from lumi.capture_service import CaptureService
 from lumi.components import ComponentManager
 from lumi.config import Settings
 from lumi.developer import DeveloperConfig, overlay_rows
-from lumi.ducking import Ducker
+from lumi.speech.ducking import Ducker
 from lumi.translate.engine_config import EngineConfigStore
 from lumi.events import SkippedEvent, SubtitleEvent
 from lumi.hotkeys import HotkeyConfig
@@ -40,9 +40,9 @@ from lumi.routes import profiles as profile_routes
 from lumi.routes import settings as settings_routes
 from lumi.routes import speech as speech_routes
 from lumi.routes.guards import local_only
-from lumi.speech_control import SpeechControl
-from lumi.speech_discovery import Discovery
-from lumi.speech_queue import AudioPlayer
+from lumi.speech.speech_control import SpeechControl
+from lumi.speech.remote.speech_discovery import Discovery
+from lumi.speech.speech_queue import AudioPlayer
 from lumi.state_monitor import ChangeCounter, StateMonitor
 from lumi.translate.translation_cache import TranslationCache
 from lumi.translate.translator import Translator

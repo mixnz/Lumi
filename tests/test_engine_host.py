@@ -2,7 +2,7 @@ import threading
 
 import pytest
 
-from lumi.engine_host import EngineBusyError, EngineHost
+from lumi.speech.engine_host import EngineBusyError, EngineHost
 
 
 def make(factory):

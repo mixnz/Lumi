@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lumi.tts.model_pins import resolve_model_paths
+from lumi.speech.model_pins import resolve_model_paths
 
 PROFILES: tuple[str, ...] = ("gpu", "cpu", "cpu-light")
 
