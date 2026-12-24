@@ -27,7 +27,7 @@ audio of one app -> VAD -> recognizer (re-run while speaking) -> finished senten
 |---|---|
 | `base.py` | `RATE`, `Word(text, start, end)`, `CaptureError`, `AudioCapture`, `SpeechRecognizer`, `VoiceDetector` |
 | `segmenter.py` | `Segmenter.feed(samples) -> list[str]`, `reset()`: the sentence rules |
-| `recognizer.py`, `vad.py`, `model_files.py` | Parakeet, Silero, the `listen` component |
+| `recognizer.py`, `whisper.py`, `vad.py`, `model_files.py` | Parakeet, faster-whisper, Silero, the two components |
 | `loopback_windows.py` | `LoopbackCapture.start(pid, on_block)`, `stop()` |
 | `source.py` | `ListenSource`: `start(source_id)`, `stop()`, `reset()`, `status()` |
 
@@ -44,11 +44,25 @@ capped at 30 s (oldest dropped, logged).
 - Ducking lowers the captured level too (25% volume gives 25% level). The recognizer copes;
   no compensation unless real audio shows a need.
 
-## Recognizer
-Silero VAD + Parakeet TDT 0.6B v2 (int8, ONNX, through `sherpa-onnx`), CPU, 2 threads.
+## Recognizers
+Default: Silero VAD + Parakeet TDT 0.6B v2 (int8, ONNX, through `sherpa-onnx`), CPU, 2 threads.
 An optional component downloaded from the page (about 650 MB), pinned by SHA-256. Parakeet is
 CC BY 4.0 (the component description names NVIDIA), Silero VAD is MIT. `sherpa-onnx` brings its own
 ONNX Runtime; it works in one process with the one RapidOCR uses, loaded in either order.
+
+Second choice, for comparing: faster-whisper on the CPU (int8, 4 threads, beam 1, no retries), models
+`base.en` and `small.en` in the component `listen-whisper` (about 670 MB; it needs `listen` for the
+VAD). OpenMP threads are told to sleep when idle (half the CPU, same speed). The dots Whisper puts
+where a phrase is cut off are removed, or they would end a sentence. Changing the recognizer takes
+effect at once, also while listening; only the chosen one is kept in memory.
+
+One 30 s piece of clean speech at real-time pace, captions only (dev PC, 2026-12-25):
+
+| | first words | finished lines | CPU average | text |
+|---|---|---|---|---|
+| Parakeet | 0.7 s | reference | 2.5 cores | correct |
+| base.en | 1.2 s | about the same | 1.7 cores | a few wrong words |
+| small.en | 2.6 s | 3-5 s later | 1.8 cores | as good as Parakeet |
 
 ## Sentence rules
 - While speech goes on, the growing buffer is recognized every 1 s (skipped while busy).
@@ -60,9 +74,16 @@ ONNX Runtime; it works in one process with the one RapidOCR uses, loaded in eith
 - At 10 s: send the whole sentences; if there is only one, cut at the last comma.
 - Nothing is recognized until the VAD hears speech.
 
+## Captions only
+Profile key `captions_only`: the English is shown as it is heard, nothing is translated or spoken,
+so the recognizer can be judged by itself. Recognition runs every 0.5 s instead of 1 s. The line
+being heard is rewritten in place (overlay and the page's bottom bar, event `caption`); a finished
+line moves up. The overlay must be switched on to see it over the video.
+
 ## Profile and UI
 - A profile reads either the screen or the sound, never both (a line would be spoken twice).
-- Profile keys: `input` (`screen` | `audio`), `skip_backlog`.
+- Profile keys: `input` (`screen` | `audio`), `skip_backlog`, `captions_only`, `recognizer`
+  (`parakeet` | `whisper-base` | `whisper-small` | `whisper-remote`, see `recognition-server.md`).
 - Source: the same window picker. Regions are not used with sound.
 - Option "skip old lines when far behind": the subtitle still shows, the line is not
   spoken. Off by default; meant for videos. Threshold: more than 3 lines waiting.
@@ -111,6 +132,10 @@ for comfort, and on efficiency cores decoding is 3 times slower. Nemotron stream
 for about 40 s of recording 1, so it is not an alternative as is.
 
 ## Open items
+- Live on a video (dev PC, 2026-12-25): 2.3 cores, 1.7 of them the three extra ONNX Runtime
+  threads of the recognizer (it cannot be told not to spin); words are missed or wrong; delay to the
+  Vietnamese voice about 6 s, mostly translating line by line.
+- Choose the recognizer after the owner tried both on live video and game audio.
 - Translation quality of lines cut at a comma is not checked.
 - 10 minutes each with a browser video and a game: lag, split lines, CPU, game stutter.
 - Not tried on game audio, nor while a game keeps the fast cores busy.

@@ -56,3 +56,8 @@ both test suites and the web build on Windows.
 `.venv\Scripts\python.exe -X utf8 -m pytest` (fast, no model). `-m slow` loads the real TTS
 model (`LUMI_TEST_ENGINE=gpu|cpu|cpu-light`, default `cpu-light`), runs both OCR engines on a
 rendered subtitle and captures a real monitor and window.
+
+## Timing log
+`data/timing.log` (5 MB, one older file kept; holds the dialogue text) records every step: each
+recognition (audio length, time taken), each line sent and how long after its last word, and per line
+(`#n`) the wait, translation, voice and playback times. `AUDIO READY` is the total from English text to audio.

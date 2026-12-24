@@ -63,6 +63,11 @@ class SubtitleOverlay:
         if text.strip():
             self._post(("show", region, text.strip(), spoken, shown))
 
+    def caption(self, region: str, text: str, final: bool) -> None:
+        """Words as they are heard: the line is rewritten until ``final``. Safe from any thread."""
+        if text.strip():
+            self._post(("caption", region, text.strip(), final))
+
     def speech_line(self, text: str, state: str, seconds: float = 0.0) -> None:
         """The speech queue's report: ``state`` is "started" (``seconds`` of audio) or "finished"."""
         self._post((state, text.strip(), seconds))
@@ -135,6 +140,12 @@ class SubtitleOverlay:
             if placed is not None:
                 width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
                 self._model.add(region, text, renderer.height_of(shown or text, width), now, spoken, shown)
+        elif kind == "caption":
+            _, region, text, final = item
+            placed = self._locate(region)
+            if placed is not None:
+                width = box_width(placed[0][2] - placed[0][0], placed[1][2] - placed[1][0])
+                self._model.caption(region, text, renderer.height_of(text, width), now, final)
         elif kind == "started":
             self._model.speech_started(item[1], item[2], now)
         elif kind == "finished":

@@ -123,3 +123,6 @@ decided by (owner / author).
 - 2026-12-24: Vietnamese marks are corrected with syllable-pair counts from film subtitles, built on the
   user's machine and never published. Reason: fixes most wrong words; Wikipedia counts broke dialogue
   words, and the subtitle data's terms for passing it on are unclear. Owner decided.
+- 2026-12-25: speech can be recognized by faster-whisper on a second machine with a GPU
+  (`modules/recognition-server.md`), a separate program from the speech server since the two run on
+  different machines. Reason: `small.en` needs 3-4 s on the game PC's CPU, 0.5 s on an old GPU. Owner decided.

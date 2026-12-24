@@ -38,6 +38,11 @@ class AudioPlayer(Protocol):
         ...
 
 
+def _trace(text: str):
+    """The ``Trace`` of a line queued as ``Traced``, else None."""
+    return getattr(text, "trace", None)
+
+
 def speed_for_waiting(waiting: int, step: float, cap: float) -> float:
     """Speed for a line that starts while ``waiting`` more lines are queued behind it.
 
@@ -59,10 +64,12 @@ class SpeechQueue:
         on_skipped: Callable[[str, str], None] = lambda text, error: None,
         ducker: Ducker | None = None,
         on_line: Callable[[str, str, float], None] = lambda text, state, seconds: None,
+        on_audio: Callable[[int], None] = lambda line: None,
     ) -> None:
         """``on_line(text, "started", seconds)`` when a line starts playing (``seconds`` long) and
         ``on_line(text, "finished", 0)`` when it ends; a line that cannot be spoken goes to ``on_skipped``."""
         self._on_line = on_line
+        self._on_audio = on_audio  # the voice of the numbered line is made
         self.max_waiting: int | None = None  # more waiting lines than this: the oldest are not spoken
         self._synth = synthesizer
         self._player = player
@@ -130,6 +137,9 @@ class SpeechQueue:
             if limit is not None and self.waiting > limit:
                 self._skip(text, SKIPPED)
                 continue
+            trace = _trace(text)
+            if trace:
+                trace.making_voice(self.waiting)
             try:
                 audio = self._synth.synthesize(text, self.voice_key)
                 if audio is None or len(audio) == 0:
@@ -139,6 +149,9 @@ class SpeechQueue:
                 self._skip(text, str(exc))
                 continue
             rate = int(self._synth.sample_rate)  # read now: a fallback engine may change it
+            if trace:
+                trace.audio_ready(len(audio) / rate)
+                self._on_audio(trace.number)
             self._ready.put((generation, text, audio, rate))
 
     def _play_loop(self) -> None:
@@ -151,6 +164,8 @@ class SpeechQueue:
                 return
             generation, text, audio, rate = item
             if generation != self._generation:
+                if _trace(text):
+                    _trace(text).log("dropped: the waiting lines were cleared")
                 with self._lock:
                     self._pending -= 1
                     idle = self._pending == 0
@@ -178,8 +193,12 @@ class SpeechQueue:
             self._ducker.engage()  # the other programs fade down while the line starts
             lowered = True
             self._on_line(text, "started", len(audio) / rate)
+            if _trace(text):
+                _trace(text).playing(waiting, speed)
             try:
                 self._player.play(audio, rate)
+                if _trace(text):
+                    _trace(text).finished()
                 self._on_line(text, "finished", 0.0)
             except Exception as exc:
                 logger.warning("Audio playback failed", exc_info=True)
@@ -196,6 +215,8 @@ class SpeechQueue:
         with self._lock:
             self._pending -= 1
             idle = self._pending == 0 and not self._playing
+        if _trace(text):
+            _trace(text).log(f"not spoken: {error}")
         self._on_skipped(text, error)
         if idle:
             self._on_status(SpeechStatus("idle", 0, 1.0))

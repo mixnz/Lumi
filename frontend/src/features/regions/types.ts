@@ -2,6 +2,7 @@ import type { Box } from "./geometry";
 
 /** What a profile reads: the screen, or the sound of one window. */
 export type InputKind = "screen" | "audio";
+export type Recognizer = "parakeet" | "whisper-base" | "whisper-small" | "whisper-remote";
 
 export interface Source {
   id: string;

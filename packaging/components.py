@@ -52,6 +52,33 @@ LISTEN_MODEL = ("https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt
                 "c71fb9dd741f3f98f5149db796c59affd29341f3/{}")
 VAD_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
 
+# Whisper (OpenAI, MIT) converted for CTranslate2 by Systran.
+WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-{}/resolve/{}/{}"
+WHISPER_MODELS = {  # name: (revision, {file: (sha256, size or None for small files)})
+    "base.en": ("3d3d5dee26484f91867d81cb899cfcf72b96be6c", {
+        "config.json": ("f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb", None),
+        "model.bin": ("2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef", 145216508),
+        "tokenizer.json": ("929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df", None),
+        "vocabulary.txt": ("ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf", None),
+    }),
+    "small.en": ("d1d751a5f8271d482d14ca55d9e2deeebbae577f", {
+        "config.json": ("666a9605530ac1f61fa8177f3702b4dacec9966749e42610839fcc32661d5fae", None),
+        "model.bin": ("62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a", 483545366),
+        "tokenizer.json": ("929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df", None),
+        "vocabulary.txt": ("ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf", None),
+    }),
+}
+
+
+def whisper_files() -> list[dict]:
+    files = []
+    for model, (revision, entries) in WHISPER_MODELS.items():
+        for name, (sha256, size) in entries.items():
+            item = {"name": name, "url": WHISPER_URL.format(model, revision, name), "sha256": sha256, "target": f"{model}/{name}"}
+            files.append(item if size is None else {**item, "size": size})
+    return files
+
+
 COMPONENTS = [
     {
         "id": "ocr",
@@ -124,6 +151,15 @@ COMPONENTS = [
             {"name": "silero_vad.onnx", "url": VAD_URL, "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6", "size": 643854, "target": "silero_vad.onnx"},
         ],
     },
+    {
+        "id": "listen-whisper",
+        "title": "Nhận giọng nói bằng faster-whisper (để so sánh)",
+        "description": "Cách nhận thứ hai cho hồ sơ đọc âm thanh: Whisper base.en và small.en của OpenAI (MIT), chạy trên CPU.",
+        "requires": ["listen"],
+        "requirements": ["faster-whisper==1.2.1", "ctranslate2==4.9.5"],
+        "without": ["onnxruntime"],  # only faster-whisper's own voice filter needs it, which Lumi does not use
+        "files": whisper_files(),
+    },
 ]
 
 
@@ -147,14 +183,17 @@ def locked_versions() -> dict[str, str]:
     return pins
 
 
-def compile_pins(requirements: list[str]) -> dict[str, str]:
+def compile_pins(requirements: list[str], without: tuple[str, ...] | list[str] = ()) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "in.txt"
         source.write_text("\n".join(requirements), encoding="utf-8")
         constraints = Path(folder) / "constraints.txt"
         constraints.write_text("".join(f"{name}=={version}\n" for name, version in locked_versions().items()), encoding="utf-8")
+        overrides = Path(folder) / "overrides.txt"  # a marker that never holds removes a package
+        overrides.write_text("".join(f"{name}; sys_platform == 'never'\n" for name in without), encoding="utf-8")
         result = subprocess.run(
-            ["uv", "pip", "compile", str(source), "--constraint", str(constraints), "--python-platform", "windows",
+            ["uv", "pip", "compile", str(source), "--constraint", str(constraints), "--override", str(overrides),
+             "--python-platform", "windows",
              "--python-version", PYTHON, "--no-header", "--no-annotate", "-q"],
             capture_output=True, text=True, check=True,
         )
@@ -207,7 +246,9 @@ def main() -> None:
     core = set(compile_pins(CORE_REQUIREMENTS))
     manifest = []
     for component in COMPONENTS:
-        pins = compile_pins(CORE_REQUIREMENTS + component["requirements"]) if component["requirements"] else {}
+        pins = {}
+        if component["requirements"]:
+            pins = compile_pins(CORE_REQUIREMENTS + component["requirements"], component.get("without", []))
         names = sorted(name for name in pins if name not in core)
         parts = [pick_wheel(name, pins[name]) for name in names]
         for name in component.get("no_deps", []):

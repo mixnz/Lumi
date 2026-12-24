@@ -18,6 +18,7 @@ Read this file first. Open only what the task needs.
   - `modules/translation.md` — translator backends, providers, fixed words
   - `modules/profiles.md` — saved setups (several, one active)
   - `modules/manual-regions.md` — regions read only on a hotkey, global hotkeys
+  - `modules/recognition-server.md` — speech recognition on a GPU machine
   - `modules/speech-server.md` — speech engine on another machine (design proposed)
   - `modules/overlay.md` — subtitle drawn over the game, near the scanned region
   - `modules/speech.md` — TTS code to bring in, speech queue, speed-up rule

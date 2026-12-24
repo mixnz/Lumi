@@ -8,6 +8,7 @@ from collections.abc import Callable
 import numpy as np
 
 from lumi.screen.sources import parse_source_id
+from lumi.timing import TIMING
 
 from .base import RATE, AudioCapture, CaptureError, SpeechRecognizer, VoiceDetector
 from .model_files import ListenUnavailableError
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 AUDIO_SOURCE = "audio"  # the ``source`` of the lines submitted to the pipeline
 MAX_WAITING_S = 30.0  # audio the recognizer has not reached yet; older audio is dropped
+STEP_S = 1.0  # how often the growing buffer is recognized
+CAPTION_STEP_S = 0.5  # with captions only the words should show early
 NO_WINDOW = "Hồ sơ đọc âm thanh cần chọn một cửa sổ, không phải màn hình."
 WINDOW_CLOSED = "Cửa sổ đang nghe đã đóng. Chọn lại rồi bắt đầu."
 
@@ -28,24 +31,32 @@ class ListenError(RuntimeError):
 class ListenSource:
     """``submit(text, speak, AUDIO_SOURCE)`` is called for every sentence heard.
 
-    ``load_models`` returns ``(recognizer, detector)``; ``pid_of`` gives the process of a window
+    ``load_models(recognizer)`` returns ``(recognizer, detector)``; ``pid_of`` gives the process of a window
     source, or ``None`` once the window is gone.
     """
 
     def __init__(
         self,
         capture: AudioCapture,
-        load_models: Callable[[], tuple[SpeechRecognizer, VoiceDetector]],
+        load_models: Callable[[str], tuple[SpeechRecognizer, VoiceDetector]],
         submit: Callable[[str, bool, str], None],
         pid_of: Callable[[str], int | None],
         check_s: float = 0.5,
+        caption: Callable[[str, bool], None] = lambda text, final: None,
+        hearing: Callable[[str], None] = lambda text: None,
     ) -> None:
+        self.caption = caption  # ``(text, final)``: what is heard, with ``captions_only``
+        self.hearing = hearing  # ``(text)``: the sentence being heard, before it is submitted
+        self.captions_only = False  # show the English as it is heard; nothing is submitted
+        self.recognizer = "parakeet"  # which of ``RECOGNIZERS`` hears; may change while listening
         self._capture = capture
         self._load_models = load_models
         self._submit = submit
         self._pid_of = pid_of
         self._check_s = check_s
         self._models: tuple[SpeechRecognizer, VoiceDetector] | None = None
+        self._loaded = ""  # the recognizer ``_models`` holds
+        self._stale = False  # ``forget`` asked for the models to be loaded again
         self._control = threading.Lock()  # one start or stop at a time
         self._lock = threading.Lock()  # the waiting audio and the generation
         self._waiting: deque[np.ndarray] = deque()
@@ -90,20 +101,33 @@ class ListenSource:
         pid = self._pid_of(source_id)
         if pid is None:
             raise ListenError(WINDOW_CLOSED)
-        try:
-            self._models = self._models or self._load_models()
-        except ListenUnavailableError as exc:
-            raise ListenError(str(exc)) from exc
-        except Exception as exc:
-            logger.exception("The speech models did not load")
-            raise ListenError(f"Không nạp được mô hình nhận giọng nói: {exc}") from exc
-        segmenter = Segmenter(*self._models)
+        segmenter = self._segmenter(self.recognizer)
         self.reset()
         try:
             self._capture.start(pid, self._hear)
         except CaptureError as exc:
             raise ListenError(f"Không nghe được ứng dụng này: {exc}") from exc
         return segmenter
+
+    def _segmenter(self, kind: str) -> Segmenter:
+        """A segmenter over the recognizer named ``kind``; only one is kept in memory."""
+        if self._models is None or self._loaded != kind or self._stale:
+            self._stale = False
+            self._models = None  # free the other one first
+            try:
+                self._models = self._load_models(kind)
+            except ListenUnavailableError as exc:
+                raise ListenError(str(exc)) from exc
+            except Exception as exc:
+                logger.exception("The speech models did not load")
+                raise ListenError(f"Không nạp được mô hình nhận giọng nói: {exc}") from exc
+            self._loaded = kind
+        TIMING.info("listening with %s", kind)
+        return Segmenter(*self._models)
+
+    def forget(self) -> None:
+        """Load the models again before the next audio (the paired recognition server changed)."""
+        self._stale = True
 
     def stop(self) -> None:
         with self._control:
@@ -118,6 +142,7 @@ class ListenSource:
         if self._thread is not None:
             self._thread.join(5)
             self._thread = None
+            self.hearing("")
 
     def reset(self) -> None:
         """Forget what was heard and not yet submitted (another profile, another game).
@@ -160,10 +185,18 @@ class ListenSource:
 
     def _run(self, source_id: str, segmenter: Segmenter, stop: threading.Event) -> None:
         current = self._generation
+        partial = ""
+        kind = self._loaded
         while not stop.is_set():
             self._arrived.wait(self._check_s)
             self._arrived.clear()
             problem = self._problem(source_id)
+            if not problem and (self.recognizer != kind or self._stale):
+                kind, partial, segmenter = self.recognizer, "", None
+                try:
+                    segmenter = self._segmenter(kind)
+                except ListenError as exc:
+                    problem = str(exc)
             if problem:
                 logger.warning("Listening stopped: %s", problem)
                 self._error = problem
@@ -174,18 +207,39 @@ class ListenSource:
             if generation != current:
                 current = generation
                 segmenter.reset()
+                partial = ""
             if audio is None or stop.is_set():
                 continue
+            if audio.size > 1.5 * RATE:
+                TIMING.info("%.2fs of audio had piled up while busy", audio.size / RATE)
             try:
+                captions = self.captions_only
+                segmenter.step_s = CAPTION_STEP_S if captions else STEP_S
                 lines = segmenter.feed(audio)
                 with self._lock:  # ``reset`` waits here, so an old line cannot slip in after it
-                    if generation == self._generation:
+                    if generation != self._generation:
+                        pass
+                    elif not captions:
                         for line in lines:
                             self._submit(line, True, AUDIO_SOURCE)
+                        if lines:
+                            partial = ""
+                        if lines or segmenter.partial != partial:
+                            self.hearing(segmenter.partial)
+                        partial = segmenter.partial
+                    else:
+                        for line in lines:
+                            self.caption(line, True)
+                        if lines:
+                            partial = ""
+                        if segmenter.partial and segmenter.partial != partial:
+                            self.caption(segmenter.partial, False)
+                        partial = segmenter.partial
                 if lines:
                     self._error = None
             except Exception as exc:  # one bad piece of audio must not end the listening
                 logger.exception("Speech recognition failed")
+                TIMING.info("recognition failed: %s", exc)
                 self._error = f"Lỗi nhận giọng nói: {exc}"
                 segmenter.reset()
 

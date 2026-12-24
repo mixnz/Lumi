@@ -32,6 +32,6 @@ export function useStartSteps(engine: EngineStatus, translators: number | null):
     translators,
     regions,
     input,
-    listenInstalled: !components.some((c) => c.id === "listen" && c.state !== "ready"),
+    listenInstalled: !components.some((c) => c.id === "listen" && c.state !== "ready"), // the other recognizer says so when started
   });
 }

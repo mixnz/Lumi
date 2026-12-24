@@ -18,16 +18,17 @@ from lumi.config import Settings
 from lumi.developer import DeveloperConfig, overlay_rows
 from lumi.speech.ducking import Ducker
 from lumi.translate.engine_config import EngineConfigStore
-from lumi.events import SkippedEvent, SubtitleEvent
+from lumi.events import AudioEvent, CaptionEvent, HearingEvent, SkippedEvent, SubtitleEvent
 from lumi.hotkeys import HotkeyConfig
 from lumi.hub import EventHub
 from lumi.languages import get_language
-from lumi.listen import model_files as listen_models
-from lumi.listen.source import ListenSource
+from lumi.listen.remote import loader as listen_loader
+from lumi.listen.source import AUDIO_SOURCE, ListenSource
 from lumi.translate.local_llm import LocalLlm
 from lumi.screen.manual_scan import ManualScan
 from lumi.ocr.engines import EngineRegistry
 from lumi.ocr.readings.read_log import write_reads_to
+from lumi.timing import write_timing_to
 from lumi.screen.ocr_source import OcrSource
 from lumi.overlay.overlay import SubtitleOverlay
 from lumi.overlay.overlay_config import OverlayConfig
@@ -40,6 +41,8 @@ from lumi.routes import engines as engine_routes
 from lumi.routes import page as page_routes
 from lumi.routes import profiles as profile_routes
 from lumi.routes import settings as settings_routes
+from lumi.routes import listen as listen_routes
+from lumi.speech.remote.remote_speech import RemoteConfigStore
 from lumi.routes import speech as speech_routes
 from lumi.routes.guards import local_only
 from lumi.speech.speech_control import SpeechControl
@@ -69,14 +72,14 @@ def _real_overlay_window():
     return LayeredWindow()
 
 
-def _real_listen_source(submit):
+def _real_listen_source(submit, load_models):
     from lumi.listen.loopback_windows import LoopbackCapture
     from lumi.screen import win32
 
     def pid_of(source_id: str) -> int | None:
         return win32.window_pid(int(source_id.partition(":")[2]))
 
-    return ListenSource(LoopbackCapture(), listen_models.load, submit, pid_of)
+    return ListenSource(LoopbackCapture(), load_models, submit, pid_of)
 
 
 def _source_area(source_id: str):
@@ -120,9 +123,24 @@ def create_app(
     hub = EventHub()
     window_factory = overlay_window_factory or _real_overlay_window
     overlay_config = OverlayConfig(settings.data_dir / "overlay.json")
-    listen = (listen_factory or _real_listen_source)(lambda *line: pipeline.submit(*line))  # built below
+    listen_store = RemoteConfigStore(settings.data_dir / "listen_remote.json")
+
+    def submit_heard(*line) -> None:
+        pipeline.submit(*line)  # built below
+
+    if listen_factory is None:
+        listen = _real_listen_source(submit_heard, listen_loader(listen_store))
+    else:
+        listen = listen_factory(submit_heard)
     overlay = SubtitleOverlay(overlay_config, overlay_locator(capture.screen_boxes, listen, _source_area), window_factory)
     marker = RegionMarker(capture.screen_boxes, window_factory)
+
+    def show_caption(text: str, final: bool) -> None:
+        hub.publish(CaptionEvent(text, final))
+        overlay.caption(AUDIO_SOURCE, text, final)
+
+    listen.caption = show_caption
+    listen.hearing = lambda text: hub.publish(HearingEvent(text))
     hotkey_config = HotkeyConfig(settings.data_dir / "hotkeys.json")
     duck_config = duck_config or DuckConfig(settings.data_dir / "audio.json")
 
@@ -130,6 +148,8 @@ def create_app(
 
     def apply_developer() -> None:
         write_reads_to(settings.data_dir / "ocr_reads.log" if developer_config.enabled() else None)
+
+    write_timing_to(settings.data_dir / "timing.log")
 
     def publish(event: object) -> None:
         hub.publish(event)
@@ -141,6 +161,7 @@ def create_app(
 
     speech = SpeechControl(
         settings, engine_factory, player, publish, hub.publish, overlay.speech_line,
+        on_audio=lambda line: hub.publish(AudioEvent(line)),
         ducker=ducker, remote_synth_factory=remote_synth_factory, pair_func=pair_func,
         discovery=discovery, info_func=info_func,
     )
@@ -155,6 +176,8 @@ def create_app(
         chosen = translators.for_profile(profile) if language.translate else translators.default  # may raise: nothing changes
         pipeline.configure(chosen, profile.glossary, profile.never_translate, profile.context_lines, language.translate)
         speech.router.max_waiting = BACKLOG_LINES if profile.skip_backlog else None
+        listen.captions_only = profile.captions_only
+        listen.recognizer = profile.recognizer
         watch.select(profile.input_kind)
         if profile.input_kind == AUDIO:
             capture.stop()  # nothing is read from the screen
@@ -235,6 +258,7 @@ def create_app(
         speech.stop()
         cache.close()
         write_reads_to(None)
+        write_timing_to(None)
 
     app = FastAPI(title="Lumi", lifespan=lifespan)
     app.add_middleware(ChangeCounter, monitor=monitor)
@@ -244,6 +268,7 @@ def create_app(
     local = local_only(settings)
     app.include_router(page_routes.build_router(settings, hub, pipeline, profiles, speech, watch, monitor))
     app.include_router(speech_routes.build_router(speech, local))
+    app.include_router(listen_routes.build_router(listen_store, listen, local))
     app.include_router(profile_routes.build_router(profiles, local))
     app.include_router(
         engine_routes.build_router(

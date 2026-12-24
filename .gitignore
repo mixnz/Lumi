@@ -15,6 +15,9 @@ dist-keep/
 .cache/
 run.sh
 lumi-speech.service
+run-listen.sh
+lumi-listen.service
+.venv-listen/
 frontend/node_modules/
 src/lumi/web/react/
 uv.lock

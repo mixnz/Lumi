@@ -1,0 +1,11 @@
+# The recognition server (deploy/linux/install-listen.sh). After a change:
+#   uv pip compile deploy/linux/requirements-listen.in --python-platform linux --python-version 3.12 --generate-hashes -o deploy/linux/requirements-listen.txt
+faster-whisper==1.2.1
+ctranslate2==4.9.5
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*
+numpy
+fastapi
+uvicorn
+httpx
+zeroconf

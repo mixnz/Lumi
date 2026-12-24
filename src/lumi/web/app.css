@@ -113,6 +113,7 @@ main > div { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 #history { padding-left: var(--s5); color: var(--muted); }
 #history li { margin: var(--s2) 0; }
 #history .vi-line { color: var(--text); }
+#history .hearing { font-style: italic; }
 #history .skipped { color: var(--bad); }
 
 /* ---------- tabs and pages ---------- */

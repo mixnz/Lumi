@@ -26,6 +26,10 @@ class FakeSpeech:
         self.lines.append(text)
 
 
+def subtitles(events):
+    return [event for event in events if isinstance(event, SubtitleEvent)]
+
+
 def make(translator=None, glossary=None, context_lines=2):
     translator = translator or FakeTranslator()
     speech, events = FakeSpeech(), []
@@ -98,10 +102,10 @@ def test_submit_processes_in_order_on_a_worker_thread():
     for text in ("a", "b", "c"):
         p.submit(text)
     deadline = time.monotonic() + 3
-    while len(events) < 3 and time.monotonic() < deadline:
+    while len(subtitles(events)) < 3 and time.monotonic() < deadline:
         time.sleep(0.005)
     p.stop()
-    assert [e.english for e in events] == ["a", "b", "c"]
+    assert [e.english for e in subtitles(events)] == ["a", "b", "c"]
 
 
 def test_subtitle_only_lines_are_not_spoken():
@@ -141,12 +145,12 @@ def test_submitted_lines_carry_speak_and_source_to_the_worker():
     try:
         p.submit("A line.", speak=False, source="Chat")
         for _ in range(100):
-            if events:
+            if subtitles(events):
                 break
             time.sleep(0.02)
     finally:
         p.stop()
-    assert events[0].source == "Chat" and events[0].spoken is False
+    assert subtitles(events)[0].source == "Chat" and subtitles(events)[0].spoken is False
 
 
 def test_clearing_drops_queued_lines_and_the_one_being_translated():
@@ -168,6 +172,6 @@ def test_clearing_drops_queued_lines_and_the_one_being_translated():
     p.submit("New.")
     release.set()
     p.stop()
-    assert [e.english for e in events] == ["New."]
+    assert [e.english for e in subtitles(events)] == ["New."]
     assert speech.lines == ["VI(New.)"]
     assert [text for text, _ in translator.calls] == ["Old one.", "New."]

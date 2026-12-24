@@ -22,6 +22,12 @@ REMOTE_ENGINE = "remote"  # the speech engine of a paired speech server instead 
 ENGINES = (*ENGINE_CHOICES, REMOTE_ENGINE)
 
 
+def _line(text: str) -> int | None:
+    """The number of a line queued by the pipeline, else None."""
+    trace = getattr(text, "trace", None)
+    return trace.number if trace else None
+
+
 class SpeechRouter:
     """Sends lines to the current speech queue; reports a skip while no engine is ready."""
 
@@ -65,7 +71,7 @@ class SpeechRouter:
         with self._lock:
             queue = self._queue
         if queue is None:
-            self._publish(SkippedEvent(text, "The speech engine is not ready."))
+            self._publish(SkippedEvent(text, "The speech engine is not ready.", _line(text)))
         else:
             queue.enqueue(text)
 
@@ -92,6 +98,7 @@ class SpeechControl:
         pair_func: Callable[[str, str], Any] | None = None,
         discovery: Discovery | None = None,
         info_func: Callable[[str], dict] | None = None,
+        on_audio: Callable[[int], None] = lambda line: None,
     ) -> None:
         self._settings = settings
         self._engine_factory = engine_factory
@@ -99,6 +106,7 @@ class SpeechControl:
         self._publish = publish
         self._broadcast = broadcast
         self._on_line = on_line
+        self._on_audio = on_audio
         self._ducker = ducker
         self._remote_synth_factory = remote_synth_factory
         self._pair_func = pair_func
@@ -139,9 +147,10 @@ class SpeechControl:
             speed_step=self._settings.speed_step,
             speed_cap=self._settings.speed_cap,
             on_status=self._broadcast,
-            on_skipped=lambda text, error: self._publish(SkippedEvent(text, error)),
+            on_skipped=lambda text, error: self._publish(SkippedEvent(text, error, _line(text))),
             ducker=self._ducker,
             on_line=self._on_line,
+            on_audio=self._on_audio,
         )
         queue.start()
         self.router.attach(queue)

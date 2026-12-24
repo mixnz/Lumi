@@ -74,7 +74,7 @@ def rig():
     rig.sent = []
     rig.source = ListenSource(
         rig.capture,
-        lambda: (rig.recognizer, Detector()),
+        lambda kind: (rig.recognizer, Detector()),
         lambda text, speak, source: rig.sent.append((text, speak, source)),
         lambda source_id: rig.window_pid,
         check_s=0.05,
@@ -131,7 +131,7 @@ def test_refused_capture_and_missing_component_are_reported(rig):
     with pytest.raises(ListenError, match="access denied"):
         rig.source.start("window:7")
 
-    def missing():
+    def missing(kind):
         raise ListenUnavailableError("Chưa cài")
 
     source = ListenSource(FakeCapture(), missing, lambda *line: None, lambda source_id: 1)
@@ -175,3 +175,89 @@ def test_recognizer_error_is_reported_and_thread_survives(rig):
     rig.capture.play(SENTENCE)
     until(lambda: rig.sent)
     assert rig.source.status()["error"] is None
+
+
+def test_captions_only_shows_english_and_submits_nothing(rig):
+    shown = []
+    rig.source = ListenSource(
+        rig.capture, lambda kind: (rig.recognizer, Detector()), lambda *line: rig.sent.append(line),
+        lambda source_id: 42, check_s=0.05, caption=lambda text, final: shown.append((text, final)),
+    )
+    rig.source.captions_only = True
+    rig.source.start("window:7")
+    try:
+        rig.capture.play(np.ones(RATE, np.float32))
+        until(lambda: shown)
+        assert shown[0] == ("Hello there.", False)
+        rig.capture.play(np.zeros(RATE, np.float32))
+        until(lambda: ("Hello there.", True) in shown)
+        assert rig.sent == []
+    finally:
+        rig.source.stop()
+
+
+def test_the_chosen_recognizer_is_loaded_and_can_change_while_listening():
+    loaded, sent = [], []
+
+    class Named:
+        def __init__(self, kind):
+            self.kind = kind
+
+        def recognize(self, samples):
+            return [Word(f"{self.kind}.", 0.0, 0.2)]
+
+    def load(kind):
+        loaded.append(kind)
+        return Named(kind), Detector()
+
+    capture = FakeCapture()
+    source = ListenSource(capture, load, lambda text, speak, where: sent.append(text), lambda source_id: 1, check_s=0.05)
+    source.recognizer = "whisper-base"
+    source.start("window:7")
+    try:
+        capture.play(SENTENCE)
+        until(lambda: sent)
+        source.recognizer = "parakeet"
+        until(lambda: loaded == ["whisper-base", "parakeet"])
+        capture.play(SENTENCE)
+        until(lambda: len(sent) > 1)
+        assert sent == ["whisper-base.", "parakeet."]
+    finally:
+        source.stop()
+
+
+def test_a_recognizer_that_cannot_be_loaded_while_listening_stops_with_its_reason(rig):
+    def load(kind):
+        if kind != "parakeet":
+            raise ListenUnavailableError("Chưa cài")
+        return rig.recognizer, Detector()
+
+    source = ListenSource(rig.capture, load, lambda *line: None, lambda source_id: 1, check_s=0.05)
+    source.start("window:7")
+    source.recognizer = "whisper-base"
+    until(lambda: not source.status()["watching"])
+    assert source.status()["error"] == "Chưa cài"
+    assert rig.capture.on_block is None
+    source.recognizer = "parakeet"
+    source.start("window:7")
+    assert source.status() == {"watching": True, "error": None}
+    source.stop()
+
+
+def test_a_new_pairing_loads_the_recognizer_again_while_listening():
+    loaded = []
+
+    def load(kind):
+        loaded.append(kind)
+        return Recognizer(), Detector()
+
+    source = ListenSource(FakeCapture(), load, lambda *line: None, lambda source_id: 1, check_s=0.05)
+    source.recognizer = "whisper-remote"
+    source.start("window:7")
+    try:
+        source.forget()
+        until(lambda: loaded == ["whisper-remote"] * 2)
+        time.sleep(0.2)
+        assert len(loaded) == 2
+    finally:
+        source.stop()

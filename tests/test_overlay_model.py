@@ -155,3 +155,26 @@ def test_a_waiting_spoken_line_reported_before_it_is_shown_stays_for_its_audio()
     texts = [r.text for r in rows(model, at + 0.1)]
     assert "Câu chờ" in texts
     assert model.next_deadline(at + 0.1) == pytest.approx(1.0 + 4.0 + 5.0)
+
+
+def test_a_caption_is_rewritten_in_place_until_it_is_final():
+    model = OverlayModel()
+    model.caption("audio", "Take", 30, 0.0, final=False)
+    model.caption("audio", "Take this key", 30, 0.5, final=False)
+    assert [r.text for r in model.frame(1.0)["audio"]] == ["Take this key"]
+    model.caption("audio", "Take this key.", 30, 1.0, final=True)
+    model.caption("audio", "Then", 30, 1.0, final=False)
+    assert [r.text for r in model.frame(2.0)["audio"]] == ["Take this key.", "Then"]
+
+
+def test_captions_never_wait_for_a_place():
+    model = OverlayModel()
+    for number in range(6):
+        model.caption("audio", f"line {number}", 30, number * 0.1, final=True)
+    assert [r.text for r in model.frame(2.0)["audio"]] == ["line 3", "line 4", "line 5"]
+
+
+def test_a_caption_line_fades_when_nothing_follows():
+    model = OverlayModel()
+    model.caption("audio", "Hm", 30, 0.0, final=False)
+    assert model.frame(60.0) == {}

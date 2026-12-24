@@ -71,7 +71,7 @@ def env(tmp_path):
     sources = []
 
     def listen_factory(submit):
-        source = ListenSource(audio, lambda: (Recognizer(), Detector()), submit, lambda source_id: 7, check_s=0.05)
+        source = ListenSource(audio, lambda kind: (Recognizer(), Detector()), submit, lambda source_id: 7, check_s=0.05)
         resets = source.reset
 
         def reset():
@@ -151,3 +151,50 @@ def test_skip_backlog_of_the_profile_limits_the_speech_queue(env, monkeypatch):
     client.post(f"/api/profiles/{other['id']}/activate")
     assert limits[-1] is None
 
+
+def test_captions_only_profile_publishes_captions_and_no_subtitle(env):
+    client, audio, _ = env
+    profile_id = use_audio(client)
+    profile = client.get(f"/api/profiles/{profile_id}").json()
+    client.put(f"/api/profiles/{profile_id}", json={**profile, "captions_only": True})
+    with client.websocket_connect("ws://127.0.0.1/ws") as socket:
+        client.post("/api/watch", json={"source_id": "window:42"})
+        speech = np.concatenate([np.ones(RATE, np.float32), np.zeros(RATE, np.float32)])
+        for start in range(0, speech.size, RATE // 10):
+            audio.on_block(speech[start : start + RATE // 10])
+        seen = []
+        while not seen or not seen[-1].get("final"):
+            event = socket.receive_json()
+            assert event["type"] != "subtitle"
+            if event["type"] == "caption":
+                seen.append(event)
+    assert seen[-1] == {"type": "caption", "text": "Hello there.", "final": True}
+    client.delete("/api/watch")
+
+
+def test_the_profile_chooses_the_recognizer(env):
+    client, _, source = env
+    profile_id = use_audio(client)
+    assert source.recognizer == "parakeet"
+    profile = client.get(f"/api/profiles/{profile_id}").json()
+    assert client.put(f"/api/profiles/{profile_id}", json={**profile, "recognizer": "whisper-small"}).status_code == 200
+    assert source.recognizer == "whisper-small"
+    assert client.put(f"/api/profiles/{profile_id}", json={**profile, "recognizer": "other"}).status_code == 400
+    assert source.recognizer == "whisper-small"
+
+
+def test_pairing_with_a_recognition_machine(env, monkeypatch, tmp_path):
+    from lumi.routes import listen as routes
+    from lumi.speech.remote.remote_speech import RemoteConfig
+
+    client, _, source = env
+    monkeypatch.setattr(routes, "pair_with", lambda url, code: RemoteConfig(url, "secret-token", "gpu-box"))
+    forgotten = []
+    source.forget = lambda: forgotten.append(True)
+    assert client.get("/api/listen-server").json() == {"paired": False, "name": "", "url": ""}
+    answer = client.post("/api/listen-server/pair", json={"address": "gpu", "code": "123456"})
+    assert answer.json() == {"paired": True, "name": "gpu-box", "url": "http://gpu:8766"}
+    assert "secret-token" not in answer.text
+    assert client.delete("/api/listen-server").json()["paired"] is False
+    assert len(forgotten) == 2
+    assert client.post("/api/listen-server/pair", json={"address": " ", "code": "1"}).status_code == 400

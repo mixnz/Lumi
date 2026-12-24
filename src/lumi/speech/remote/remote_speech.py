@@ -27,7 +27,7 @@ class RemoteSpeechError(RuntimeError):
     """The speech server cannot be used (unreachable, not paired, not ready, refused the line)."""
 
 
-def normalize_address(address: str) -> str:
+def normalize_address(address: str, default_port: int = DEFAULT_PORT) -> str:
     """``"192.168.1.5"`` / ``"host:9000"`` / ``"http://host:9000/"`` -> ``"http://host:port"``."""
     text = address.strip().rstrip("/")
     if not text:
@@ -37,7 +37,7 @@ def normalize_address(address: str) -> str:
     scheme, _, rest = text.partition("://")
     if scheme not in ("http", "https") or not rest or "/" in rest:
         raise ValueError("The address must look like host or host:port.")
-    return text if ":" in rest.rsplit("]", 1)[-1] else f"{text}:{DEFAULT_PORT}"
+    return text if ":" in rest.rsplit("]", 1)[-1] else f"{text}:{default_port}"
 
 
 def _error_text(response: httpx.Response) -> str:

@@ -145,3 +145,20 @@ def test_reset_forgets_buffer():
     segmenter.reset()
     assert play(segmenter, speech(1.0)) == []
     assert recognizer.lengths[-1] == RATE
+
+
+def test_partial_is_what_is_heard_and_not_sent_yet():
+    segmenter, _ = make("Take this", "Take this key.", "Take this key. Then", "Then go")
+    play(segmenter, speech(1.0))
+    assert segmenter.partial == "Take this"
+    play(segmenter, speech(2.0))
+    assert segmenter.partial == "Then"  # the finished sentence left
+    play(segmenter, quiet(2.0))
+    assert segmenter.partial == ""
+
+
+def test_step_can_be_shortened_while_running():
+    segmenter, recognizer = make("Hello")
+    segmenter.step_s = 0.5
+    play(segmenter, speech(2.0))
+    assert len(recognizer.lengths) >= 3

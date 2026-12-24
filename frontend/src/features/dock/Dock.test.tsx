@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 
 import { Dock } from "./Dock";
-import { HISTORY_LIMIT, pushHistory, subtitleHistory, subtitleLines } from "./subtitle";
+import { HISTORY_LIMIT, addRow, subtitleLines, withSubtitle } from "./subtitle";
 
 const handlers = new Map<string, (event: unknown) => void>();
 vi.mock("../../lib/events", () => ({
@@ -22,14 +22,14 @@ describe("subtitle helpers", () => {
 
   it("reports an error with the original text", () => {
     expect(subtitleLines({ english: "Hi", vietnamese: "", error: "timeout" })).toEqual({ vi: "Không dịch được: timeout", en: "Hi", failed: true });
-    expect(subtitleHistory({ english: "Hi", vietnamese: "", error: "timeout" })[1]).toEqual({ text: "— timeout", className: "skipped" });
+    expect(withSubtitle([], { english: "Hi", vietnamese: "", error: "timeout" })[0]).toMatchObject({ en: "Hi", vi: "", note: "— timeout" });
   });
 
   it("keeps the newest items first and a bounded number", () => {
-    let history = [] as ReturnType<typeof pushHistory>;
-    for (let i = 0; i < HISTORY_LIMIT + 5; i++) history = pushHistory(history, [{ text: String(i) }, { text: "" }]);
+    let history = [] as ReturnType<typeof addRow>;
+    for (let i = 0; i < HISTORY_LIMIT + 5; i++) history = addRow(history, { en: String(i) });
     expect(history.length).toBe(HISTORY_LIMIT);
-    expect(history[0][0].text).toBe(String(HISTORY_LIMIT + 4));
+    expect(history[0].en).toBe(String(HISTORY_LIMIT + 4));
   });
 });
 
@@ -77,5 +77,18 @@ describe("Dock", () => {
     fireEvent.change(screen.getByLabelText("Câu cần thử"), { target: { value: "x" } });
     await userEvent.setup().click(screen.getByRole("button", { name: "Dịch và đọc", hidden: true }));
     expect(await screen.findByText("The text is empty.", {}, { timeout: 2000 })).toBeTruthy();
+  });
+});
+
+describe("captions", () => {
+  it("show the words as they are heard and keep finished lines in the history", () => {
+    render(<Dock />);
+    emit("caption", { text: "Take this", final: false });
+    expect(screen.getByText("Take this", { selector: "p" })).toBeTruthy();
+    expect(screen.queryAllByRole("listitem", { hidden: true }).length).toBe(1); // the sentence being heard
+    emit("caption", { text: "Take this key.", final: true });
+    expect(screen.getAllByText("Take this key.").length).toBe(2); // the dock and the history
+    emit("subtitle", { english: "Hello", vietnamese: "Xin chào" });
+    expect(screen.queryByText("Take this key.", { selector: "p" })).toBeNull();
   });
 });

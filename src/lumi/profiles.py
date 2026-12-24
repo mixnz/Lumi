@@ -10,6 +10,7 @@ from pathlib import Path
 
 from lumi.translate.glossary import GlossaryError, validate_glossary
 from lumi.languages import DEFAULT_LANGUAGE, LANGUAGES
+from lumi.listen.base import RECOGNIZERS
 from lumi.translate.providers import PRESETS
 from lumi.screen.regions import Region, RegionError, regions_from_data
 
@@ -43,6 +44,8 @@ class Profile:
     fast_poll_ms: int = 75  # how often it looks while a region holds text (poll_ms otherwise)
     input_kind: str = "screen"  # what is read: "screen" or "audio" (the sound of a window); saved as "input"
     skip_backlog: bool = False  # far behind: show old lines without speaking them
+    captions_only: bool = False  # sound: show the English as heard; no translation, no speech
+    recognizer: str = "parakeet"  # sound: which speech recognizer hears it
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -97,6 +100,12 @@ def _input(value: object) -> str:
     return value
 
 
+def _recognizer(value: object) -> str:
+    if value not in RECOGNIZERS:
+        raise ProfileError(f"recognizer must be one of: {', '.join(RECOGNIZERS)}.")
+    return value
+
+
 def _flag(data: dict, key: str) -> bool:
     value = data.get(key, False)
     if not isinstance(value, bool):
@@ -145,6 +154,8 @@ def profile_from_data(data: object, profile_id: str) -> Profile:
         fast_poll_ms=_number(data, "fast_poll_ms", 75, 50, 1000),
         input_kind=_input(data.get("input", "screen")),
         skip_backlog=_flag(data, "skip_backlog"),
+        captions_only=_flag(data, "captions_only"),
+        recognizer=_recognizer(data.get("recognizer", "parakeet")),
     )
 
 

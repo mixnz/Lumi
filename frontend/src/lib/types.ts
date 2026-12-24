@@ -91,6 +91,8 @@ export interface Profile {
   fast_poll_ms: number;
   input?: "screen" | "audio";
   skip_backlog?: boolean;
+  captions_only?: boolean;
+  recognizer?: "parakeet" | "whisper-base" | "whisper-small" | "whisper-remote";
   [other: string]: unknown; // source, regions: owned by other parts of the page
 }
 

@@ -96,6 +96,24 @@ describe("a profile that reads sound", () => {
     expect(await screen.findByRole("button", { name: "Tải về và cài" })).toBeTruthy();
     await user.click(screen.getByRole("switch", { name: "Bỏ câu cũ khi tụt quá xa" }));
     await waitFor(() => expect(calls.filter((c) => c.key === "PUT /api/profiles/p1").at(-1)?.body.skip_backlog).toBe(true));
+    await user.click(screen.getByRole("switch", { name: "Chỉ hiện chữ tiếng Anh" }));
+    await waitFor(() => expect(calls.filter((c) => c.key === "PUT /api/profiles/p1").at(-1)?.body.captions_only).toBe(true));
+  });
+
+  it("chooses how speech is recognized, and offers the component that choice needs", async () => {
+    const part = (id: string, state: string) => ({ id, title: id, description: "", size_mb: 1, state, progress: 0, error: "" });
+    const calls = mockApi({ "GET /api/components": { components: [part("listen", "ready"), part("listen-whisper", "missing")] } });
+    const user = userEvent.setup();
+    setPageState("sub", "regions");
+    capture.setProfileInput("audio", false);
+    render(<RegionEditor />);
+    await capture.loadSources();
+    const choice = screen.getByLabelText<HTMLSelectElement>("Cách nhận giọng nói");
+    expect(choice.value).toBe("parakeet");
+    expect(screen.queryByRole("button", { name: "Tải về và cài" })).toBeNull();
+    await user.selectOptions(choice, "whisper-small");
+    expect(await screen.findByRole("button", { name: "Tải về và cài" })).toBeTruthy();
+    await waitFor(() => expect(calls.filter((c) => c.key === "PUT /api/profiles/p1").at(-1)?.body.recognizer).toBe("whisper-small"));
   });
 
   it("needs the listening component instead of a region", () => {

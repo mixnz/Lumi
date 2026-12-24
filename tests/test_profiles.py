@@ -46,6 +46,8 @@ def test_profile_from_data_fills_defaults_and_cleans_values():
         {"regions": "x"},
         {"input": "microphone"},
         {"skip_backlog": "yes"},
+        {"captions_only": 1},
+        {"recognizer": "siri"},
     ],
 )
 def test_invalid_profiles_are_rejected(over):
@@ -55,7 +57,13 @@ def test_invalid_profiles_are_rejected(over):
 
 def test_old_profile_file_loads_as_screen():
     p = profile_from_data(_data(), "abcd1234")
-    assert (p.input_kind, p.skip_backlog) == ("screen", False)
+    assert (p.input_kind, p.skip_backlog, p.captions_only) == ("screen", False, False)
+
+
+def test_recognizer_is_parakeet_unless_the_profile_says_otherwise():
+    assert profile_from_data(_data(), "abcd1234").recognizer == "parakeet"
+    saved = profile_from_data(_data(recognizer="whisper-small"), "abcd1234").to_dict()
+    assert saved["recognizer"] == "whisper-small"
 
 
 def test_input_kind_is_saved_as_input():

@@ -5,44 +5,68 @@ import { useStreamEvent } from "../../hooks/useStreamEvent";
 import { speechText } from "../shell/badges";
 import type { SpeechStatus } from "../shell/badges";
 import { QuickTest } from "./QuickTest";
-import { pushHistory, skippedHistory, subtitleHistory, subtitleLines } from "./subtitle";
-import type { HistoryItem, SkippedEvent, SubtitleEvent } from "./subtitle";
+import { addRow, subtitleLines, updateRow, withSkipped, withSubtitle } from "./subtitle";
+import type { CaptionEvent, HistoryRow, LineEvent, SkippedEvent, SubtitleEvent } from "./subtitle";
 
 /** The current subtitle at the bottom, and a drawer with the quick test box and the history. */
 export function Dock() {
   const [subtitle, setSubtitle] = useState<SubtitleEvent | null>(null);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [hearing, setHearing] = useState(""); // the sentence not finished yet, on top of the history
   const [open, setOpen] = useState(false);
   const [speech, setSpeech] = useState<SpeechStatus>({ state: "idle" });
   useStreamEvent<SpeechStatus>("speech", setSpeech);
 
-  useStreamEvent<SubtitleEvent>("subtitle", (event) => {
-    setSubtitle(event);
-    setHistory((items) => pushHistory(items, subtitleHistory(event)));
-  });
-  useStreamEvent<SkippedEvent>("skipped", (event) => setHistory((items) => pushHistory(items, skippedHistory(event))));
+  const [caption, setCaption] = useState("");
 
-  const lines = subtitleLines(subtitle);
+  useStreamEvent<CaptionEvent>("caption", (event) => {
+    setCaption(event.text);
+    setHearing(event.final ? "" : event.text);
+    if (event.final) setHistory((rows) => addRow(rows, { en: event.text }));
+  });
+  useStreamEvent<SubtitleEvent>("subtitle", (event) => {
+    setCaption("");
+    setSubtitle(event);
+    setHistory((rows) => withSubtitle(rows, event));
+  });
+  useStreamEvent<SkippedEvent>("skipped", (event) => setHistory((rows) => withSkipped(rows, event)));
+  useStreamEvent<{ text: string }>("hearing", (event) => setHearing(event.text));
+  useStreamEvent<LineEvent>("line", (event) => setHistory((rows) => updateRow(rows, event.line, { en: event.english })));
+  useStreamEvent<{ line: number }>("audio", (event) => setHistory((rows) => updateRow(rows, event.line, { audio: true })));
+
+  const lines = caption ? { vi: caption, en: "", failed: false } : subtitleLines(subtitle);
   return (
     <>
       <aside id="drawer" hidden={!open}>
         <QuickTest />
         <h3>Lịch sử</h3>
         <ol id="history">
-          {history.map((item, index) => (
-            <li key={history.length - index}>
-              {item.map((line, position) => (
-                <div key={position} className={line.className}>
-                  {line.text}
+          {hearing && (
+            <li key="hearing">
+              <div className="hearing">{hearing}</div>
+            </li>
+          )}
+          {history.map((row) => (
+            <li key={row.key}>
+              <div>{row.en}</div>
+              {(row.vi || row.audio) && (
+                <div className="vi-line">
+                  {row.audio && (
+                    <span role="img" aria-label="Đã có âm thanh" title="Đã có âm thanh">
+                      🔊{" "}
+                    </span>
+                  )}
+                  {row.vi}
                 </div>
-              ))}
+              )}
+              {row.note && <div className="skipped">{row.note}</div>}
             </li>
           ))}
         </ol>
       </aside>
       <footer id="dock" aria-live="polite">
         <div className="dock-text">
-          <p className={lines.failed ? "vi error" : subtitle ? "vi" : "vi idle"}>{lines.vi}</p>
+          <p className={lines.failed ? "vi error" : subtitle || caption ? "vi" : "vi idle"}>{lines.vi}</p>
           <p className="en">{lines.en}</p>
         </div>
         {speechText(speech) && <span className="badge ok">{speechText(speech)}</span>}

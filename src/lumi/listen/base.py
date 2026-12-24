@@ -6,6 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
+RECOGNIZERS = ("parakeet", "whisper-base", "whisper-small", "whisper-remote")  # the first is the default
 RATE = 16000  # samples per second of all audio here: mono float32
 
 

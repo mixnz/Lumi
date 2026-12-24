@@ -219,3 +219,14 @@ def test_a_moving_line_is_drawn_once_and_looks_the_same(monkeypatch):
 
     assert drawn == fresh
     assert len(calls) == len(cached.wrap(text, 500))
+
+
+def test_a_caption_is_drawn_and_redrawn_as_words_arrive(tmp_path):
+    overlay, window = make(tmp_path)
+    overlay.caption("Sub", "Take", final=False)
+    overlay.step(0.0)
+    overlay.step(1.0)
+    before = len(window.shown)
+    overlay.caption("Sub", "Take this key, the one on the table.", final=True)
+    overlay.step(1.1)
+    assert len(window.shown) > before and window.shown[-1][0][0] >= window.shown[0][0][0]

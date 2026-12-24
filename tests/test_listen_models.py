@@ -65,6 +65,32 @@ def test_manifest_has_the_listen_component():
     assert all(len(p.sha256) == 64 and p.size > 0 for p in spec.parts)
 
 
+def test_whisper_needs_its_own_component(monkeypatch, tmp_path):
+    listen = tmp_path / "listen"
+    listen.mkdir()
+    for name in model_files.FILES:
+        (listen / name).write_bytes(b"x")
+    monkeypatch.setenv("LUMI_LISTEN_MODELS", str(listen))
+    monkeypatch.delenv("LUMI_WHISPER_MODELS", raising=False)
+    components.configure(components.ComponentManager(tmp_path / "components", []))
+    try:
+        with pytest.raises(model_files.ListenUnavailableError, match="faster-whisper"):
+            model_files.load("whisper-base")
+    finally:
+        components.configure(None)
+
+
+def test_manifest_has_the_whisper_component():
+    spec = {s.id: s for s in components.load_manifest()}["listen-whisper"]
+    assert spec.requires == ("listen",)
+    wheels = {p.name.split("-")[0] for p in spec.parts if p.kind == "wheel"}
+    assert {"faster_whisper", "ctranslate2", "av", "tokenizers", "huggingface_hub"} <= wheels
+    assert not {"onnxruntime", "numpy"} & wheels  # not needed, and already in the program
+    targets = {p.target for p in spec.parts if p.kind == "file"}
+    assert targets == {f"{m}/{f}" for m in model_files.WHISPER_MODELS.values() for f in model_files.WHISPER_FILES}
+    assert all(len(p.sha256) == 64 and p.size > 0 for p in spec.parts)
+
+
 @pytest.mark.slow
 def test_real_model_reads_a_sentence():
     folder = model_files.folder()

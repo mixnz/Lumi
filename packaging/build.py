@@ -29,6 +29,7 @@ EXCLUDE = [
     "librosa", "numba", "llvmlite", "scipy", "sklearn", "pandas", "joblib", "shapely", "pyclipper",
     "torch", "torchaudio", "torchvision", "transformers", "triton",
     "gradio", "gradio_client", "pytest", "tkinter", "matplotlib", "cv2", "pedalboard", "sherpa_onnx",
+    "faster_whisper", "ctranslate2", "av",
 ]
 
 

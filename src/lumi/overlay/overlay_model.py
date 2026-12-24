@@ -46,6 +46,7 @@ class _Line:
         self.text, self.height = text, height  # ``text`` is what the speech reports name
         self.shown = text if shown is None else shown
         self.born = now
+        self.live = False  # a caption still being heard: its text is rewritten
         # "timed": hides by itself; a spoken line is "waiting" for its audio, then "speaking" it
         self.state = "waiting" if spoken else "timed"
         self.expire = now + (WAITING_CAP_S if spoken else hold_seconds(text))
@@ -84,6 +85,20 @@ class _Stack:
         self._expire(now)
         self.pending.append(_Line(text, height, now, spoken, shown))
         self._release(now)
+
+    def caption(self, text: str, height: int, now: float, final: bool) -> None:
+        """Rewrite the line being heard, or start one; captions are shown at once, never queued."""
+        self._expire(now)
+        line = next((one for one in self.lines if one.live and not one.fading()), None)
+        if line is None:
+            line = _Line(text, height, now, spoken=False)
+            self.lines.append(line)
+            for old in [one for one in self.lines if not one.fading()][:-MAX_SHOWN]:
+                old.fade_start = now
+        line.text = line.shown = text
+        line.height, line.live = height, not final
+        line.expire = now + hold_seconds(text)
+        self._retarget(now)
 
     def _release(self, now: float) -> None:
         """Show waiting lines while fewer than ``MAX_SHOWN`` are shown."""
@@ -154,6 +169,10 @@ class OverlayModel:
         ``shown``: what to draw instead of ``text``.
         """
         self._stacks.setdefault(source, _Stack()).add(text, height, now, spoken, shown)
+
+    def caption(self, source: str, text: str, height: int, now: float, final: bool) -> None:
+        """Words as they are heard; ``final`` closes the line."""
+        self._stacks.setdefault(source, _Stack()).caption(text, height, now, final)
 
     def speech_started(self, text: str, seconds: float, now: float) -> None:
         """The audio of ``text`` started and lasts ``seconds``."""

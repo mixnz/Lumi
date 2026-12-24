@@ -4,7 +4,7 @@ import { saveProfileFields, saveProfileSource } from "../profile/profileApi";
 import { nextRegionName } from "./geometry";
 import type { Box } from "./geometry";
 import { findSavedSource, sourceKey } from "./types";
-import type { CaptureStatus, EngineAvailability, InputKind, OcrResult, Region, Source } from "./types";
+import type { CaptureStatus, EngineAvailability, InputKind, Recognizer, OcrResult, Region, Source } from "./types";
 
 export interface CaptureState {
   sources: Source[];
@@ -26,6 +26,10 @@ export interface CaptureState {
   /** What the profile reads; with "audio" nothing is captured from the screen. */
   input: InputKind;
   skipBacklog: boolean;
+  /** Sound only: show the English as it is heard, without translating or speaking. */
+  captionsOnly: boolean;
+  /** Sound only: which speech recognizer hears it. */
+  recognizer: Recognizer;
 }
 
 export const MAX_REGIONS = 10; // the server's limit
@@ -56,6 +60,8 @@ export class CaptureController {
     snapshotBusy: false,
     input: "screen",
     skipBacklog: false,
+    captionsOnly: false,
+    recognizer: "parakeet",
   };
   private listeners = new Set<Listener>();
   private visible = false;
@@ -84,8 +90,8 @@ export class CaptureController {
   /* ---------- sources and capture ---------- */
 
   /** The active profile was loaded: what it reads. Call before selecting its source. */
-  setProfileInput(input: InputKind, skipBacklog: boolean): void {
-    this.set({ input, skipBacklog });
+  setProfileInput(input: InputKind, skipBacklog: boolean, captionsOnly = false, recognizer: Recognizer = "parakeet"): void {
+    this.set({ input, skipBacklog, captionsOnly, recognizer });
     setPageState("input", input);
   }
 
@@ -106,7 +112,7 @@ export class CaptureController {
       this.say(errorMessage(error, "Không lưu được profile."));
       return;
     }
-    this.setProfileInput(input, this.state.skipBacklog);
+    this.setProfileInput(input, this.state.skipBacklog, this.state.captionsOnly, this.state.recognizer);
     this.pictureSource = "";
     this.pickSource();
     this.ensurePicture();
@@ -118,6 +124,27 @@ export class CaptureController {
       await saveProfileFields({ skip_backlog: skipBacklog });
     } catch (error) {
       this.set({ skipBacklog: !skipBacklog });
+      this.say(errorMessage(error, "Không lưu được profile."));
+    }
+  }
+
+  async setCaptionsOnly(captionsOnly: boolean): Promise<void> {
+    this.set({ captionsOnly });
+    try {
+      await saveProfileFields({ captions_only: captionsOnly });
+    } catch (error) {
+      this.set({ captionsOnly: !captionsOnly });
+      this.say(errorMessage(error, "Không lưu được profile."));
+    }
+  }
+
+  async setRecognizer(recognizer: Recognizer): Promise<void> {
+    const before = this.state.recognizer;
+    this.set({ recognizer });
+    try {
+      await saveProfileFields({ recognizer });
+    } catch (error) {
+      this.set({ recognizer: before });
       this.say(errorMessage(error, "Không lưu được profile."));
     }
   }

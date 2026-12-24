@@ -33,6 +33,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
 | `GET/PUT /api/hotkeys` | `{cycle, scan, seconds, errors}` of the manual-region hotkeys; 400 if invalid (`modules/manual-regions.md`) |
+| `GET/DELETE /api/listen-server`, `POST /api/listen-server/pair`, `GET /api/listen-server/status` | the paired recognition server (`modules/recognition-server.md`) |
 | `GET/POST/DELETE /api/speech-server[/pair]`, `GET /api/speech-server/discover`, `/status` | the paired speech server, finding servers (mDNS, ~3 s), a server's state (`modules/speech-server.md`); `POST /api/engine` also takes `remote` |
 | `GET/PUT /api/developer` | `{enabled}`: developer mode (`modules/overlay.md`, `modules/ocr-text.md`) |
 | `GET/PUT /api/overlay` | `{enabled, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |
@@ -53,15 +54,20 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 ## WebSocket `/ws`
 Server -> client JSON events. The first message is the current `engine` state, the second the current `state`.
 `state` goes only to clients that may use the guarded routes (see above).
+- `caption`: `{text, final}`: speech as heard (a profile with `captions_only`)
+- `hearing`: `{text}`: the words of a sentence not finished yet, when translating; "" once there are none
+- `line`: `{line, english}`: a sentence has arrived; `subtitle`, `audio` and `skipped` of it carry the same `line`,
+  so the history keeps one row per sentence
+- `audio`: `{line}`: the voice of that sentence is made
 - `state`: `{watch: {watching, error}, capture: {running, source_id, frame: {width, height} | null},
   local_models: [{id, state, error}], components: [{id, state}], revision}`. Sent on connect, then only when it
   changed (checked every second and right after a request that changed something). `revision` changes after every
   successful request other than GET and after a restart: the page reads settings again when it does.
 - `engine`: `{state, profile, error}` (`none|loading|ready|failed`)
-- `subtitle`: `{english, vietnamese, spoken, error, source}` (`source` = region name or null); on translator failure `vietnamese` is
+- `subtitle`: `{english, vietnamese, spoken, error, source, line}` (`source` = region name or null); on translator failure `vietnamese` is
   empty, `spoken` false and `error` set (the page shows the error and the English line)
 - `speech`: `{state: speaking|idle, waiting, speed}`
-- `skipped`: `{text, error}` a Vietnamese line that could not be spoken (for example no
+- `skipped`: `{text, error, line}` a Vietnamese line that could not be spoken (for example no
   engine loaded yet)
 
 ## Settings (environment, `config.py`)

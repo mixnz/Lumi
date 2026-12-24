@@ -10,6 +10,7 @@ def test_subtitle_event_to_dict():
         "spoken": True,
         "error": None,
         "source": None,
+        "line": None,
     }
 
 
