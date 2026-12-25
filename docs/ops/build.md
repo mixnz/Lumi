@@ -6,7 +6,8 @@ the updater is noted below, not built.
 
 ## Commands
 `uv run scripts/dev.py build` builds the web parts (`frontend/`, Vite) and then `dist/Lumi`;
-`build-speech` builds `dist/LumiSpeech` (no web parts needed). `packaging/build.py` refuses to run for Lumi
+`build-speech` builds `dist/LumiSpeech` and `build-listen` builds `dist/LumiListen`
+(`modules/recognition-server.md`; no web parts needed for either). `packaging/build.py` refuses to run for Lumi
 when `src/lumi/web/react/page.js` is missing.
 
 ## What the user gets

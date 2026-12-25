@@ -126,3 +126,5 @@ decided by (owner / author).
 - 2026-12-25: speech can be recognized by faster-whisper on a second machine with a GPU
   (`modules/recognition-server.md`), a separate program from the speech server since the two run on
   different machines. Reason: `small.en` needs 3-4 s on the game PC's CPU, 0.5 s on an old GPU. Owner decided.
+- 2026-12-25: the recognition server ships the way the speech server does: a Windows package (`LumiListen`, CUDA
+  libraries downloaded only for an NVIDIA GPU) and its own `install-listen.sh` on Linux, beside `install-speech.sh`. Owner decided.

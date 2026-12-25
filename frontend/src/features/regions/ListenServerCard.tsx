@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Field, Message, SettingRow, TextInput } from "../../components/ui";
 import { useMessage } from "../../hooks/useMessage";
 import { api, errorMessage } from "../../lib/api";
+import type { FoundServer } from "../../lib/types";
+import { FoundServers } from "../speechServer/FoundServers";
 
 type View = { paired: boolean; name: string; url: string };
 type Status = { reachable: boolean; state?: "loading" | "ready" | "failed"; model?: string; error?: string | null };
@@ -23,6 +25,8 @@ export function ListenServerCard() {
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<FoundServer[]>([]);
+  const [finding, setFinding] = useState(false);
   const [message, show] = useMessage();
 
   const check = useCallback(async () => {
@@ -43,6 +47,21 @@ export function ListenServerCard() {
   useEffect(() => {
     api<View>("/api/listen-server").then(apply, () => undefined);
   }, [apply]);
+
+  const find = async () => {
+    setFinding(true);
+    show("Đang tìm máy chủ trong mạng…");
+    try {
+      const list = await api<FoundServer[]>("/api/listen-server/discover");
+      setFound(list);
+      if (list.length) show("Chọn một máy rồi nhập mã 6 số hiện trên cửa sổ của nó.", "ok");
+      else show("Không thấy máy chủ nào. Nhập địa chỉ bằng tay.");
+    } catch (error) {
+      show(errorMessage(error, "Không tìm được."), "bad");
+    } finally {
+      setFinding(false);
+    }
+  };
 
   const pair = async () => {
     if (!address.trim() || !code.trim()) return show("Nhập địa chỉ máy và mã 6 số.", "bad");
@@ -81,13 +100,19 @@ export function ListenServerCard() {
         </SettingRow>
       ) : (
         <>
+          <div className="found-servers">
+            <Button icon="refresh" onClick={() => void find()} disabled={finding}>
+              Tìm máy chủ
+            </Button>
+            <FoundServers servers={found} detail="Model" onPick={(server) => setAddress(server.address)} />
+          </div>
           <Field label="Địa chỉ máy nhận giọng nói">
             <TextInput label="Địa chỉ máy nhận giọng nói" placeholder="ví dụ 192.168.1.30:8766" value={address} onChange={(event) => setAddress(event.target.value)} />
           </Field>
           <Field label="Mã ghép cặp">
             <TextInput label="Mã ghép cặp" placeholder="mã 6 số" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} />
           </Field>
-          <p className="muted small">Địa chỉ và mã hiện trên cửa sổ của máy đó.</p>
+          <p className="muted small">Địa chỉ và mã hiện trên cửa sổ của máy đó. “Tìm máy chủ” chỉ thấy máy cùng mạng nội bộ, qua VPN thì gõ địa chỉ.</p>
           <div className="dialog-actions">
             <Button variant="primary" onClick={() => void pair()} disabled={busy}>
               Ghép cặp

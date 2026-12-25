@@ -107,6 +107,7 @@ def create_app(
     remote_synth_factory: Callable[[Any], Any] | None = None,
     pair_func: Callable[[str, str], Any] | None = None,
     discovery: Discovery | None = None,
+    listen_discovery: Discovery | None = None,
     info_func: Callable[[str], dict] | None = None,
     listen_factory: Callable[[Callable], ListenSource] | None = None,
 ) -> FastAPI:
@@ -268,7 +269,7 @@ def create_app(
     local = local_only(settings)
     app.include_router(page_routes.build_router(settings, hub, pipeline, profiles, speech, watch, monitor))
     app.include_router(speech_routes.build_router(speech, local))
-    app.include_router(listen_routes.build_router(listen_store, listen, local))
+    app.include_router(listen_routes.build_router(listen_store, listen, local, listen_discovery))
     app.include_router(profile_routes.build_router(profiles, local))
     app.include_router(
         engine_routes.build_router(

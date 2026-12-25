@@ -16,6 +16,7 @@ function mockApi() {
       calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (key === "POST /api/listen-server/pair") view = box;
       if (key === "DELETE /api/listen-server") view = none;
+      if (key === "GET /api/listen-server/discover") return new Response(JSON.stringify([{ name: "Mini PC", address: "10.0.0.5:8766", profile: "small.en" }]));
       if (key === "GET /api/listen-server/status") return new Response(JSON.stringify({ reachable: true, state: "ready", model: "small.en" }));
       return new Response(JSON.stringify(view));
     }),
@@ -35,4 +36,16 @@ it("pairs with the typed address and code, shows the model, and unpairs", async 
   expect(await screen.findByText("Sẵn sàng · small.en")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Bỏ ghép cặp" }));
   await waitFor(() => expect(screen.getByLabelText("Địa chỉ máy nhận giọng nói")).toBeTruthy());
+});
+
+it("finds servers on the network and fills in the address of the one picked", async () => {
+  const calls = mockApi();
+  const user = userEvent.setup();
+  render(<ListenServerCard />);
+  await user.click(await screen.findByRole("button", { name: "Tìm máy chủ" }));
+  await user.click(await screen.findByRole("button", { name: "Mini PC (10.0.0.5:8766)" }));
+  expect((screen.getByLabelText("Địa chỉ máy nhận giọng nói") as HTMLInputElement).value).toBe("10.0.0.5:8766");
+  await user.type(screen.getByLabelText("Mã ghép cặp"), "123456");
+  await user.click(screen.getByRole("button", { name: "Ghép cặp" }));
+  expect(calls.find((c) => c.key === "POST /api/listen-server/pair")?.body).toEqual({ address: "10.0.0.5:8766", code: "123456" });
 });

@@ -2,7 +2,8 @@
 
 Output: ``dist/Lumi/`` (run ``Lumi.exe``) and ``dist/Lumi-<version>-win64.zip``.
 ``python packaging/build.py speech`` builds the speech server for another PC instead:
-``dist/LumiSpeech/`` (run ``LumiSpeech.exe``) and ``dist/LumiSpeech-<version>-win64.zip``.
+``dist/LumiSpeech/`` (run ``LumiSpeech.exe``) and ``dist/LumiSpeech-<version>-win64.zip``;
+``python packaging/build.py listen`` does the same for the recognition server (``dist/LumiListen/``).
 One small package: Lumi without the speech runtime and the text-recognition model. Those are
 optional components that Lumi downloads when the user asks (``src/lumi/components.py``);
 ``components.json`` is committed; run ``python packaging/components.py`` only to upgrade on purpose (see its docstring).
@@ -42,20 +43,22 @@ SPEECH_EXCLUDE = [
 ] + ["PIL", "sounddevice", "windows_capture", "winrt", "pycaw", "comtypes"]
 SPEECH_COLLECT_ALL = ["soundfile", "zeroconf"]
 SPEECH_HIDDEN = [name for name in HIDDEN if name != "lumi.speech.ducking_windows"]
+# The recognition server downloads faster-whisper and what it needs, hub client included.
+LISTEN_EXCLUDE = EXCLUDE + [name for name in SPEECH_EXCLUDE if name not in EXCLUDE]
 
 
-def build_speech() -> None:
-    """The speech server: a small console program; its engine is downloaded on first start."""
+def build_server(server: str, entry: str, readme: str, excluded: list[str]) -> None:
+    """A server for another PC: a small console program; its engine is downloaded on first start."""
     dist, work = ROOT / "dist", ROOT / "build"
     keep = ROOT / "dist-keep"
     shutil.rmtree(keep, ignore_errors=True)
     for name in USER_FOLDERS:
-        if (dist / "LumiSpeech" / name).is_dir():
+        if (dist / server / name).is_dir():
             keep.mkdir(exist_ok=True)
-            shutil.move(str(dist / "LumiSpeech" / name), str(keep / name))
+            shutil.move(str(dist / server / name), str(keep / name))
     args = [
-        str(ROOT / "packaging" / "speech_entry.py"),
-        "--name", "LumiSpeech", "--distpath", str(dist), "--workpath", str(work / "speech"), "--specpath", str(work),
+        str(ROOT / "packaging" / entry),
+        "--name", server, "--distpath", str(dist), "--workpath", str(work / server), "--specpath", str(work),
         "--noconfirm", "--clean", "--paths", str(ROOT / "src"),
         "--add-data", f"{ROOT / 'src' / 'lumi' / 'components.json'};lumi",
     ]
@@ -63,30 +66,33 @@ def build_speech() -> None:
         args += ["--collect-all", name]
     for name in SPEECH_HIDDEN:
         args += ["--hidden-import", name]
-    for name in SPEECH_EXCLUDE:
+    for name in excluded:
         args += ["--exclude-module", name]
     PyInstaller.__main__.run(args)
-    target = dist / "LumiSpeech"
+    target = dist / server
     for name in USER_FOLDERS:
         if (keep / name).is_dir():
             shutil.move(str(keep / name), str(target / name))
     shutil.rmtree(keep, ignore_errors=True)
     (target / "README.txt").write_text(
-        (ROOT / "packaging" / "README-speech.txt").read_text(encoding="utf-8").replace("{version}", __version__),
+        (ROOT / "packaging" / readme).read_text(encoding="utf-8").replace("{version}", __version__),
         encoding="utf-8",
         newline="\n",
     )
-    archive = dist / f"LumiSpeech-{__version__}-win64.zip"
+    archive = dist / f"{server}-{__version__}-win64.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for path in sorted(target.rglob("*")):
             if path.is_file() and path.relative_to(target).parts[0] not in USER_FOLDERS:
-                zf.write(path, Path("LumiSpeech") / path.relative_to(target))
+                zf.write(path, Path(server) / path.relative_to(target))
     print(f"Built {archive} ({archive.stat().st_size / 2**20:.0f} MiB)")
 
 
 def main() -> None:
     if sys.argv[1:] == ["speech"]:
-        build_speech()
+        build_server("LumiSpeech", "speech_entry.py", "README-speech.txt", SPEECH_EXCLUDE)
+        return
+    if sys.argv[1:] == ["listen"]:
+        build_server("LumiListen", "listen_entry.py", "README-listen.txt", LISTEN_EXCLUDE)
         return
     if not (ROOT / "src" / "lumi" / "web" / "react" / "page.js").is_file():
         sys.exit("The web parts are not built. Run: uv run scripts/dev.py build-web")

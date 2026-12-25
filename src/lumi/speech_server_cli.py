@@ -100,14 +100,20 @@ def prepare_runtime(profile: str, manager, ask: Callable[[str], str], say: Calla
         say("The GPU engine is not part of this package. Choose CPU-light or CPU.")
         return False
     manager.activate_all()
-    if manager.path(SPEECH_COMPONENT) is not None:
+    return download_component(manager, SPEECH_COMPONENT, "speech runtime", ask, say, assume_yes)
+
+
+def download_component(manager, component: str, what: str, ask: Callable[[str], str], say: Callable[[str], None], assume_yes: bool) -> bool:
+    """Installs a component after asking. Returns whether it is there."""
+    if manager.path(component) is not None:
         return True
-    size = next((c["size_mb"] for c in manager.list() if c["id"] == SPEECH_COMPONENT), 0)
-    if not assume_yes and ask(f"The speech runtime is not installed (about {size} MB to download). Download it now? [Y/n]: ").strip().lower() not in ("", "y", "yes"):
+    size = next((c["size_mb"] for c in manager.list() if c["id"] == component), 0)
+    question = f"The {what} is not installed (about {size} MB to download). Download it now? [Y/n]: "
+    if not assume_yes and ask(question).strip().lower() not in ("", "y", "yes"):
         return False
-    say("Downloading the speech runtime...")
-    manager.install(SPEECH_COMPONENT, wait=True)
-    state = next((c for c in manager.list() if c["id"] == SPEECH_COMPONENT), {})
+    say(f"Downloading the {what}...")
+    manager.install(component, wait=True)
+    state = next((c for c in manager.list() if c["id"] == component), {})
     if state.get("state") != "ready":
         say(f"Download failed: {state.get('error') or 'unknown error'}")
         return False

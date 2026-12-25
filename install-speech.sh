@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Lumi speech server: one-file installer and updater for Linux (Ubuntu). Needs only curl and tar.
-#   curl -fsSL https://raw.githubusercontent.com/mixnz/Lumi/master/install.sh | bash -s -- /path/to/folder
-# or save it and run:  bash install.sh /path/to/folder
+# Lumi speech server (reads Vietnamese): one-file installer and updater for Linux (Ubuntu). Needs only curl and tar.
+#   curl -fsSL https://raw.githubusercontent.com/mixnz/Lumi/master/install-speech.sh | bash -s -- /path/to/folder
+# or save it and run:  bash install-speech.sh /path/to/folder
 # Install folder: the argument, else $LUMI_DIR, else ./lumispeech (under the folder you run it from).
 # Everything goes inside that folder: uv, the Python environment (exact versions, checked by hash), the speech
 # engine, run.sh and a systemd unit. No root needed (it refuses to run as root).
@@ -9,11 +9,14 @@
 # The folder cannot be moved afterwards (the environment holds absolute paths): install again where you want it.
 # Other variables: LUMI_REF (branch or tag, default master; a tag such as v0.1.0 pins a version),
 #                  LUMI_TARBALL (a different archive URL, mostly for tests).
+INSTALLER=install.sh
+DEFAULT_DIR=lumispeech
+# --- the same in every install-*.sh (each is fetched alone with curl, so it cannot source another file) ---
 set -euo pipefail
 
 REF="${LUMI_REF:-master}"
 URL="${LUMI_TARBALL:-https://codeload.github.com/mixnz/Lumi/tar.gz/$REF}"
-DIR="${1:-${LUMI_DIR:-$PWD/lumispeech}}"
+DIR="${1:-${LUMI_DIR:-$PWD/$DEFAULT_DIR}}"
 
 if [ "$(id -u)" -eq 0 ]; then
   echo "Do not run this as root. Use a normal user (for /srv or /opt: sudo mkdir the folder, sudo chown it to that user)."
@@ -48,4 +51,4 @@ cp -r "$SRC/src" "$SRC/deploy" "$SRC/pyproject.toml" "$DIR/"
 echo "$REF" > "$DIR/.lumi-install"
 
 rm -rf "$TMP"  # exec below skips the trap
-exec bash "$DIR/deploy/linux/install.sh"
+exec bash "$DIR/deploy/linux/$INSTALLER"

@@ -33,7 +33,7 @@ WebSocket is closed). Opening Lumi under another DNS name (a router or VPN alias
 | `DELETE /api/engines/entries/{id}` | remove an entry and its key; 400 for a model of this PC |
 | `POST /api/engines/entries/{id}/test` | translate one short line with that entry only, without the cache: `{ok, text, ms}` or `{ok: false, error}` |
 | `GET/PUT /api/hotkeys` | `{cycle, scan, seconds, errors}` of the manual-region hotkeys; 400 if invalid (`modules/manual-regions.md`) |
-| `GET/DELETE /api/listen-server`, `POST /api/listen-server/pair`, `GET /api/listen-server/status` | the paired recognition server (`modules/recognition-server.md`) |
+| `GET/DELETE /api/listen-server`, `POST /api/listen-server/pair`, `GET /api/listen-server/status`, `GET /api/listen-server/discover` | the paired recognition server (`modules/recognition-server.md`) |
 | `GET/POST/DELETE /api/speech-server[/pair]`, `GET /api/speech-server/discover`, `/status` | the paired speech server, finding servers (mDNS, ~3 s), a server's state (`modules/speech-server.md`); `POST /api/engine` also takes `remote` |
 | `GET/PUT /api/developer` | `{enabled}`: developer mode (`modules/overlay.md`, `modules/ocr-text.md`) |
 | `GET/PUT /api/overlay` | `{enabled, font_size, background, offset}` of the in-game subtitle (`modules/overlay.md`) |

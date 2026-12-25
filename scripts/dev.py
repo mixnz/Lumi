@@ -90,19 +90,24 @@ def cmd_stop(_: argparse.Namespace) -> None:
     if os.name != "nt":
         run(["pkill", "-f", "lumi"], check=False)
         return
-    for image in ("Lumi.exe", "LumiSpeech.exe"):
+    for image in ("Lumi.exe", "LumiSpeech.exe", "LumiListen.exe"):
         run(["taskkill", "/F", "/IM", image], check=False)
 
 
 def cmd_build(args: argparse.Namespace) -> None:
     cmd_stop(args)
-    if not args.speech:
+    if not args.server:
         cmd_build_web(args)
-    py("packaging/build.py", *(["speech"] if args.speech else []))
+    py("packaging/build.py", *([args.server] if args.server else []))
 
 
 def cmd_build_speech(args: argparse.Namespace) -> None:
-    args.speech = True
+    args.server = "speech"
+    cmd_build(args)
+
+
+def cmd_build_listen(args: argparse.Namespace) -> None:
+    args.server = "listen"
     cmd_build(args)
 
 
@@ -117,6 +122,7 @@ COMMANDS = {
     "test": (cmd_test, "Python tests, web typecheck and web tests (--slow: real models)"),
     "build": (cmd_build, "build the web parts, then dist/Lumi"),
     "build-speech": (cmd_build_speech, "build dist/LumiSpeech"),
+    "build-listen": (cmd_build_listen, "build dist/LumiListen"),
     "build-web": (cmd_build_web, "build only the web parts"),
     "stop": (cmd_stop, "stop built apps left running"),
     "components": (cmd_components, "upgrade pinned component versions on purpose"),
@@ -128,7 +134,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="command", required=True)
     for name, (handler, help_text) in COMMANDS.items():
         p = sub.add_parser(name, help=help_text)
-        p.set_defaults(handler=handler, speech=False)
+        p.set_defaults(handler=handler, server=None)
         if name == "test":
             p.add_argument("--slow", action="store_true")
             p.add_argument("rest", nargs="*", help="extra pytest arguments")

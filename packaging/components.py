@@ -160,6 +160,22 @@ COMPONENTS = [
         "without": ["onnxruntime"],  # only faster-whisper's own voice filter needs it, which Lumi does not use
         "files": whisper_files(),
     },
+    # For the recognition server package (LumiListen) only; it downloads its model itself.
+    {
+        "id": "listen-server",
+        "title": "Recognition runtime",
+        "description": "faster-whisper for the recognition server.",
+        "server": True,
+        "requirements": ["faster-whisper==1.2.1", "ctranslate2==4.9.5"],
+        "without": ["onnxruntime"],
+    },
+    {
+        "id": "listen-cuda",
+        "title": "NVIDIA CUDA libraries",
+        "description": "Lets the recognition server use an NVIDIA GPU.",
+        "server": True,
+        "requirements": ["nvidia-cublas-cu12==12.9.2.10"],  # the newest with Windows wheels
+    },
 ]
 
 
@@ -257,9 +273,10 @@ def main() -> None:
                 raise SystemExit(f"{name} has no pinned version in deploy/linux/requirements-vieneu.txt")
             parts.append(pick_wheel(name, version))
         parts += [file_part(item) for item in component.get("files", [])]
-        manifest.append(
-            {"id": component["id"], "title": component["title"], "description": component["description"], "requires": component.get("requires", []), "parts": parts}
-        )
+        entry = {"id": component["id"], "title": component["title"], "description": component["description"], "requires": component.get("requires", []), "parts": parts}
+        if component.get("server"):
+            entry["server"] = True
+        manifest.append(entry)
         print(f"{component['id']}: {len(parts)} parts, {sum(p['size'] for p in parts) / 2**20:.0f} MiB")
     OUT.write_text(json.dumps({"components": manifest}, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", OUT)

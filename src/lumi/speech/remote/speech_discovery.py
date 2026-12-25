@@ -1,4 +1,4 @@
-"""Finding speech servers on the local network (mDNS / DNS-SD, service ``_lumi-speech._tcp.local.``).
+"""Finding speech and recognition servers on the local network (mDNS / DNS-SD, one service name each).
 
 The server announces itself; the game PC browses for a few seconds when the user asks. Both sides sit
 behind small interfaces so tests use fakes. ``zeroconf`` is imported only when it is used.
@@ -13,6 +13,7 @@ from typing import Protocol
 logger = logging.getLogger(__name__)
 
 SERVICE_TYPE = "_lumi-speech._tcp.local."
+LISTEN_SERVICE_TYPE = "_lumi-listen._tcp.local."  # the recognition server; its "profile" is the model
 BROWSE_SECONDS = 3.0
 
 
@@ -76,6 +77,9 @@ def _text(value: bytes | str | None) -> str:
 class ZeroconfDiscovery:
     """Browses the network for ``seconds`` and returns the servers that answered."""
 
+    def __init__(self, service_type: str = SERVICE_TYPE) -> None:
+        self._type = service_type
+
     def browse(self, seconds: float = BROWSE_SECONDS) -> list[FoundServer]:
         from zeroconf import ServiceBrowser, Zeroconf
 
@@ -95,11 +99,11 @@ class ZeroconfDiscovery:
         networks = local_networks()
         zc = Zeroconf()
         try:
-            browser = ServiceBrowser(zc, SERVICE_TYPE, Listener())
+            browser = ServiceBrowser(zc, self._type, Listener())
             time.sleep(seconds)
             browser.cancel()
             for service in sorted(names):
-                info = zc.get_service_info(SERVICE_TYPE, service, timeout=1000)
+                info = zc.get_service_info(self._type, service, timeout=1000)
                 if info is None or not info.parsed_addresses():
                     continue
                 properties = info.properties
@@ -119,7 +123,8 @@ class ZeroconfDiscovery:
 class ZeroconfAnnouncer:
     """Announces the server on the network until ``stop()``. Failing to announce never stops the server."""
 
-    def __init__(self, name: str, port: int, profile: str, addresses: list[str]) -> None:
+    def __init__(self, name: str, port: int, profile: str, addresses: list[str], service_type: str = SERVICE_TYPE) -> None:
+        self._type = service_type
         self._name, self._port, self._profile, self._addresses = name, port, profile, addresses
         self._zc = None
         self._info = None
@@ -130,8 +135,8 @@ class ZeroconfAnnouncer:
 
             label = "".join(ch for ch in self._name if ch.isalnum() or ch in "-_ ") or "lumi-speech"
             self._info = ServiceInfo(
-                SERVICE_TYPE,
-                f"{label}.{SERVICE_TYPE}",
+                self._type,
+                f"{label}.{self._type}",
                 addresses=[socket.inet_aton(address) for address in self._addresses],
                 port=self._port,
                 properties={"name": self._name, "profile": self._profile},

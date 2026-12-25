@@ -57,13 +57,15 @@ class ComponentSpec:
     description: str
     parts: tuple[Part, ...]
     requires: tuple[str, ...] = ()  # components installed first (their files are used by this one)
+    server: bool = False  # used by a server program only; the app does not offer it
 
     @property
     def size(self) -> int:
         return sum(part.size for part in self.parts)
 
 
-def load_manifest(path: Path = MANIFEST) -> list[ComponentSpec]:
+def load_manifest(path: Path = MANIFEST, server: bool = False) -> list[ComponentSpec]:
+    """The components of the app, or with ``server`` those of the recognition server."""
     if not path.exists():
         return []
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -74,8 +76,10 @@ def load_manifest(path: Path = MANIFEST) -> list[ComponentSpec]:
             item["description"],
             tuple(Part(**part) for part in item["parts"]),
             tuple(item.get("requires", ())),
+            item.get("server", False),
         )
         for item in data["components"]
+        if item.get("server", False) == server
     ]
 
 

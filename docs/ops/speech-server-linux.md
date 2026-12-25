@@ -5,7 +5,7 @@ step was checked with a local archive, not yet with the GitHub URL, which needs 
 The systemd service file is generated but was not started (that needs sudo). Design: `modules/speech-server.md`.
 
 ## Install
-`curl -fsSL https://raw.githubusercontent.com/mixnz/Lumi/master/install.sh | bash` (`install.sh` in the project root; add `-s -- <folder>` after `bash` to choose the folder). It refuses to run as root.
+`curl -fsSL https://raw.githubusercontent.com/mixnz/Lumi/master/install-speech.sh | bash` (`install-speech.sh` in the project root; add `-s -- <folder>` after `bash` to choose the folder). It refuses to run as root.
 It downloads the project archive from GitHub with curl and tar (no git), copies `src/`, `deploy/` and `pyproject.toml`
 into the install folder (argument, else `LUMI_DIR`, else `./lumispeech`; `LUMI_REF` picks a branch or tag) and runs `deploy/linux/install.sh`. That script
 keeps everything inside the folder: `.tools/` (uv), `.venv/`, `.cache/`, later `models/` and `data/`; a system
